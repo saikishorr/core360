@@ -1,5 +1,10 @@
 # Core360 – Security
 
+## API workspace (DevDesk)
+- Secret variable values (tokens, API keys, passwords) are stored only in the device keystore (`flutter_secure_storage`), never in records, sync, backups or exports; the server rejects stored secret values and literal auth values.
+- Requests are sent only from the device on an explicit tap; non-GET methods and production environments require confirmation. Run history is device-only and masks secret values, auth headers and cookies.
+- Postman import drops values of secret-looking variables; export writes secret variables by name only.
+
 ## Reporting
 This is a personal project. Report vulnerabilities privately to the repository owner; do not open public issues containing exploit details.
 

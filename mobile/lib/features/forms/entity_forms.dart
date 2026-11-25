@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/local_store.dart';
+import '../../core/domain/api_workspace.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/release.dart';
@@ -19,6 +20,14 @@ const recurrencePresets = {'FREQ=DAILY': 'Every day', 'FREQ=WEEKLY': 'Every week
 const applicationStages = ['saved', 'applied', 'shortlisted', 'interviewScheduled', 'interviewCompleted', 'offerReceived', 'accepted', 'rejected', 'withdrawn'];
 
 bool _hasProject(Json d) => d['projectId'] != null;
+
+/// Auth values must be `{{variable}}` references (same rule as the server); secret values stay in secure storage.
+Map<String, String> _authRefError(Json d) {
+  final v = d.strOrNull('authValue');
+  final type = d['authType'] as String?;
+  if (v == null || type == null || type == 'none' || RegExp(r'^\s*\{\{\s*[A-Za-z0-9_.-]+\s*\}\}\s*$').hasMatch(v)) return const {};
+  return {'authValue': 'Use a variable such as {{token}} – set its value as a secret in the environment'};
+}
 
 const _commitmentRef = RefSpec('commitmentId', 'Counts towards commitment (optional)', EntityType.commitment);
 
@@ -885,6 +894,58 @@ final Map<EntityType, FormDefinition> entityForms = {
       const IntSpec('durationMinutes', 'Duration', required: true, min: 1, max: 10080, suffix: 'min'),
       const TextSpec('description', 'What did you work on?', lines: 2),
       const BoolSpec('isBillable', 'Billable to a client'),
+    ],
+  ),
+  EntityType.apiCollection: FormDefinition(
+    title: 'API collection',
+    defaults: () => {'authType': 'none', 'sortOrder': 0},
+    validate: (d) => _authRefError(d),
+    fields: [
+      const TextSpec('name', 'Name', required: true),
+      const TextSpec('description', 'Description', lines: 2),
+      const RefSpec('projectId', 'Project', EntityType.project),
+      const EnumSpec('authType', 'Default auth', apiAuthTypes, labels: apiAuthLabels),
+      TextSpec('authKeyName', 'API key header', hint: 'X-API-Key', visibleWhen: (d) => d['authType'] == 'apiKey'),
+      TextSpec('authValue', 'Auth value', hint: '{{token}}', helper: 'A variable reference – the value is kept on this device', visibleWhen: (d) => d['authType'] != 'none'),
+    ],
+  ),
+  EntityType.apiEnvironment: FormDefinition(
+    title: 'API environment',
+    defaults: () => {'kind': 'development', 'variables': 'baseUrl=https://', 'secretNames': 'token'},
+    validate: (d) {
+      final secrets = parseNames(d['secretNames'] as String?).toSet();
+      final leaked = [for (final e in parseVariables(d['variables'] as String?).entries) if (secrets.contains(e.key) && e.value.isNotEmpty) e.key];
+      return leaked.isEmpty ? const {} : {'variables': 'Remove the value of ${leaked.join(', ')} – set secrets with the key button instead'};
+    },
+    fields: const [
+      RefSpec('collectionId', 'Collection', EntityType.apiCollection, required: true),
+      TextSpec('name', 'Name', required: true, hint: 'Staging'),
+      EnumSpec('kind', 'Kind', ['development', 'testing', 'staging', 'production']),
+      TextSpec('variables', 'Variables', lines: 6, maxLength: 20000, helper: 'One name=value per line, used as {{name}}. No secrets here.'),
+      TextSpec('secretNames', 'Secret variable names', hint: 'token, apiKey', helper: 'Values are entered on this device and kept in secure storage'),
+    ],
+  ),
+  EntityType.apiRequest: FormDefinition(
+    title: 'API request',
+    defaults: () => {'method': 'GET', 'bodyType': 'none', 'endpoint': '{{baseUrl}}/', 'sortOrder': 0},
+    validate: (d) => {
+      if (!RegExp(r'^(https?://|\{\{)', caseSensitive: false).hasMatch(d.str('endpoint').trim())) 'endpoint': 'Start with http://, https:// or a {{variable}}',
+      ..._authRefError(d),
+    },
+    fields: [
+      const RefSpec('collectionId', 'Collection', EntityType.apiCollection, required: true),
+      const TextSpec('name', 'Name', required: true),
+      const EnumSpec('method', 'Method', apiMethods),
+      const TextSpec('endpoint', 'URL', required: true, maxLength: 2000, hint: '{{baseUrl}}/shows/{{id}}'),
+      const TextSpec('folder', 'Folder', hint: 'Auth, Shows…'),
+      const TextSpec('queryParams', 'Query parameters', lines: 3, maxLength: 20000, hint: 'page=1'),
+      const TextSpec('headers', 'Headers', lines: 4, maxLength: 20000, hint: 'Accept: application/json'),
+      const EnumSpec('bodyType', 'Body', apiBodyTypes),
+      TextSpec('body', 'Body content', lines: 8, maxLength: 200000, visibleWhen: (d) => (d['bodyType'] ?? 'none') != 'none'),
+      const EnumSpec('authType', 'Auth (empty = collection default)', apiAuthTypes, required: false, labels: apiAuthLabels),
+      TextSpec('authKeyName', 'API key header', visibleWhen: (d) => d['authType'] == 'apiKey'),
+      TextSpec('authValue', 'Auth value', hint: '{{token}}', visibleWhen: (d) => d['authType'] != null && d['authType'] != 'none'),
+      const TextSpec('notes', 'Notes', lines: 2),
     ],
   ),
   EntityType.codeSnippet: FormDefinition(

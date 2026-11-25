@@ -24,6 +24,8 @@ void openRecord(BuildContext context, EntityType type, Json r) {
     EntityType.projectRelease => '/dev/releases/$id',
     EntityType.deployment => '/dev/deployments/$id',
     EntityType.devTimeEntry => '/dev/time',
+    EntityType.apiCollection => '/dev/api/collections/$id',
+    EntityType.apiRequest => '/dev/api/requests/$id',
     EntityType.codeSnippet => '/dev/snippets/$id',
     EntityType.snippetFile => r['snippetId'] == null ? null : '/dev/snippets/${r['snippetId']}',
     EntityType.projectEnvironment => r['projectId'] == null ? null : '/dev/projects/${r['projectId']}',
