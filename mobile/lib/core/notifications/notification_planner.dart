@@ -219,7 +219,10 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
     if (s['status'] != 'active') continue;
     final renewal = s.date('nextRenewalDate');
     final before = renewal?.subtract(Duration(days: s.integer('reminderDaysBefore', 3)));
-    add('sub-${s.id}-${s['nextRenewalDate']}', '${s.str('name')} renews ${renewal == null ? '' : DateFmt.shortDate(renewal)}', MoneyFmt.format(s.integer('amountMinor')), atLocal(before, 9), NotifyCategory.subscription);
+    final recharge = s['kind'] == 'recharge';
+    add('sub-${s.id}-${s['nextRenewalDate']}', '${s.str('name')} ${recharge ? 'recharge due' : 'renews'} ${renewal == null ? '' : DateFmt.shortDate(renewal)}',
+        recharge ? '${MoneyFmt.format(s.integer('amountMinor'))} · predicted from your last recharge and plan validity' : MoneyFmt.format(s.integer('amountMinor')),
+        atLocal(before, 9), NotifyCategory.subscription, route: recharge ? '/finance/safe-to-spend' : null);
   }
   for (final l in data[EntityType.loan] ?? const <Json>[]) {
     final day = l.intOrNull('emiDayOfMonth');

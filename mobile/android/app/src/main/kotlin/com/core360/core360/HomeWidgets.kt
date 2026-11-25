@@ -25,12 +25,13 @@ class TodayWidgetProvider : HomeWidgetProvider() {
                 setTextViewText(R.id.today_money, widgetData.text("money_line", "No spending recorded this month"))
                 setTextViewText(R.id.today_updated, widgetData.text("updated_line", ""))
                 // Optional shift-worker lines: hidden while their feature is not in use.
-                for ((view, key) in listOf(R.id.today_signals to "signals_line", R.id.today_drafts to "drafts_line")) {
+                for ((view, key) in listOf(R.id.today_signals to "signals_line", R.id.today_drafts to "drafts_line", R.id.today_safe to "safe_line")) {
                     val line = widgetData.getString(key, null).orEmpty()
                     setTextViewText(view, line)
                     setViewVisibility(view, if (line.isBlank()) View.GONE else View.VISIBLE)
                 }
                 setOnClickPendingIntent(R.id.today_drafts, launch(context, "core360://finance/drafts"))
+                setOnClickPendingIntent(R.id.today_safe, launch(context, "core360://finance/safe-to-spend"))
                 setOnClickPendingIntent(R.id.today_root, launch(context, "core360://home"))
                 setOnClickPendingIntent(R.id.today_sos, launch(context, "core360://recovery/sos"))
                 setOnClickPendingIntent(R.id.today_add, launch(context, "core360://quickadd"))

@@ -21,6 +21,7 @@ import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
 import '../quick_add/quick_add_sheet.dart';
+import '../finance/safe_to_spend_screens.dart';
 import '../planning/capacity_screens.dart';
 import '../revision/revision_screens.dart';
 import '../shiftwork/forecast_screens.dart';
@@ -44,6 +45,7 @@ enum DashWidget {
   weightGoal('Weight goal', Icons.monitor_weight_outlined),
   foodBudget('Food vs budget', Icons.restaurant_outlined),
   drafts('Payments to confirm', Icons.receipt_long_outlined),
+  safeToSpend('Safe to spend', Icons.event_available_outlined),
   finance('This month', Icons.account_balance_wallet_outlined),
   accounts('Account balances', Icons.account_balance_outlined),
   goals('Goals', Icons.emoji_events_outlined),
@@ -266,6 +268,8 @@ class DashboardScreen extends ConsumerWidget {
         return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: CapacityCard(snapshot: s, today: AppTime.dateOnly(AppTime.local(nowUtc))));
       case DashWidget.reviews:
         return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: DueReviewsCard(snapshot: s, day: AppTime.dateOnly(AppTime.local(nowUtc))));
+      case DashWidget.safeToSpend:
+        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: SafeToSpendCard(snapshot: s, today: AppTime.dateOnly(AppTime.local(nowUtc))));
       case DashWidget.weightGoal:
         if (WeightTrend.activeGoal(s) == null) return const SizedBox.shrink();
         return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: WeightGoalCard(snapshot: s));

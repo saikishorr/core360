@@ -18,6 +18,7 @@ import '../../features/signals/signals_screens.dart';
 import '../../features/shell/app_shell.dart';
 import '../../features/shiftwork/closeout_screen.dart';
 import '../../features/shiftwork/routine_screens.dart';
+import '../../features/finance/safe_to_spend_screens.dart';
 import '../../features/planning/capacity_screens.dart';
 import '../../features/revision/revision_screens.dart';
 import '../../features/shiftwork/forecast_screens.dart';
@@ -88,6 +89,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...forecastRoutes,
       ...capacityRoutes,
       ...revisionRoutes,
+      ...safeToSpendRoutes,
       ...closeOutRoutes,
       ...financeRoutes,
       ...careerRoutes,

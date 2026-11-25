@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../../core/domain/calculators.dart';
+import '../../core/domain/safe_to_spend.dart';
 import '../../core/domain/shiftwork_summary.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
@@ -61,6 +62,7 @@ abstract final class HomeWidgetSummary {
     final sw = ShiftWorkSummary(s, (now ?? AppTime.now()).toUtc());
     out['signals_line'] = sw.phoneFreeLine;
     out['drafts_line'] = sw.draftsLine;
+    out['safe_line'] = SafeToSpend.widgetLine(SafeToSpend.of(s, AppTime.dateOnly(now ?? AppTime.now())));
 
     out['updated_line'] = 'Updated ${DateFmt.time(now ?? AppTime.now())}';
     return out;
@@ -98,7 +100,7 @@ void handleWidgetLaunch(GoRouter router, Uri? uri) {
   if (uri == null || uri.scheme != 'core360') return;
   final target = '/${uri.host}${uri.path}';
   switch (target) {
-    case '/recovery' || '/recovery/sos' || '/checkin' || '/life/sleep' || '/closeout' || '/finance/drafts':
+    case '/recovery' || '/recovery/sos' || '/checkin' || '/life/sleep' || '/closeout' || '/finance/drafts' || '/finance/safe-to-spend':
       router.go('/home');
       router.push(target);
     case '/quickadd':

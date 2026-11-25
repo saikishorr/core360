@@ -1,6 +1,6 @@
 # Progress – Concepts (Batch A: sleep debt & forecast, capacity, revision, safe-to-spend · Batch B later)
 
-Next step: A4.4 – device: safe-to-spend dashboard card + screen (upcoming commitments, 'Recharged today'), widget line, live update on expense/draft confirmation, recharge reminders, tests.
+Next step: Batch A wrap-up – docs (CHANGELOG, DEVELOPMENT_PROGRESS, API_DOCUMENTATION, DATABASE_SCHEMA, README), full test run, migrations on local PostgreSQL, release APK into dist/.
 
 Resume with: `continue — read PROGRESS_CONCEPTS.md and resume from "Next step".`
 Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per ticked sub-task.
@@ -38,7 +38,7 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 - [x] A4.1 Server: `PlanningProfile.PaydayDayOfMonth`, `Subscription.Kind/ValidityDays/LastPaidOn`, `SafeToSpend` + `RechargePredictor` + unit tests (mid-cycle, overspent, payday rollover, month-end clamp)
 - [x] A4.2 Server: migration `SafeToSpend`, recharge hook (next due from validity), `GET /finance/safe-to-spend`, integration tests, schema SQL
 - [x] A4.3 Device: `safe_to_spend.dart` (same vectors), recharge local hook, forms, tests
-- [ ] A4.4 Device: dashboard card + widget line (updates on expense/draft confirmation), recharge reminders, tests
+- [x] A4.4 Device: dashboard card + widget line (updates on expense/draft confirmation), recharge reminders, tests
 
 ### Batch A wrap-up
 - [ ] Docs: CHANGELOG, DEVELOPMENT_PROGRESS, API_DOCUMENTATION, DATABASE_SCHEMA, README; full test run; release APK into `dist/`
@@ -69,3 +69,4 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 - A4.1 ✅ PlanningProfile.PaydayDayOfMonth, Subscription.Kind/ValidityDays/LastPaidOn (+ validators, RechargeDueHook), Domain/Common/SafeToSpendServices.cs (Cycle with month-end clamp, FloorDiv, Compute, RechargePredictor), SafeToSpendTests (5: mid-cycle, overspent, rollover, clamp, floor/recharge).
 - A4.2 ✅ Migration `SafeToSpend` (existing subscriptions default Kind = Subscription), FinanceService.GetSafeToSpendAsync + `GET /finance/safe-to-spend` (configured=false until a payday is set), SafeToSpendApiTests (recharge hook, transfers ignored, payday rollover, payday 32 rejected). Schema SQL regenerated.
 - A4.3 ✅ core/domain/safe_to_spend.dart (cycle w/ clamp, floorDiv, compute, of, widgetLine, RechargePredictor), payday in planning settings, subscription editor: type, validity, last recharged → next due predicted, safe_to_spend_test (5, same vectors).
+- A4.4 ✅ features/finance/safe_to_spend_screens.dart (card: safe today / over today, payday countdown; screen: worked-out breakdown, commitments due before payday, 'Recharged' action), DashWidget.safeToSpend, Finance hub tile, widget line safe_line (+ Kotlin today_safe view, deep link), recharge reminders say 'recharge due' and open safe-to-spend. safe_to_spend_ui_test (3, incl. live update after expense + confirmed draft). flutter 108/108, Kotlin unit tests green.

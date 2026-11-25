@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
+import '../../core/domain/safe_to_spend.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
@@ -148,6 +149,16 @@ class _FinanceHubScreenState extends ConsumerState<FinanceHubScreen> {
               ],
               const SectionHeader('Manage'),
               StatGrid(children: [
+                HubTile(
+                  icon: Icons.event_available_outlined,
+                  label: 'Safe to spend',
+                  caption: switch (SafeToSpend.of(s, AppTime.today())) {
+                    final r? => '${MoneyFmt.format(r.safeTodayMinor, compact: true)} today',
+                    null => 'Set your payday',
+                  },
+                  color: c,
+                  onTap: () => context.push('/finance/safe-to-spend'),
+                ),
                 HubTile(icon: Icons.account_balance_wallet_outlined, label: 'Accounts', caption: MoneyFmt.format(cash, compact: true), color: c, onTap: () => context.push('/finance/accounts')),
                 HubTile(icon: Icons.receipt_long_outlined, label: 'Transactions', caption: '${txs.length} recorded', color: c, onTap: () => context.push('/finance/transactions')),
                 HubTile(icon: Icons.pie_chart_outline, label: 'Budgets', caption: '${budgets.length} active', color: c, onTap: () => context.push('/finance/budgets')),
