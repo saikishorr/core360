@@ -53,6 +53,7 @@ class LifeHubScreen extends ConsumerWidget {
       ('Calendar', Icons.calendar_month_outlined, '/life/calendar', 'Day · week · month'),
       ('Shifts', Icons.badge_outlined, '/life/shifts', 'Rota, leave, overtime'),
       ('Shift routines', Icons.schedule_outlined, '/life/routines', '${s?[EntityType.routineTemplate].length ?? 0} routine(s)'),
+      ('Weekly capacity', Icons.donut_large_outlined, '/life/capacity', '${s?[EntityType.commitment].where((c) => c['isActive'] != false).length ?? 0} commitment(s)'),
       ('Habits', Icons.repeat_rounded, '/life/habits', '$doneHabits/${habits.length} today'),
       ('Health', Icons.favorite_outline, '/life/health', 'Sleep, water, workouts'),
       ('Goals', Icons.emoji_events_outlined, '/life/goals', '${s?[EntityType.goal].where((g) => g['status'] == 'inProgress').length ?? 0} in progress'),

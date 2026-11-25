@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/domain/adherence.dart';
+import '../../core/domain/capacity.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
@@ -39,6 +40,9 @@ final class PersonalReview {
     final last = to.subtract(const Duration(days: 1));
     final today = AppTime.today();
     adherence = Adherence.fromSnapshot(s, from, last.isAfter(today) ? today : last);
+    // Weekly review only: allocated vs actual per commitment (capacity planner).
+    final isWeek = from.weekday == DateTime.monday && to.difference(from).inDays == 7;
+    commitments = isWeek ? Capacity.forWeek(s, from).$2 : const [];
 
     final tasks = s[EntityType.taskItem];
     tasksCompleted = tasks.where((t) => inRange(t.utc('completedAtUtc'))).length;
@@ -89,6 +93,7 @@ final class PersonalReview {
   final DateTime from;
   final DateTime to;
   late final AdherenceSummary adherence;
+  late final List<CommitmentWeek> commitments;
   late final int tasksCompleted;
   late final int tasksDue;
   late final int tasksOverdue;
@@ -180,6 +185,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ('Meals completed', '${r.adherence.mealsCompleted} of ${r.adherence.mealsPlanned}'),
                 ('Days with spending logged', '${r.adherence.daysWithSpending} of ${r.adherence.days}'),
                 ('Close-out streak', '${r.adherence.closeOutStreak} day(s)'),
+              ]),
+            if (r.commitments.isNotEmpty)
+              _section(context, 'Commitments (actual / allocated)', AppModule.life, [
+                for (final c in r.commitments) (c.name, '${DateFmt.duration(c.actualMinutes)} / ${DateFmt.duration(c.allocatedMinutes)}'),
               ]),
             _section(context, 'Career', AppModule.career, [
               ('Learning hours', DateFmt.duration(r.learningMinutes)),

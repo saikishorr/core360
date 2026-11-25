@@ -1,8 +1,13 @@
 import 'package:core360/core/domain/capacity.dart';
 import 'package:core360/core/domain/snapshot.dart';
 import 'package:core360/core/entities/entity_types.dart';
+import 'package:core360/core/theme/app_theme.dart';
 import 'package:core360/core/utils/formatters.dart';
+import 'package:core360/core/widgets/widgets.dart';
+import 'package:core360/features/planning/capacity_screens.dart';
+import 'package:core360/features/reports/reports_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared vectors with backend/tests/Core360.UnitTests/CapacityTests.cs.
 void main() {
@@ -83,8 +88,7 @@ void main() {
     expect(r[0].allocatedMinutes, 600);
   });
 
-  test('forWeek reads local records like the server endpoint', () {
-    final s = DataSnapshot({
+  DataSnapshot sample() => DataSnapshot({
       EntityType.planningProfile: [
         {'id': 'pp', 'sleepTargetMinutes': 480, 'commuteMinutes': 60},
       ],
@@ -100,9 +104,26 @@ void main() {
         {'roadmapId': 'r1', 'startUtc': '2026-03-11T05:00:00Z', 'durationMinutes': 90},
       ],
     });
-    final (cap, weekly) = Capacity.forWeek(s, DateTime(2026, 3, 12));
+
+  test('forWeek reads local records like the server endpoint', () {
+    final (cap, weekly) = Capacity.forWeek(sample(), DateTime(2026, 3, 12));
     expect((cap.weekStart, cap.shiftMinutes, cap.commuteMinutes, cap.freeMinutes, cap.allocatedMinutes), (monday, 480, 60, 10080 - 480 - 3360 - 60, 6300));
     expect(cap.status, CapacityStatus.overcommitted);
     expect(weekly.first.actualMinutes, 90);
+  });
+
+  testWidgets('dashboard card warns when overcommitted and stays hidden without commitments', (tester) async {
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(body: CapacityCard(snapshot: sample(), today: DateTime(2026, 3, 12)))));
+    expect(find.text('Overcommitted'), findsOneWidget);
+    expect(find.textContaining('too much'), findsOneWidget);
+    expect(find.text('Exam prep'), findsOneWidget);
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(body: CapacityCard(snapshot: DataSnapshot({}), today: DateTime(2026, 3, 12)))));
+    expect(find.byType(AppCard), findsNothing);
+  });
+
+  test('weekly review lists actual vs allocated per commitment; other periods do not', () {
+    final week = PersonalReview(sample(), monday, DateTime(2026, 3, 16));
+    expect(week.commitments.map((c) => (c.name, c.actualMinutes, c.allocatedMinutes)), [('Exam prep', 90, 6000), ('Gym', 0, 300)]);
+    expect(PersonalReview(sample(), DateTime(2026, 3), DateTime(2026, 4)).commitments, isEmpty);
   });
 }
