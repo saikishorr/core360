@@ -2,6 +2,17 @@
 
 Last updated: 2026-11-25. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
+## Verification log – planning concepts, Batch A (2026-11-25)
+
+| Check | Result |
+|---|---|
+| `dotnet test` | ✅ 103/103 (61 unit incl. shared vectors for sleep debt/forecast, capacity, SM-2/exam progress, safe-to-spend/recharge; 42 integration incl. planning profile, energy forecast, capacity, revision review hook + progress, safe-to-spend) |
+| EF migrations `PlanningAndForecast`, `Commitments`, `RevisionEngine`, `SafeToSpend` | ✅ generated; `docs/sql/initial_schema.sql` regenerated (65 tables); ✅ applied to local PostgreSQL 18; smoke test (forecast, capacity, review → reschedule, exam progress, recharge, safe-to-spend, export, account deletion) with 0 server warnings |
+| `flutter analyze` | ✅ No issues |
+| `flutter test` | ✅ 108/108 (forecast, capacity, revision, revision UI incl. import + review session + exam screen, safe-to-spend + UI) |
+| Kotlin unit tests | ✅ 20/20 (widget layout/HomeWidgets changed) |
+| On-device | ⬜ needs a phone/emulator: pre-shift forecast notification, safe-to-spend widget line, review session ergonomics |
+
 ## Verification log – shift-worker features (2026-11-25)
 
 | Check | Result |
@@ -85,6 +96,13 @@ Job applications (all fields, 9 stages, Kanban/list, stage history), interviews 
 - ✅ Security controls documented in SECURITY.md; Docker/compose/env templates; Android release signing config (key.properties), minify/shrink
 - ⬜ Run CI, security audit, performance profiling, accessibility audit on device, Android release build, backup/restore drill
 - ⬜ Firebase Cloud Messaging (needs your Firebase project)
+
+### Planning concepts – Batch A (2026-11-25) ✅ (🟡 device)
+- ✅ A1 Sleep debt + rule-based energy forecast (dashboard card, `/forecast`, opt-in pre-shift notification, `GET /dashboard/energy-forecast`)
+- ✅ A2 Weekly capacity planner with commitments, overcommit warning, actuals, weekly review (`GET /dashboard/capacity`)
+- ✅ A3 Revision engine: SM-2 decks, review session, exam mode (syllabus, coverage, accuracy, mocks, pace), interview decks, planner due reviews, JSON import (`GET /revision/due`, `/revision/exams/{id}/progress`)
+- ✅ A4 Safe-to-spend (dashboard card, screen, widget line) + recharge prediction (`GET /finance/safe-to-spend`)
+- ⬜ Batch B (B1–B8) – see `PROGRESS_CONCEPTS.md`
 
 ### Shift-worker features (2026-11-25) ✅ (🟡 device)
 - ✅ Shift-anchored routines (templates, items, regeneration on shift create/edit/bulk/cancel/delete, edited blocks preserved, off-day routine, recovery warnings on planner/routines/dashboard, `GET /dashboard/recovery`)

@@ -78,6 +78,10 @@ All queries are additionally scoped by a global EF query filter `UserId == curre
 | Close-out | Routine logs (planned vs actual), quick expenses, energy check-in, draft confirmation → plan adherence on dashboard and reviews |
 | Payment notification (opt-in) | Draft → on confirmation one transaction (+ meal log for food orders, payday checklist task for salary) |
 | Passive signals (opt-in) | Sleep log pre-fill, sleep disruptions, study-time suggestions, shift actual times/overtime, signal-based insights |
+| Card review (revision) | SM-2 reschedules the card (server `CardReviewHook` ⇔ device local hook); accuracy per syllabus topic, due reviews in the planner |
+| Shift scheduled (opt-in) | Pre-shift energy forecast notification from sleep debt, last sleep, hours awake, recovery gap and past check-ins |
+| Expense / draft confirmed | Safe-to-spend and the widget line recompute immediately (derived, nothing stored) |
+| Recharge logged | Next due date = last recharge + validity (server `RechargeDueHook` ⇔ editor) → reminder |
 | Project deadline / learning delay / certification expiry / subscription renewal / goal deadline | Insights + local notifications |
 
 ## Passive Signals module (Android)

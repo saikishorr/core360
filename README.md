@@ -12,7 +12,7 @@
 
 Core360 joins three connected modules: **LifeOS** (time and wellbeing), **FinTrack** (money) and **CareerOS** (work and learning). It also has a customisable dashboard and a rule-based "Personal Intelligence Engine". The Flutter app stores everything in an encrypted on-device database and works fully offline, with no account needed. If you deploy the ASP.NET Core backend, you can sign in and sync across devices: every record is versioned, conflicts are detected, and you resolve them yourself instead of having changes overwritten silently.
 
-Version **0.3.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
+Version **0.4.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
@@ -31,6 +31,13 @@ Version **0.3.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
 - **Shift-end close-out:** about 30 seconds for expenses, payments to confirm, plan done/partly/skipped and energy. Plan adherence appears on the dashboard and in your reviews.
 - **Passive signals (Android, opt-in):** screen and unlock totals, phone-free stretches and a sleep estimate, distraction and study-app time in study blocks, steps, and workplace arrival and departure. Only daily totals are kept, on the phone unless you choose to sync them.
 - **Payment capture (Android, opt-in):** payment, bank, UPI and food-app notifications become draft transactions that you confirm, with meal suggestions, subscription suggestions and a payday checklist.
+
+### Planning, revision and money for this week
+
+- **Sleep debt and energy forecast:** set a sleep target and see your 7-day sleep debt. Before each shift you get a low / medium / high energy forecast with every reason and its effect shown. A notification 90 minutes before the shift is optional.
+- **Weekly capacity:** free hours after shifts, sleep, meals and commute, against the hours you give each commitment (exam prep, job prep, fitness, a project). You get a warning when you have planned more than you have, and your actual hours appear in the weekly review.
+- **Revision:** spaced-repetition decks with due reviews in the planner. Exam mode adds a syllabus with marks weight, coverage, accuracy by topic, previous-year questions, mock tests and required vs actual pace. Interview mode links decks to job applications and skills. Decks and syllabi can be imported from JSON.
+- **Safe to spend today:** what you can spend today until payday, after bills, subscriptions, recharges, EMIs, SIPs and savings goals. Prepaid recharges predict their next due date from the plan validity.
 
 ### FinTrack (all amounts are exact integer paise)
 
@@ -59,7 +66,7 @@ Version **0.3.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
 
 ### Backend API
 
-- A generic, validated REST pipeline for 52 synchronisable entity types (`/api/v1/{resource}`)
+- A generic, validated REST pipeline for 60 synchronisable entity types (`/api/v1/{resource}`)
 - JWT authentication with rotating refresh tokens and reuse detection, account lockout, rate limiting and an audit log
 - Data export and account deletion, a health check (`/health`) and Swagger/OpenAPI
 
@@ -305,7 +312,7 @@ cd mobile  && flutter analyze && flutter test --timeout 60s
 cd mobile/android && ./gradlew :app:testDebugUnitTest   # Kotlin (JAVA_HOME = Android Studio JBR)
 ```
 
-Last recorded run (2026-11-25): backend 69/69 passed (34 unit, 35 integration), mobile 74/74 passed with the analyzer clean, and Kotlin 20/20 passed. The app hasn't been run on a physical device or emulator yet, so passive signals, notification capture, geofencing and widgets haven't been verified on a phone. The Docker build hasn't been run locally. [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) has the verification log and the remaining work.
+Last recorded run (2026-11-25, v0.4.0): backend 103/103 passed (61 unit, 42 integration), mobile 108/108 passed with the analyzer clean, and Kotlin 20/20 passed. The app hasn't been run on a physical device or emulator yet, so passive signals, notification capture, geofencing and widgets haven't been verified on a phone. The Docker build hasn't been run locally. [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) has the verification log and the remaining work.
 
 ## Contributing
 

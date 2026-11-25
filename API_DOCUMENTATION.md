@@ -83,6 +83,20 @@ Server-side automation for REST clients: creating an interview creates a prepara
 | `signal-days` | `date` (unique), `isApproximate`, `screenOnMinutes`, `unlockCount`, `longestFree{Start,End}Utc`, `longestFreeMinutes`, `firstUnlockAfterFreeUtc`, `sleepEstimate{Start,End}Utc`, `wakeUnlockUtc`, `lateNightScreenMinutes`, `distractionMinutes`, `studyAppMinutes`, `distractionDuringStudyMinutes`, `studyAppDuringStudyMinutes`, `doomscrollSessions`, `steps`, `longestStillOnShiftMinutes`, `workplace{Arrival,Departure}Utc`, `notificationsByHour` (24 comma-separated counts) | Daily aggregates only; plausibility ranges validated. Sent only when the user enables "Sync signal data". |
 | `transaction-drafts` | `status` (`pending`/`confirmed`/`dismissed`), `direction` (`debit`/`credit`), `kind` (`payment`/`foodDelivery`/`income`/`refund`), `amountMinor`, `merchant?`, `occurredAtUtc`, `sourceApp?`, `dedupeKey` (unique), `transactionId?` | Never counted in balances or reports. Confirming = create a transaction with `sourceType: "TransactionDraft"`, `sourceId: <draftId>` (unique → posted once) and set `status: confirmed` + `transactionId`. Confirmed/dismissed drafts cannot be reopened. |
 
+### Planning, revision and safe-to-spend resources (v0.4)
+
+| Resource | Key fields | Rules |
+|---|---|---|
+| `planning-profiles` | `sleepTargetMinutes` (180–960, default 480), `commuteMinutes?` (0–600), `paydayDayOfMonth?` (1–31) | One live profile per user. |
+| `commitments` | `name`, `kind` (`examPrep`/`jobPrep`/`fitness`/`project`/`learning`/`other`), `weeklyMinutes` (0–10080), `isActive`, `goalId?`, `roadmapId?`, `skillId?`, `projectId?`, `sortOrder` | Linked roadmap/skill/project must be your own live record. `study-sessions`, `routine-items` and `tasks` gain `commitmentId?`. |
+| `exams` | `name`, `examDate`, `status` (`preparing`/`completed`/`dropped`), `roadmapId?`, `maxScore?`, `targetScore?` | Target ≤ max. |
+| `syllabus-topics` | `examId`, `parentTopicId?`, `title`, `marksWeight` (0–10000), `status` (`notStarted`/`inProgress`/`covered`/`revised`), `coveredOn?`, `sortOrder` | Parent must be a topic of the same exam; no cycles. |
+| `mock-tests` | `examId`, `takenOn`, `score`, `maxScore`, `durationMinutes?`, `weakTopics?` | 0 ≤ score ≤ max. |
+| `review-decks` | `name`, `kind` (`general`/`exam`/`interview`), `examId?`, `skillId?`, `roadmapId?`, `jobApplicationId?`, `isArchived` | |
+| `review-cards` | `deckId`, `question`, `answer?`, `topic?`, `tags?`, `syllabusTopicId?`, `source` (`manual`/`previousYear`/`import`), `year?`, `repetitions`, `intervalDays`, `easePermille` (1300–5000, default 2500), `lapses`, `dueDate`, `lastReviewedOn?`, `isSuspended` | The topic must belong to the deck's exam. |
+| `card-reviews` | `cardId`, `deckId?`, `syllabusTopicId?`, `reviewedAtUtc`, `grade` (0–5), `durationSeconds?` | A REST create reschedules the card (SM-2) and copies deck/topic. Sync pushes do not (the device reschedules and pushes the card). |
+| `subscriptions` (additions) | `kind` (`subscription`/`recharge`/`bill`), `validityDays?` (1–3650), `lastPaidOn?` | With validity + last recharge, `nextRenewalDate` is set to last recharge + validity. |
+
 ## Document files – `/api/v1/documents/{id}/content` 🔒
 
 | Method | Notes |
@@ -111,6 +125,11 @@ Response: `{ results: [{ mutationId, entityType, entityId, status: "applied|dupl
 | GET | `/dashboard` | Greeting, tasks (due/completed/overdue/priorities), upcoming events, current/next shift + weekly hours, month finance summary, net worth, savings goals, career pipeline, habits. |
 | GET | `/dashboard/adherence?from=&to=` | Plan adherence for a date range (default last 7 days, max 1 year): `plannedItems`, `completedPercent` (done = 1, partly = ½), `done`, `partial`, `skipped`, `studyPlannedMinutes`, `studyActualMinutes`, `mealsPlanned`, `mealsCompleted`, `days`, `daysWithSpending`, `closeOutStreak`, `spendingStreak`. |
 | GET | `/dashboard/recovery?days=7` | Upcoming short recovery windows: `previousShiftId`, `nextShiftId`, `previousEndUtc`, `nextStartUtc`, `gapMinutes`, `sleepOpportunityMinutes`, `minSleepMinutes` (needs a routine template). |
+| GET | `/dashboard/energy-forecast?hours=48` | `sleepDebt` (`targetMinutes`, `debtMinutes`, `loggedDays`, `sleptMinutes`, `windowDays`) and `shifts[]` (`shiftId`, `startUtc`, `endUtc`, `level` `low`/`medium`/`high`, `score`, `reasons[]` of `{key, points, text}` – keys `lastSleep`, `sleepDebt`, `awake`, `recovery`, `history`) for scheduled shifts in the next 1–168 h. |
+| GET | `/dashboard/capacity?weekStart=` | Monday-based week containing the date (default this week): `capacity` (`totalMinutes`, `shiftMinutes`, `shiftDays`, `sleepMinutes`, `mealMinutes`, `commuteMinutes`, `freeMinutes`, `allocatedMinutes`, `status` `ok`/`tight`/`overcommitted`) and `commitments[]` (`allocatedMinutes`, `actualMinutes`, `studyMinutes`, `routineMinutes`, `taskMinutes`). |
+| GET | `/revision/due` | `today`, `dueCount`, `estimatedMinutes` (≈ 20 s per card), `decks[]` (`deckId`, `name`, `kind`, `due`, `total`) – archived decks and suspended cards excluded. |
+| GET | `/revision/exams/{id}/progress` | `totalWeight`, `coveredWeight`, `coveragePercent`, `daysLeft`, `remainingWeight`, `requiredPerWeekTenths` (null on/after exam day), `actualPerWeekTenths` (last 14 days), `onTrack`, `subjects[]` / `topics[]` (weakest first) of `{topicId, title, reviews, correct, percent}`, `latestMockPercent`, `mockAveragePercent` (last 3), `mockCount`. 404 for unknown or other users' exams. |
+| GET | `/finance/safe-to-spend` | `configured` (false until a payday is set) and `result`: `cycleStart`, `nextPayday`, `daysLeft`, `incomeMinor`, `upcomingIncomeMinor`, `spentMinor`, `spentTodayMinor`, `committedMinor`, `availableMinor`, `dailyAllowanceMinor` (floor, may be negative), `safeTodayMinor`, `upcoming[]` of `{kind, name, date, amountMinor}`. |
 | GET | `/finance/balances` | Derived balance per account. |
 | GET | `/finance/summary?year=&month=` | Income, expense, savings, savings rate, breakdown by category, budget status (spent/remaining/used %/alert/exceeded). Month boundaries in the user's time zone. |
 | GET | `/finance/cash-flow?months=6` | Monthly income/expense/net (1-36 months). |

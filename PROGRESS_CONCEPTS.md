@@ -1,6 +1,13 @@
 # Progress – Concepts (Batch A: sleep debt & forecast, capacity, revision, safe-to-spend · Batch B later)
 
-Next step: Batch A wrap-up – docs (CHANGELOG, DEVELOPMENT_PROGRESS, API_DOCUMENTATION, DATABASE_SCHEMA, README), full test run, migrations on local PostgreSQL, release APK into dist/.
+## Summary – Batch A complete (2026-11-25, v0.4.0)
+
+Built: sleep debt + transparent pre-shift energy forecast (card, screen, opt-in notification); weekly capacity planner with commitments, overcommit warning and actuals in the weekly review; revision engine (SM-2 decks, review session, exam mode with syllabus/coverage/accuracy/mocks/pace, interview decks, planner due reviews, JSON import); safe-to-spend today (card, screen, widget line) with recharge prediction. 8 new entities, 4 migrations (applied to local PostgreSQL, smoke-tested). Final runs: dotnet 103/103, flutter 108/108 (analyze clean), Kotlin 20/20.
+
+Assumptions: planning settings live in a synced `PlanningProfile` (one per user); sleep debt counts only logged days and lets oversleep repay; forecast thresholds are fixed rules (shown in-app), history needs ≥ 3 check-ins in the same sleep band; weeks start on Monday on both sides (the server's WeekStartsOn preference is not synced to the device); commute is manual (one workplace geofence cannot see when you leave home); per day the larger of study sessions and close-out actuals counts; completed tasks count their estimate; SM-2 uses the updated ease for the interval, grades Again=1/Hard=3/Good=4/Easy=5; a topic without `coveredOn` counts as covered but not in the 14-day pace; SIPs and savings-goal amounts are reserved in full each cycle (savings = remaining ÷ months to target); unpaid EMIs due before payday (incl. overdue) are committed; expected-status transactions are ignored; recharges recur by validity days.
+Unverified (needs a phone/emulator): pre-shift forecast notification delivery and tap routing, the safe-to-spend widget line rendering, file picker for the JSON import, review-session ergonomics.
+
+Next step: Batch B, B1 – energy-aware scheduling (deep/light tag on tasks and study, slot suggestions from learned energy by time since waking, approve to apply). Start only when asked to continue.
 
 Resume with: `continue — read PROGRESS_CONCEPTS.md and resume from "Next step".`
 Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per ticked sub-task.
@@ -41,7 +48,7 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 - [x] A4.4 Device: dashboard card + widget line (updates on expense/draft confirmation), recharge reminders, tests
 
 ### Batch A wrap-up
-- [ ] Docs: CHANGELOG, DEVELOPMENT_PROGRESS, API_DOCUMENTATION, DATABASE_SCHEMA, README; full test run; release APK into `dist/`
+- [x] Docs: CHANGELOG, DEVELOPMENT_PROGRESS, API_DOCUMENTATION, DATABASE_SCHEMA, README; full test run; release APK into `dist/`
 
 ## Checklist – Batch B (start only after Batch A is ticked)
 - [ ] B1 Energy-aware scheduling (deep/light tag, slot suggestions from energy by time since waking, approve)
@@ -70,3 +77,4 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 - A4.2 ✅ Migration `SafeToSpend` (existing subscriptions default Kind = Subscription), FinanceService.GetSafeToSpendAsync + `GET /finance/safe-to-spend` (configured=false until a payday is set), SafeToSpendApiTests (recharge hook, transfers ignored, payday rollover, payday 32 rejected). Schema SQL regenerated.
 - A4.3 ✅ core/domain/safe_to_spend.dart (cycle w/ clamp, floorDiv, compute, of, widgetLine, RechargePredictor), payday in planning settings, subscription editor: type, validity, last recharged → next due predicted, safe_to_spend_test (5, same vectors).
 - A4.4 ✅ features/finance/safe_to_spend_screens.dart (card: safe today / over today, payday countdown; screen: worked-out breakdown, commitments due before payday, 'Recharged' action), DashWidget.safeToSpend, Finance hub tile, widget line safe_line (+ Kotlin today_safe view, deep link), recharge reminders say 'recharge due' and open safe-to-spend. safe_to_spend_ui_test (3, incl. live update after expense + confirmed draft). flutter 108/108, Kotlin unit tests green.
+- Wrap-up ✅ docs (CHANGELOG 0.4.0, DEVELOPMENT_PROGRESS, API_DOCUMENTATION, DATABASE_SCHEMA, README, ARCHITECTURE), migrations applied to local PostgreSQL + smoke test (12/12), app version 0.4.0+4, release APKs in dist/.

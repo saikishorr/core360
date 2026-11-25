@@ -1,6 +1,6 @@
 # Core360 – Database Schema
 
-* **Server:** PostgreSQL (tested with 17/18). Migrations: `backend/src/Core360.Infrastructure/Persistence/Migrations`. Generated idempotent SQL: [`docs/sql/initial_schema.sql`](docs/sql/initial_schema.sql) – **57 tables (+ `__ef_migrations_history`)**. Migrations: `InitialSchema`, `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts`.
+* **Server:** PostgreSQL (tested with 17/18). Migrations: `backend/src/Core360.Infrastructure/Persistence/Migrations`. Generated idempotent SQL: [`docs/sql/initial_schema.sql`](docs/sql/initial_schema.sql) – **65 tables (+ `__ef_migrations_history`)**. Migrations: `InitialSchema`, `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts`, `PlanningAndForecast`, `Commitments`, `RevisionEngine`, `SafeToSpend`.
 * **Device:** SQLite (Drift) encrypted with SQLite3MultipleCiphers – generic `records` table + `outbox` + `key_values` (see below).
 
 ## Conventions (all user-owned tables)
@@ -76,6 +76,20 @@ erDiagram
   salary_records ||--o| transactions : "SourceType=SalaryRecord"
   documents ||--o{ documents : "version chain"
   documents ||--o{ certifications : certificate
+  goals ||--o{ commitments : "optional"
+  commitments ||--o{ study_sessions : "counts towards"
+  commitments ||--o{ routine_items : "counts towards"
+  commitments ||--o{ task_items : "counts towards"
+  learning_roadmaps ||--o{ exams : "optional"
+  exams ||--o{ syllabus_topics : syllabus
+  syllabus_topics ||--o{ syllabus_topics : "subject → topic"
+  exams ||--o{ mock_tests : mocks
+  exams ||--o{ review_decks : "exam decks"
+  job_applications ||--o{ review_decks : "interview decks"
+  skills ||--o{ review_decks : "optional"
+  review_decks ||--o{ review_cards : cards
+  syllabus_topics ||--o{ review_cards : "topic"
+  review_cards ||--o{ card_reviews : reviews
 ```
 
 ## Tables by module
@@ -111,6 +125,8 @@ erDiagram
 | `routine_logs` | `Date` (routine date), `CalendarEventId`, `RoutineItemId` (plain ids – blocks may be regenerated), `Kind`, `Title`, `Status` (Done/Partial/Skipped), `PlannedMinutes`, `ActualMinutes`, `PlannedStartUtc`. Index `(UserId, Date)`. |
 | `day_close_outs` | `Date` (one per day, validated), `WorkShiftId`, `CompletedAtUtc`, `ExpensesLogged`, `DraftsConfirmed`. |
 | `energy_check_ins` | `AtUtc`, `Level` 1–5, `Context`, `WorkShiftId`, `Note`. Index `(UserId, AtUtc)`. |
+| `planning_profiles` | One live row per user (validated): `SleepTargetMinutes` (default 480), `CommuteMinutes?`, `PaydayDayOfMonth?` (1–31, clamped to the month's last day). |
+| `commitments` | `Name`, `Kind`, `WeeklyMinutes`, `IsActive`, `GoalId?` (FK), `RoadmapId?`/`SkillId?`/`ProjectId?` (plain ids, validated – commitments are registered before CareerOS so children can reference them), `SortOrder`. `study_sessions`, `routine_items` and `task_items` have `CommitmentId?` (FK). |
 | `notes` | `Kind` (note/journal), Markdown `Content`, `Category`, `Tags`, `IsFavorite`, `EntryDate`, `Mood`. |
 
 ### FinTrack
@@ -124,7 +140,7 @@ erDiagram
 | `savings_goals`, `savings_contributions` | Target/date; contributions ± with optional transaction link. |
 | `investments` | `InvestedAmountMinor`, `CurrentValueMinor` (manual valuation), `Units`, `InterestRateBps`, `SipAmountMinor`, maturity. |
 | `loans`, `loan_payments` | `Direction` (Borrowed/Lent), `PrincipalMinor`, `InterestRateBps`, `TenureMonths`, `EmiAmountMinor`, `EmiDayOfMonth`; payments split principal/interest. Outstanding = principal − paid principal. |
-| `subscriptions` | `AmountMinor`, `BillingCycle`, `NextRenewalDate`, `Status`, `ReminderDaysBefore`. |
+| `subscriptions` | `AmountMinor`, `BillingCycle`, `NextRenewalDate`, `Status`, `ReminderDaysBefore`, `Kind` (Subscription/Recharge/Bill, existing rows `Subscription`), `ValidityDays?`, `LastPaidOn?` (recharges: next due = last + validity). |
 | `transaction_drafts` | Parsed payment notifications awaiting confirmation: `Status`, `Direction`, `Kind`, `AmountMinor`, `Currency`, `Merchant`, `OccurredAtUtc`, `SourceApp`, `DedupeKey`, `TransactionId`. Never part of balances. Index `(UserId, Status, OccurredAtUtc)`. |
 
 **Accounting rules:** Income/Expense change one account. Transfers debit the source and credit the destination (net zero, never counted as income/expense, no category, same currency). Adjustments are signed corrections excluded from reports. Expected transactions do not affect balances.
@@ -142,6 +158,12 @@ erDiagram
 | `work_journal_entries` | Daily log typed as activity / issue resolved / assignment / responsibility / achievement / learning / feedback. |
 | `employments`, `salary_records` | Roles & dates; joining/revision/promotion/bonus/incentive/payout with CTC, monthly net, one-off amount. |
 | `certifications` | Issuer, credential id/URL, issued/expiry, `ReminderDaysBefore`. |
+| `exams` | `Name`, `ExamDate`, `Status`, `RoadmapId?`, `MaxScore?`/`TargetScore?` (`numeric`). |
+| `syllabus_topics` | `ExamId`, `ParentTopicId?` (subject → topic, same exam, acyclic), `Title`, `MarksWeight`, `Status` (NotStarted/InProgress/Covered/Revised), `CoveredOn?`, `SortOrder`. |
+| `mock_tests` | `ExamId`, `TakenOn`, `Score`, `MaxScore`, `DurationMinutes?`, `WeakTopics?`. |
+| `review_decks` | `Name`, `Kind` (General/Exam/Interview), `ExamId?`, `SkillId?`, `RoadmapId?`, `JobApplicationId?`, `IsArchived`. |
+| `review_cards` | `DeckId`, `Question`, `Answer?`, `Topic?`, `Tags?`, `SyllabusTopicId?`, `Source` (Manual/PreviousYear/Import), `Year?`; SM-2 state `Repetitions`, `IntervalDays`, `EasePermille` (ease ×1000), `Lapses`, `DueDate`, `LastReviewedOn?`, `IsSuspended`. Index `(UserId, DueDate)`. |
+| `card_reviews` | `CardId`, `DeckId?`, `SyllabusTopicId?` (copied for accuracy statistics), `ReviewedAtUtc`, `Grade` 0–5, `DurationSeconds?`. Index `(UserId, ReviewedAtUtc)`. |
 
 ## Device schema (Drift, `mobile/lib/core/db/app_database.dart`)
 
