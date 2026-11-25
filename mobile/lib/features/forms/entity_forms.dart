@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/api_workspace.dart';
 import '../../core/domain/calculators.dart';
+import '../../core/domain/db_docs.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/release.dart';
 import '../../core/domain/snippets.dart';
@@ -20,6 +21,9 @@ const recurrencePresets = {'FREQ=DAILY': 'Every day', 'FREQ=WEEKLY': 'Every week
 const applicationStages = ['saved', 'applied', 'shortlisted', 'interviewScheduled', 'interviewCompleted', 'offerReceived', 'accepted', 'rejected', 'withdrawn'];
 
 bool _hasProject(Json d) => d['projectId'] != null;
+
+/// Same check as the server's DbChecks: no "user:pass@" or "password=" in documentation fields.
+bool _hasCredentials(String? v) => v != null && (RegExp(r'[^\s/@:]+:[^\s/@]+@').hasMatch(v) || RegExp(r'\b(password|pwd|passwd)\s*=', caseSensitive: false).hasMatch(v));
 
 /// Auth values must be `{{variable}}` references (same rule as the server); secret values stay in secure storage.
 Map<String, String> _authRefError(Json d) {
@@ -946,6 +950,78 @@ final Map<EntityType, FormDefinition> entityForms = {
       TextSpec('authKeyName', 'API key header', visibleWhen: (d) => d['authType'] == 'apiKey'),
       TextSpec('authValue', 'Auth value', hint: '{{token}}', visibleWhen: (d) => d['authType'] != null && d['authType'] != 'none'),
       const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.databaseInstance: FormDefinition(
+    title: 'database',
+    defaults: () => {'engine': 'postgreSql', 'environmentKind': 'development'},
+    validate: (d) => _hasCredentials(d['host'] as String?) ? {'host': 'Remove the user name / password – only the host is documented'} : const {},
+    fields: const [
+      TextSpec('name', 'Name', required: true),
+      RefSpec('projectId', 'Project', EntityType.project),
+      EnumSpec('engine', 'Engine', databaseEngines, labels: databaseEngineLabels),
+      TextSpec('engineVersion', 'Version', hint: '17'),
+      EnumSpec('environmentKind', 'Environment', ['development', 'testing', 'staging', 'production']),
+      TextSpec('host', 'Host', hint: 'db.internal:5432 (no credentials)'),
+      TextSpec('description', 'Description', lines: 3),
+      TextSpec('notes', 'Notes', lines: 3),
+    ],
+  ),
+  EntityType.dbTable: FormDefinition(
+    title: 'table',
+    defaults: () => {'sortOrder': 0},
+    fields: const [
+      RefSpec('databaseId', 'Database', EntityType.databaseInstance, required: true),
+      TextSpec('schemaName', 'Schema', hint: 'public'),
+      TextSpec('name', 'Table', required: true),
+      TextSpec('description', 'Description', lines: 3),
+    ],
+  ),
+  EntityType.dbColumn: FormDefinition(
+    title: 'column',
+    defaults: () => {'isNullable': true, 'isPrimaryKey': false, 'isUnique': false, 'sortOrder': 0},
+    beforeSave: (d) => d['isPrimaryKey'] == true ? {...d, 'isNullable': false} : d,
+    fields: [
+      const RefSpec('tableId', 'Table', EntityType.dbTable, required: true),
+      const TextSpec('name', 'Column', required: true),
+      const TextSpec('dataType', 'Data type', required: true, hint: 'uuid, varchar(200), int'),
+      const BoolSpec('isPrimaryKey', 'Primary key'),
+      const BoolSpec('isNullable', 'Nullable'),
+      const BoolSpec('isUnique', 'Unique'),
+      const TextSpec('defaultValue', 'Default'),
+      RefSpec('referencesTableId', 'References table', EntityType.dbTable, filter: (r, form) => r.id != form['tableId']),
+      TextSpec('referencesColumn', 'References column', hint: 'id', visibleWhen: (d) => d['referencesTableId'] != null),
+      const TextSpec('description', 'Description', lines: 2),
+    ],
+  ),
+  EntityType.savedQuery: FormDefinition(
+    title: 'saved query',
+    defaults: () => {'kind': 'query', 'isFavorite': false, 'sql': ''},
+    validate: (d) => d.str('sql').trim().isEmpty ? {'sql': 'Write the SQL first'} : const {},
+    fields: const [
+      TextSpec('title', 'Title', required: true),
+      RefSpec('databaseId', 'Database', EntityType.databaseInstance),
+      RefSpec('projectId', 'Project', EntityType.project),
+      EnumSpec('kind', 'Kind', savedQueryKinds),
+      TextSpec('sql', 'SQL', lines: 14, maxLength: 200000, helper: 'Stored as text – never executed'),
+      TextSpec('description', 'Description', lines: 2),
+      TextSpec('tags', 'Tags', hint: 'comma separated'),
+      BoolSpec('isFavorite', 'Favourite'),
+    ],
+  ),
+  EntityType.dbChangeRecord: FormDefinition(
+    title: 'database change',
+    defaults: () => {'kind': 'backup', 'status': 'succeeded', 'occurredAtUtc': AppTime.isoUtc(AppTime.nowUtc())},
+    validate: (d) => _hasCredentials(d['location'] as String?) ? {'location': 'Remove credentials from the location'} : const {},
+    fields: const [
+      RefSpec('databaseId', 'Database', EntityType.databaseInstance, required: true),
+      EnumSpec('kind', 'Kind', dbChangeKinds),
+      TextSpec('name', 'Name', required: true, hint: 'Nightly backup / 20260310_AddBookings'),
+      EnumSpec('status', 'Status', dbChangeStatuses),
+      DateTimeSpec('occurredAtUtc', 'When', required: true),
+      TextSpec('location', 'Location', hint: 's3://bucket/path (no credentials)'),
+      IntSpec('sizeBytes', 'Size', min: 0, suffix: 'bytes'),
+      TextSpec('notes', 'Notes', lines: 3),
     ],
   ),
   EntityType.codeSnippet: FormDefinition(

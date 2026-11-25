@@ -66,6 +66,11 @@ enum EntityType {
 
   /// Device-only (never synced): request history with secrets masked.
   apiRequestRun('ApiRequestRun', AppModule.dev, 'API request run', [], 'ranAtUtc'),
+  databaseInstance('DatabaseInstance', AppModule.dev, 'Database', ['name', 'engineVersion', 'host', 'description', 'notes'], 'name'),
+  dbTable('DbTable', AppModule.dev, 'Table', ['name', 'schemaName', 'description'], 'sortOrder'),
+  dbColumn('DbColumn', AppModule.dev, 'Column', ['name', 'dataType', 'description'], 'sortOrder'),
+  savedQuery('SavedQuery', AppModule.dev, 'Saved query', ['title', 'sql', 'description', 'tags'], 'title'),
+  dbChangeRecord('DbChangeRecord', AppModule.dev, 'Database change', ['name', 'location', 'notes'], 'occurredAtUtc'),
   codeSnippet('CodeSnippet', AppModule.dev, 'Snippet', ['title', 'description', 'language', 'category', 'tags', 'usageExample'], 'title'),
   snippetFile('SnippetFile', AppModule.dev, 'Snippet file', ['fileName', 'content'], 'sortOrder'),
   snippetRevision('SnippetRevision', AppModule.dev, 'Snippet version', [], 'capturedAtUtc'),

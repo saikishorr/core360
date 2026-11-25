@@ -48,6 +48,9 @@ const Map<EntityType, String> _parentField = {
   EntityType.apiEnvironment: 'collectionId',
   EntityType.apiRequest: 'collectionId',
   EntityType.apiRequestRun: 'requestId',
+  EntityType.dbTable: 'databaseId',
+  EntityType.dbColumn: 'tableId',
+  EntityType.dbChangeRecord: 'databaseId',
   EntityType.snippetFile: 'snippetId',
   EntityType.snippetRevision: 'snippetFileId',
 };

@@ -21,6 +21,7 @@ import '../common/entity_list_screen.dart';
 import '../shell/app_shell.dart';
 import 'analytics_screen.dart';
 import 'api_screens.dart';
+import 'db_screens.dart';
 import 'bug_screens.dart';
 import 'knowledge_screens.dart';
 import 'project_workspace.dart';
@@ -38,6 +39,7 @@ final devDeskRoutes = <RouteBase>[
   ...timeRoutes,
   ...analyticsRoutes,
   ...apiRoutes,
+  ...dbRoutes,
   ...snippetRoutes,
   ...knowledgeRoutes,
 ];
@@ -232,6 +234,7 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
             HubTile(icon: Icons.bug_report_outlined, label: 'Bug tracker', caption: '${sum.bugs.total} recorded', color: c, onTap: () => context.push('/dev/bugs$q')),
             HubTile(icon: Icons.code_rounded, label: 'Snippet library', caption: '${s[EntityType.codeSnippet].length} snippets', color: c, onTap: () => context.push('/dev/snippets')),
             HubTile(icon: Icons.api_rounded, label: 'API workspace', caption: '${s[EntityType.apiRequest].length} saved request(s)', color: c, onTap: () => context.push('/dev/api')),
+            HubTile(icon: Icons.storage_rounded, label: 'Databases', caption: '${s[EntityType.databaseInstance].length} documented · ${s[EntityType.savedQuery].length} queries', color: c, onTap: () => context.push('/dev/databases')),
             HubTile(icon: Icons.insights_outlined, label: 'Analytics', caption: 'Progress, bugs, releases, time', color: c, onTap: () => context.push('/dev/analytics$q')),
             HubTile(icon: Icons.timer_outlined, label: 'Development time', caption: 'Timer and reports', color: c, onTap: () => context.push('/dev/time$q')),
             HubTile(icon: Icons.menu_book_outlined, label: 'Knowledge base', caption: '${s[EntityType.note].where((x) => x['kind'] == 'knowledge').length} entries', color: c, onTap: () => context.push('/dev/knowledge')),
