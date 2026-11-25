@@ -93,6 +93,9 @@ public sealed class MonitorService(IAppDbContext db, IEndpointProbe probe, ICloc
 {
     public const int ResultRetentionDays = 7;
 
+    /// <summary>At most this many results are kept per monitor (bounds what every device syncs: 25 monitors × 300).</summary>
+    public const int MaxResultsPerEndpoint = 300;
+
     /// <summary>Checks every enabled endpoint that is due; returns how many were checked.</summary>
     public async Task<int> RunDueChecksAsync(int maxChecks, CancellationToken ct)
     {
@@ -170,7 +173,7 @@ public sealed class MonitorService(IAppDbContext db, IEndpointProbe probe, ICloc
         return result;
     }
 
-    /// <summary>Removes results older than the retention window (with a delete change so devices drop them too).</summary>
+    /// <summary>Removes results older than the retention window and beyond the per-monitor cap (with a delete change so devices drop them too).</summary>
     private async Task PruneAsync(CancellationToken ct)
     {
         var cutoff = clock.UtcNow.AddDays(-ResultRetentionDays);
@@ -180,6 +183,22 @@ public sealed class MonitorService(IAppDbContext db, IEndpointProbe probe, ICloc
             r.IsDeleted = true;
             r.DeletedAtUtc = clock.UtcNow;
             Touch(r, clock.UtcNow, deleted: true);
+        }
+
+        var over = await db.Set<MonitorResult>().IgnoreQueryFilters().Where(r => !r.IsDeleted).GroupBy(r => r.EndpointId)
+            .Where(g => g.Count() > MaxResultsPerEndpoint).Select(g => g.Key).ToListAsync(ct);
+        foreach (var endpointId in over)
+        {
+            var extra = await db.Set<MonitorResult>().IgnoreQueryFilters().Where(r => r.EndpointId == endpointId && !r.IsDeleted)
+                .OrderByDescending(r => r.CheckedAtUtc).Skip(MaxResultsPerEndpoint).Take(500).ToListAsync(ct);
+            foreach (var r in extra)
+            {
+                r.IsDeleted = true;
+                r.DeletedAtUtc = clock.UtcNow;
+                Touch(r, clock.UtcNow, deleted: true);
+            }
+
+            old.AddRange(extra);
         }
 
         if (old.Count > 0) await db.SaveChangesAsync(ct);

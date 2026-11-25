@@ -130,9 +130,10 @@ abstract final class DevAnalytics {
           i.utc('resolvedAtUtc')!.difference(i.utc('reportedAtUtc')!).inMinutes.clamp(0, 1 << 31),
     ];
 
+    final byTask = TimeTracking.minutesByTask(entries, nowUtc);
     var est = 0, act = 0, n = 0, over = 0;
     for (final t in tasks.where((t) => t['status'] == 'done' && t['estimatedMinutes'] != null)) {
-      final a = TimeTracking.taskActualMinutes(t, entries, nowUtc);
+      final a = TimeTracking.actualFrom(t, byTask);
       if (a == null) continue;
       n++;
       est += t.integer('estimatedMinutes');

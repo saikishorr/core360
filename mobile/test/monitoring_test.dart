@@ -52,6 +52,8 @@ void main() {
     final st = monitorStatus(ep, results, incidents, now);
     expect((st.state, st.uptime24hPermille, st.averageMs, st.sslDaysLeft, st.recent.length), (MonitorState.down, 500, 150, 10, 4));
     expect(monitorStatus(ep, results, const [], now).state, MonitorState.failing);
+    expect(st.longWindowLabel(now), startsWith('since '), reason: 'only 50 minutes of checks are kept here');
+    expect(monitorStatus(ep, [{'endpointId': 'm', 'checkedAtUtc': AppTime.isoUtc(now.subtract(const Duration(days: 8))), 'isUp': true}], const [], now).longWindowLabel(now), '7 days');
     expect(monitorStatus(ep, const [], const [], now).state, MonitorState.noData);
     expect(monitorStatus({...ep, 'isEnabled': false}, results, incidents, now).state, MonitorState.paused);
   });

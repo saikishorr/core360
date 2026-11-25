@@ -170,7 +170,7 @@ class _MonitorScreenState extends ConsumerState<MonitorScreen> {
             ]),
             const SizedBox(height: Spacing.md),
             StatGrid(children: [
-              StatTile(label: 'Uptime 24 h', value: uptimeLabel(st.uptime24hPermille), icon: Icons.timeline_rounded, color: context.accentOf(AppModule.dev), caption: '7 days ${uptimeLabel(st.uptime7dPermille)}'),
+              StatTile(label: 'Uptime 24 h', value: uptimeLabel(st.uptime24hPermille), icon: Icons.timeline_rounded, color: context.accentOf(AppModule.dev), caption: '${st.longWindowLabel(AppTime.nowUtc())} ${uptimeLabel(st.uptime7dPermille)}'),
               StatTile(
                 label: 'Response time',
                 value: st.averageMs == null ? '—' : '${st.averageMs} ms',

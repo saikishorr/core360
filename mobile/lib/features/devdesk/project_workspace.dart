@@ -443,8 +443,8 @@ class _DevTaskBoardState extends ConsumerState<DevTaskBoard> {
     final tasks = all.where((t) => t['status'] != 'archived' && (_kind == 'all' || t['kind'] == _kind)).toList()..sort(TaskCalc.compare);
     final text = Theme.of(context).textTheme;
 
-    final timeEntries = s[EntityType.devTimeEntry];
-    int? actualOf(Json t) => TimeTracking.taskActualMinutes(t, timeEntries, AppTime.nowUtc());
+    final byTask = TimeTracking.minutesByTask(s[EntityType.devTimeEntry], AppTime.nowUtc());
+    int? actualOf(Json t) => TimeTracking.actualFrom(t, byTask);
 
     Widget card(Json t) {
       final p = projects[t['projectId']];

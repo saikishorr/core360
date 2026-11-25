@@ -24,7 +24,7 @@ abstract final class MonitorMath {
 enum MonitorState { noData, up, failing, down, paused }
 
 final class MonitorStatus {
-  const MonitorStatus(this.state, this.latest, this.uptime24hPermille, this.uptime7dPermille, this.averageMs, this.sslDaysLeft, this.openIncident, this.recent);
+  const MonitorStatus(this.state, this.latest, this.uptime24hPermille, this.uptime7dPermille, this.averageMs, this.sslDaysLeft, this.openIncident, this.recent, [this.oldestCheckUtc]);
 
   final MonitorState state;
   final Json? latest;
@@ -40,6 +40,12 @@ final class MonitorStatus {
 
   /// Latest results first (up to 30).
   final List<Json> recent;
+
+  /// Oldest kept check – the server keeps 7 days and at most 300 checks per monitor, so the "7 days" figure may cover less.
+  final DateTime? oldestCheckUtc;
+
+  /// Label for the long uptime window that says what it really covers.
+  String longWindowLabel(DateTime nowUtc) => oldestCheckUtc == null || !oldestCheckUtc!.isAfter(nowUtc.subtract(const Duration(days: 7))) ? '7 days' : 'since ${oldestCheckUtc!.toLocal().day}/${oldestCheckUtc!.toLocal().month}';
 }
 
 String uptimeLabel(int? permille) => permille == null ? 'No data' : '${permille ~/ 10}.${permille % 10}%';
@@ -73,6 +79,7 @@ MonitorStatus monitorStatus(Json endpoint, Iterable<Json> allResults, Iterable<J
     ssl?.difference(nowUtc).inDays,
     open,
     results.take(30).toList(),
+    results.lastOrNull?.utc('checkedAtUtc'),
   );
 }
 

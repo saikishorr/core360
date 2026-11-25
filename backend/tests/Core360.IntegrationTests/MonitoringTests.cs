@@ -55,3 +55,37 @@ public sealed class MonitoringTests(ApiFactory factory)
 
     private static List<JsonElement> Items(JsonElement e) => (e.ValueKind == JsonValueKind.Array ? e : e.GetProperty("items")).EnumerateArray().ToList();
 }
+
+[Collection(ApiCollection.Name)]
+public sealed class MonitorRetentionTests(ApiFactory factory)
+{
+    [Fact]
+    public async Task Results_are_capped_per_monitor_and_pruned_with_delete_changes()
+    {
+        var (c, _) = await factory.RegisterAsync();
+        var url = $"https://cap-{Guid.NewGuid():N}.example.com/";
+        var monitor = Guid.Parse((await (await c.PostJsonAsync("/api/v1/monitors", new { name = "Cap", targetUrl = url, intervalMinutes = 1440 })).ReadDataAsync()).GetProperty("id").GetString()!);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Core360.Infrastructure.Persistence.AppDbContext>();
+            var owner = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstAsync(
+                Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.IgnoreQueryFilters(db.Set<Core360.Domain.DevDesk.MonitoredEndpoint>()), m => m.Id == monitor);
+            for (var i = 0; i < MonitorService.MaxResultsPerEndpoint + 20; i++)
+            {
+                db.Set<Core360.Domain.DevDesk.MonitorResult>().Add(new Core360.Domain.DevDesk.MonitorResult
+                {
+                    UserId = owner.UserId, EndpointId = monitor, CheckedAtUtc = DateTime.UtcNow.AddMinutes(-i - 1), IsUp = true, StatusCode = 200, DurationMs = 10,
+                    CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow, Version = 1,
+                });
+            }
+
+            await db.SaveChangesAsync();
+            await scope.ServiceProvider.GetRequiredService<MonitorService>().RunDueChecksAsync(0, CancellationToken.None);
+            var live = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(
+                Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.IgnoreQueryFilters(db.Set<Core360.Domain.DevDesk.MonitorResult>()), r => r.EndpointId == monitor && !r.IsDeleted);
+            Assert.Equal(MonitorService.MaxResultsPerEndpoint, live);
+            var deletes = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(db.SyncChanges, x => x.UserId == owner.UserId && x.EntityType == "MonitorResult" && x.IsDeleted);
+            Assert.Equal(20, deletes);
+        }
+    }
+}

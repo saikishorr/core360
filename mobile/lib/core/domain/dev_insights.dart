@@ -30,18 +30,30 @@ List<LocalInsight> devInsights(DataSnapshot s, DateTime nowUtc) {
   final out = <LocalInsight>[];
   final today = AppTime.dateOnly(AppTime.local(nowUtc));
   final entries = s[EntityType.devTimeEntry];
+  final byTask = TimeTracking.minutesByTask(entries, nowUtc);
+  // Latest activity per project in one pass over each table.
+  final latestByProject = <String, DateTime>{};
+  void bump(Iterable<Json> rows, String field) {
+    for (final r in rows) {
+      final p = r['projectId'] as String?;
+      final at = r.utc(field);
+      if (p == null || at == null) continue;
+      final cur = latestByProject[p];
+      if (cur == null || at.isAfter(cur)) latestByProject[p] = at;
+    }
+  }
+
+  bump(s[EntityType.taskItem], 'updatedAtUtc');
+  bump(s[EntityType.devIssue], 'updatedAtUtc');
+  bump(entries, 'startedAtUtc');
+  bump(s[EntityType.deployment], 'updatedAtUtc');
 
   // Stale active projects.
   final cutoff = nowUtc.subtract(const Duration(days: DevInsightThresholds.staleDays));
   for (final p in s[EntityType.project].where((p) => p['status'] == 'active' && (p.utc('createdAtUtc')?.isBefore(cutoff) ?? false))) {
-    DateTime latestOf(Iterable<Json> rows, String field) => rows.map((r) => r.utc(field)).whereType<DateTime>().fold(DateTime.utc(1), (a, b) => b.isAfter(a) ? b : a);
-    final latest = [
-      p.utc('updatedAtUtc') ?? DateTime.utc(1),
-      latestOf(s[EntityType.taskItem].where((t) => t['projectId'] == p.id), 'updatedAtUtc'),
-      latestOf(s[EntityType.devIssue].where((i) => i['projectId'] == p.id), 'updatedAtUtc'),
-      latestOf(entries.where((e) => e['projectId'] == p.id), 'startedAtUtc'),
-      latestOf(s[EntityType.deployment].where((d) => d['projectId'] == p.id), 'updatedAtUtc'),
-    ].reduce((a, b) => b.isAfter(a) ? b : a);
+    final own = p.utc('updatedAtUtc') ?? DateTime.utc(1);
+    final other = latestByProject[p.id];
+    final latest = other != null && other.isAfter(own) ? other : own;
     if (!latest.isBefore(cutoff)) continue;
     out.add(LocalInsight(
       key: 'dev-stale-${p.id}-${AppTime.isoDate(latest)}',
@@ -102,7 +114,7 @@ List<LocalInsight> devInsights(DataSnapshot s, DateTime nowUtc) {
 
   // Open tasks over their estimate.
   for (final t in s[EntityType.taskItem].where((t) => t['projectId'] != null && (t.intOrNull('estimatedMinutes') ?? 0) > 0 && DevDeskMath.isOpenTask(t))) {
-    final actual = TimeTracking.taskActualMinutes(t, entries, nowUtc);
+    final actual = TimeTracking.actualFrom(t, byTask);
     final est = t.integer('estimatedMinutes');
     if (actual == null || actual <= est) continue;
     final next = reEstimate(actual);

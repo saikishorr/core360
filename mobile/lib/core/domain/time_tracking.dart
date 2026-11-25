@@ -120,6 +120,20 @@ abstract final class TimeTracking {
     return mine.isNotEmpty ? mine.fold<int>(0, (a, e) => a + minutes(e, nowUtc)) : task.intOrNull('actualMinutes');
   }
 
+  /// Tracked minutes per task in one pass (use in loops instead of [taskActualMinutes] per task).
+  static Map<String, int> minutesByTask(Iterable<Json> entries, DateTime nowUtc) {
+    final out = <String, int>{};
+    for (final e in entries) {
+      final t = e['taskItemId'] as String?;
+      if (t == null || e['isDeleted'] == true) continue;
+      out[t] = (out[t] ?? 0) + minutes(e, nowUtc);
+    }
+    return out;
+  }
+
+  /// [taskActualMinutes] with a precomputed [minutesByTask] map.
+  static int? actualFrom(Json task, Map<String, int> byTask) => byTask[task['id']] ?? task.intOrNull('actualMinutes');
+
   /// The running or paused timer, if any (at most one).
   static Json? active(Iterable<Json> entries) => entries.where((e) => e['isDeleted'] != true && e['state'] != null && e['state'] != 'stopped').firstOrNull;
 }
