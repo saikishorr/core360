@@ -346,6 +346,9 @@ public sealed class InfraAsset : UserOwnedEntity
     /// <summary>FinTrack subscription that tracks this cost (single source of truth for the expense).</summary>
     public Guid? SubscriptionId { get; set; }
 
+    /// <summary>Client this item is run for (hosting / renewal responsibility).</summary>
+    public Guid? ClientId { get; set; }
+
     public string? Notes { get; set; }
 }
 

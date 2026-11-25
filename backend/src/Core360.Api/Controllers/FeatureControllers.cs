@@ -100,6 +100,10 @@ public sealed class DevDeskController(DevDeskService devDesk) : ApiControllerBas
     public async Task<ActionResult<ApiResponse<MonitorResult>>> CheckNow(Guid id, [FromServices] MonitorService monitors, [FromServices] ICurrentUser user, CancellationToken ct) =>
         Ok(await monitors.CheckNowAsync(user.RequireUserId(), id, ct));
 
+    /// <summary>Outstanding and overdue invoice amounts, money received this month, pending milestones and every invoice with its derived state.</summary>
+    [HttpGet("freelance")]
+    public async Task<ActionResult<ApiResponse<FreelanceSummaryDto>>> Freelance(CancellationToken ct) => Ok(await devDesk.GetFreelanceAsync(ct));
+
     [HttpGet("releases/{id:guid}/changelog-draft")]
     public async Task<ActionResult<ApiResponse<ChangelogDraftDto>>> ChangelogDraft(Guid id, CancellationToken ct) =>
         Ok(await devDesk.GetChangelogDraftAsync(id, ct));

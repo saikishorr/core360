@@ -4317,5 +4317,358 @@ BEGIN
     VALUES ('20261125090952_Monitoring', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    ALTER TABLE projects ADD "ClientId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    ALTER TABLE infra_assets ADD "ClientId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE TABLE clients (
+        "Id" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "CompanyName" character varying(500),
+        "Email" character varying(500),
+        "Phone" character varying(500),
+        "Address" character varying(2000),
+        "TaxId" character varying(500),
+        "Currency" character varying(3) NOT NULL,
+        "PaymentTermsDays" integer NOT NULL,
+        "MaintenanceTerms" character varying(20000),
+        "IsActive" boolean NOT NULL,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_clients" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_clients_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE TABLE quotations (
+        "Id" uuid NOT NULL,
+        "ClientId" uuid NOT NULL,
+        "ProjectId" uuid,
+        "Number" character varying(500) NOT NULL,
+        "Title" character varying(500),
+        "IssuedOn" date NOT NULL,
+        "ValidUntil" date,
+        "Status" character varying(40) NOT NULL,
+        "Currency" character varying(3) NOT NULL,
+        "Terms" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_quotations" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_quotations_clients_ClientId" FOREIGN KEY ("ClientId") REFERENCES clients ("Id"),
+        CONSTRAINT "FK_quotations_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_quotations_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE TABLE invoices (
+        "Id" uuid NOT NULL,
+        "ClientId" uuid NOT NULL,
+        "ProjectId" uuid,
+        "QuotationId" uuid,
+        "Number" character varying(500) NOT NULL,
+        "IssuedOn" date NOT NULL,
+        "DueOn" date NOT NULL,
+        "Status" character varying(40) NOT NULL,
+        "Currency" character varying(3) NOT NULL,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_invoices" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_invoices_clients_ClientId" FOREIGN KEY ("ClientId") REFERENCES clients ("Id"),
+        CONSTRAINT "FK_invoices_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_invoices_quotations_QuotationId" FOREIGN KEY ("QuotationId") REFERENCES quotations ("Id"),
+        CONSTRAINT "FK_invoices_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE TABLE billing_lines (
+        "Id" uuid NOT NULL,
+        "QuotationId" uuid,
+        "InvoiceId" uuid,
+        "Description" character varying(20000) NOT NULL,
+        "QuantityMilli" bigint NOT NULL,
+        "UnitPriceMinor" bigint NOT NULL,
+        "TaxRateBps" integer NOT NULL,
+        "SortOrder" double precision NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_billing_lines" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_billing_lines_invoices_InvoiceId" FOREIGN KEY ("InvoiceId") REFERENCES invoices ("Id"),
+        CONSTRAINT "FK_billing_lines_quotations_QuotationId" FOREIGN KEY ("QuotationId") REFERENCES quotations ("Id"),
+        CONSTRAINT "FK_billing_lines_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE TABLE invoice_payments (
+        "Id" uuid NOT NULL,
+        "InvoiceId" uuid NOT NULL,
+        "AmountMinor" bigint NOT NULL,
+        "ReceivedOn" date NOT NULL,
+        "AccountId" uuid NOT NULL,
+        "Method" character varying(500),
+        "Reference" character varying(500),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_invoice_payments" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_invoice_payments_financial_accounts_AccountId" FOREIGN KEY ("AccountId") REFERENCES financial_accounts ("Id"),
+        CONSTRAINT "FK_invoice_payments_invoices_InvoiceId" FOREIGN KEY ("InvoiceId") REFERENCES invoices ("Id"),
+        CONSTRAINT "FK_invoice_payments_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE TABLE payment_milestones (
+        "Id" uuid NOT NULL,
+        "ClientId" uuid NOT NULL,
+        "ProjectId" uuid,
+        "Title" character varying(500) NOT NULL,
+        "AmountMinor" bigint NOT NULL,
+        "DueOn" date,
+        "Status" character varying(40) NOT NULL,
+        "InvoiceId" uuid,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_payment_milestones" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_payment_milestones_clients_ClientId" FOREIGN KEY ("ClientId") REFERENCES clients ("Id"),
+        CONSTRAINT "FK_payment_milestones_invoices_InvoiceId" FOREIGN KEY ("InvoiceId") REFERENCES invoices ("Id"),
+        CONSTRAINT "FK_payment_milestones_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_payment_milestones_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_projects_ClientId" ON projects ("ClientId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_infra_assets_ClientId" ON infra_assets ("ClientId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_billing_lines_InvoiceId" ON billing_lines ("InvoiceId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_billing_lines_QuotationId" ON billing_lines ("QuotationId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_billing_lines_UserId_UpdatedAtUtc" ON billing_lines ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_clients_UserId_UpdatedAtUtc" ON clients ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_invoice_payments_AccountId" ON invoice_payments ("AccountId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_invoice_payments_InvoiceId" ON invoice_payments ("InvoiceId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_invoice_payments_UserId_UpdatedAtUtc" ON invoice_payments ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_invoices_ClientId" ON invoices ("ClientId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_invoices_ProjectId" ON invoices ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_invoices_QuotationId" ON invoices ("QuotationId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_invoices_UserId_Number" ON invoices ("UserId", "Number");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_invoices_UserId_UpdatedAtUtc" ON invoices ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_payment_milestones_ClientId" ON payment_milestones ("ClientId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_payment_milestones_InvoiceId" ON payment_milestones ("InvoiceId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_payment_milestones_ProjectId" ON payment_milestones ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_payment_milestones_UserId_UpdatedAtUtc" ON payment_milestones ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_quotations_ClientId" ON quotations ("ClientId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_quotations_ProjectId" ON quotations ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_quotations_UserId_Number" ON quotations ("UserId", "Number");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    CREATE INDEX "IX_quotations_UserId_UpdatedAtUtc" ON quotations ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    ALTER TABLE infra_assets ADD CONSTRAINT "FK_infra_assets_clients_ClientId" FOREIGN KEY ("ClientId") REFERENCES clients ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    ALTER TABLE projects ADD CONSTRAINT "FK_projects_clients_ClientId" FOREIGN KEY ("ClientId") REFERENCES clients ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125095418_Freelance') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125095418_Freelance', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

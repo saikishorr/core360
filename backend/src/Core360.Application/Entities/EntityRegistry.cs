@@ -61,6 +61,7 @@ public static class EntityRegistry
         new("roadmaps", typeof(LearningRoadmap), "career", ["Title", "Description"]),
         new("roadmap-topics", typeof(RoadmapTopic), "career", ["Title", "Notes"]),
         new("study-sessions", typeof(StudySession), "career", ["Notes"]),
+        new("clients", typeof(Client), "dev", ["Name", "CompanyName", "Email", "Phone", "TaxId", "Notes"]),
         new("projects", typeof(Project), "career", ["Name", "Description", "TechStack", "Category", "CurrentVersion"]),
         new("project-environments", typeof(ProjectEnvironment), "dev", ["Name", "Url", "Branch", "Notes"]),
         new("project-milestones", typeof(ProjectMilestone), "career", ["Title"]),
@@ -102,6 +103,10 @@ public static class EntityRegistry
         new("monitors", typeof(MonitoredEndpoint), "dev", ["Name", "TargetUrl", "Notes"]),
         new("monitor-results", typeof(MonitorResult), "dev", ["Error"], ClientWritable: false),
         new("monitor-incidents", typeof(MonitorIncident), "dev", ["Reason"], ClientWritable: false),
+        new("quotations", typeof(Quotation), "dev", ["Number", "Title", "Terms"]),
+        new("invoices", typeof(Invoice), "dev", ["Number", "Notes"]),
+        new("billing-lines", typeof(BillingLine), "dev", ["Description"]),
+        new("payment-milestones", typeof(PaymentMilestone), "dev", ["Title"]),
         new("snippets", typeof(CodeSnippet), "dev", ["Title", "Description", "Language", "Category", "Tags", "UsageExample"]),
         new("snippet-files", typeof(SnippetFile), "dev", ["FileName", "Content"]),
         new("snippet-revisions", typeof(SnippetRevision), "dev", []),
@@ -119,6 +124,9 @@ public static class EntityRegistry
         new("loan-payments", typeof(LoanPayment), "finance", ["Notes"]),
         new("subscriptions", typeof(Subscription), "finance", ["Name", "Notes"]),
         new("transaction-drafts", typeof(TransactionDraft), "finance", ["Merchant"]),
+
+        // Freelance payments (after accounts: a payment names the account it was received in)
+        new("invoice-payments", typeof(InvoicePayment), "dev", ["Method", "Reference"]),
     ];
 
     private static readonly Dictionary<string, EntityDescriptor> ByResource =

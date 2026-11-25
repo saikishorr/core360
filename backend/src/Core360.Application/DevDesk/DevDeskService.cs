@@ -17,6 +17,11 @@ public sealed record TimeReportDto(DateOnly From, DateOnly To, Guid? ProjectId, 
 
 public sealed record RenewalDto(Guid Id, string Name, InfraAssetKind Kind, DateOnly RenewalDate, int DaysLeft, RenewalState State, bool AutoRenew);
 
+public sealed record InvoiceSummaryDto(Guid Id, string Number, Guid ClientId, string? ClientName, DateOnly DueOn, long TotalMinor, long PaidMinor, InvoiceState State);
+
+/// <param name="OutstandingMinor">Unpaid amount of sent invoices.</param>
+public sealed record FreelanceSummaryDto(long OutstandingMinor, long OverdueMinor, long ReceivedThisMonthMinor, long PendingMilestonesMinor, IReadOnlyList<InvoiceSummaryDto> Invoices);
+
 public sealed record DeploymentDto(Guid Id, Guid ProjectId, string VersionName, EnvironmentKind EnvironmentKind, DeploymentStatus Status, DateTime? ScheduledAtUtc, DateTime? DeployedAtUtc);
 
 public sealed record KnowledgeNoteDto(Guid Id, string Title, KnowledgeType? KnowledgeType, Guid? ProjectId, DateTime UpdatedAtUtc);
@@ -101,6 +106,34 @@ public sealed class DevDeskService(IAppDbContext db, ICurrentUser currentUser, I
             .Where(x => !x.IsDeleted && x.StartedAtUtc >= fromUtc && x.StartedAtUtc < toUtc && (projectId == null || x.ProjectId == projectId)).ToListAsync(ct);
         var active = await db.Set<DevTimeEntry>().AsNoTracking().FirstOrDefaultAsync(x => !x.IsDeleted && x.State != TimerState.Stopped, ct);
         return new TimeReportDto(start, end, projectId, TimeTracking.Summarize(entries, now, tz), active, active is null ? null : TimeTracking.ElapsedSeconds(active, now));
+    }
+
+    /// <summary>Freelance overview: what clients owe (sent, partly paid, overdue), money received this month and pending milestones.</summary>
+    public async Task<FreelanceSummaryDto> GetFreelanceAsync(CancellationToken ct)
+    {
+        var userId = currentUser.RequireUserId();
+        var tz = TimeZoneHelper.Resolve(await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.TimeZone).FirstAsync(ct));
+        var today = TimeZoneHelper.LocalDate(clock.UtcNow, tz);
+        var invoices = await db.Set<Invoice>().AsNoTracking().Where(i => !i.IsDeleted).ToListAsync(ct);
+        var ids = invoices.Select(i => i.Id).ToList();
+        var lines = await db.Set<BillingLine>().AsNoTracking().Where(l => !l.IsDeleted && l.InvoiceId != null && ids.Contains(l.InvoiceId.Value)).ToListAsync(ct);
+        var payments = await db.Set<InvoicePayment>().AsNoTracking().Where(p => !p.IsDeleted).ToListAsync(ct);
+        var clients = await db.Set<Client>().AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+        var milestones = await db.Set<PaymentMilestone>().AsNoTracking().Where(m => !m.IsDeleted && m.Status == MilestoneStatus.Pending).SumAsync(m => (long?)m.AmountMinor, ct) ?? 0;
+        var rows = invoices.Select(i =>
+        {
+            var total = BillingMath.Totals(lines.Where(l => l.InvoiceId == i.Id)).TotalMinor;
+            var paid = payments.Where(p => p.InvoiceId == i.Id).Sum(p => p.AmountMinor);
+            return new InvoiceSummaryDto(i.Id, i.Number, i.ClientId, clients.GetValueOrDefault(i.ClientId), i.DueOn, total, paid, BillingMath.State(i.Status, total, paid, i.DueOn, today));
+        }).OrderBy(r => r.DueOn).ThenBy(r => r.Number, StringComparer.Ordinal).ToList();
+        var open = rows.Where(r => r.State is InvoiceState.Sent or InvoiceState.PartiallyPaid or InvoiceState.Overdue).ToList();
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
+        return new FreelanceSummaryDto(
+            open.Sum(r => r.TotalMinor - r.PaidMinor),
+            open.Where(r => r.State == InvoiceState.Overdue).Sum(r => r.TotalMinor - r.PaidMinor),
+            payments.Where(p => p.ReceivedOn >= monthStart && p.ReceivedOn <= today).Sum(p => p.AmountMinor),
+            milestones,
+            rows);
     }
 
     public async Task<DevDeskSummaryDto> GetSummaryAsync(Guid? projectId, CancellationToken ct)

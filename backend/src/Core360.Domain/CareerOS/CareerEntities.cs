@@ -252,6 +252,9 @@ public sealed class Project : UserOwnedEntity
 
     /// <summary>Optional personal goal this project contributes to.</summary>
     public Guid? GoalId { get; set; }
+
+    /// <summary>Freelance client the project is for.</summary>
+    public Guid? ClientId { get; set; }
 }
 
 public sealed class ProjectMilestone : UserOwnedEntity
