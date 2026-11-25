@@ -97,6 +97,7 @@ public sealed class DevDeskController(DevDeskService devDesk) : ApiControllerBas
 
     /// <summary>Runs one real check of a monitor now (at most once a minute per monitor) and returns the result.</summary>
     [HttpPost("monitors/{id:guid}/check-now")]
+    [EnableRateLimiting(RateLimitPolicies.Heavy)]
     public async Task<ActionResult<ApiResponse<MonitorResult>>> CheckNow(Guid id, [FromServices] MonitorService monitors, [FromServices] ICurrentUser user, CancellationToken ct) =>
         Ok(await monitors.CheckNowAsync(user.RequireUserId(), id, ct));
 

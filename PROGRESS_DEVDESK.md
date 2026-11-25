@@ -1,6 +1,6 @@
 # Progress – DevDesk (developer workspace, 4th Core360 module)
 
-Next step: Phase 5, P5.1 – production readiness: security review of DevDesk (secrets, SSRF, exports/backups, logs, user scoping), performance of the snapshot-based screens, offline/sync checks for the new entities, accessibility pass, documentation, final APK.
+Next step: P5.2 – performance: cap synced monitor results per endpoint, honest uptime window on the device.
 
 Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
 Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
@@ -61,7 +61,11 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - [x] P4.2c DevDesk intelligence rules on server + device (deadline with open work, stale project, critical bugs, over budget, renewals, tasks over estimate, missing backups, unreleased completed work, milestone achievements, deadline vs shifts/learning), explained, approval before changes; tests
 
 ### Phase 5 – Production readiness
-- [ ] P5.1 Security review (secret masking/scanner, export protection, logs), performance, offline/sync tests, accessibility, docs
+- [x] P5.1 Security review: cross-user references on DevDesk records (regression tests), check-now behind the heavy rate limit, secrets never in exports/backups/logs (tests), findings in SECURITY.md
+- [ ] P5.2 Performance: cap synced monitor results per endpoint (worst case 50k rows/week → bounded), honest uptime window on the device, snapshot cost noted
+- [ ] P5.3 Offline/sync: one sync push of a device-created DevDesk batch (project → task → bug → snippet/file/revision → client/invoice/line → payment + its transaction) applies in order without duplicates
+- [ ] P5.4 Accessibility: tap-target and label guideline tests on key DevDesk screens, fixes
+- [ ] P5.5 Docs (DEVELOPMENT_PROGRESS, README, ROADMAP, PROGRESS summary), full runs, final APK
 
 ## Log
 - P1.1 ✅ Domain/DevDesk/DevDeskEntities.cs (ProjectEnvironment, DevIssue, CodeSnippet, SnippetFile, SnippetRevision, enums), Project/TaskItem/Note extensions, Common/DevDeskServices.cs (DevWorkflow, IssueRules, BugStats, DevDeskMath), DevDeskTests (16 vectors).
@@ -91,3 +95,4 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - P4.2a ✅ Project.BudgetMinor, Transaction.ProjectId (+FK), Common/ProjectFinanceServices.cs + core/domain/project_finance.dart (same vectors; projectMoney counts invoice payments once, excludes expected, infra monthly separate), GET /devdesk/projects/{id}/finance, budget field on project form, project field on transaction form, Money section on project overview (add expense, budget bar, over-budget), analytics per-project money; migration ProjectFinance applied locally; ProjectFinanceTests, ProjectFinanceApiTests, project_finance_test (2). dotnet 156+53, flutter 172/172.
 - P4.2b ✅ core/domain/career_links.dart (suggestions: journal for completed/released project and completed milestones without entries, missing tech-stack skills with categories, resume line from records; applyCareerSuggestion only on Approve; portfolio list + Markdown), career_links_screens.dart (Career section on project overview with Approve / Copy, Add to portfolio; /career/portfolio with share), Project.ShowInPortfolio (+ migration Portfolio applied locally), portfolio checkbox in the project form, CareerOS hub tile; docs. career_links_test (2). flutter 174/174, dotnet 156+53.
 - P4.2c ✅ Intelligence/DevDeskInsightRules.cs (8 rules: stale project, critical bugs, budget, renewals, task over estimate, backups, unreleased work, deadline on a shift day) + core/domain/dev_insights.dart (same thresholds + stale rule, approval-only actions: pause, plan fix, re-estimate, add backup schedule, plan release, move task), wired into computeInsights; approval dialog says create vs change; DevDeskInsightTests (integration, same scenario), dev_insights_test. dotnet 156+54, flutter 175/175. Phase 4 complete.
+- P5.1 ✅ Confirmed the writer's ownership check covers every DevDesk FK; DevDeskSecurityTests (cross-user references on 8 record types rejected, nothing leaked; exports never contain secret values even after attempts to store them); manual check-now now also under the Heavy rate-limit policy; SECURITY.md review table.

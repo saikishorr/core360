@@ -1,5 +1,16 @@
 # Core360 – Security
 
+## DevDesk security review (Phase 5)
+| Area | Finding / control | Evidence |
+|---|---|---|
+| User isolation | Every DevDesk foreign key (projects, environments, releases, tasks, bugs, snippets, time, deployments, API workspace, databases, infrastructure, monitors, clients, invoices, payments, accounts) goes through the writer's ownership check: a reference must be a live record of the same user. The only cross-user query is the monitoring worker, which then scopes every read/write by the monitor's own `UserId`. | `DevDeskSecurityTests.References_to_another_users_records_are_rejected` (8 record types) |
+| Secrets in records | Literal auth tokens, stored secret variable values, `user:pass@` hosts and `password=` / private keys in infrastructure and database fields are rejected; API secret values live only in the device keystore; code, notes and logs are masked on screen. | `DevDeskSecurityTests.Exports_never_contain_secret_values`, `ApiWorkspaceTests`, `devdesk_test` (scanner) |
+| Exports & backups | Server export and device backup contain records only, so keystore secrets are never exported; API run history is device-only and already masked; Postman export writes secret variables by name. | same tests, `api_workspace_test` |
+| Outbound requests | Monitoring: public http(s) only, connect-time address check, no redirects, GET/HEAD, limits; the API workspace sends only from the device on an explicit tap with confirmation for non-GET/production. | `MonitorTests`, `ProbeLiveTests`, `api_workspace_test` |
+| Abuse limits | Manual monitor checks: one a minute per monitor and the *heavy* rate-limit policy; 25 enabled monitors per user; 5-minute minimum interval. | `MonitoringTests` |
+| Logging | No HTTP body logging is configured; the monitoring worker logs counts and exception types only (never URLs, headers or responses). | code review (`MonitorWorker`) |
+| Code execution | Snippets, saved SQL and API responses are stored/displayed as text only; Markdown links are copied, not opened; nothing is evaluated. | code review |
+
 ## Monitoring (DevDesk)
 - The server makes outbound requests only to public http(s) URLs: private, loopback, link-local (incl. cloud metadata 169.254.169.254), CGNAT, multicast and IPv6 local ranges are refused when a monitor is saved and again at connect time (resolved addresses are checked, preventing DNS rebinding). Redirects are not followed, URLs with credentials are refused, only GET/HEAD are allowed, intervals are at least 5 minutes, at most 25 monitors per user and one manual check per minute.
 - Worker logs contain only counts and error types – never URLs or responses.
