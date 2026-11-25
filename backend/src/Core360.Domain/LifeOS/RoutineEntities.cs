@@ -52,6 +52,9 @@ public sealed class RoutineItem : UserOwnedEntity
     public double SortOrder { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    /// <summary>Weekly capacity planner: close-out actuals of this item count towards the commitment.</summary>
+    public Guid? CommitmentId { get; set; }
 }
 
 public enum RoutineLogStatus { Done, Partial, Skipped }

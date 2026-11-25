@@ -202,6 +202,9 @@ public sealed class StudySession : UserOwnedEntity
     public int DurationMinutes { get; set; }
 
     public string? Notes { get; set; }
+
+    /// <summary>Weekly capacity planner: the commitment this time counts towards.</summary>
+    public Guid? CommitmentId { get; set; }
 }
 
 public enum ProjectStatus { Idea, Planning, Active, OnHold, Completed, Archived }

@@ -34,6 +34,7 @@ public static class EntityRegistry
         new("planning-profiles", typeof(PlanningProfile), "life", ["Notes"]),
         new("goals", typeof(Goal), "life", ["Title", "Description"]),
         new("goal-milestones", typeof(GoalMilestone), "life", ["Title"]),
+        new("commitments", typeof(Commitment), "life", ["Name", "Notes"]),
         new("shift-templates", typeof(ShiftTemplate), "life", ["Name"]),
         new("shifts", typeof(WorkShift), "life", ["Notes"]),
         new("routine-templates", typeof(RoutineTemplate), "life", ["Name", "Notes"]),

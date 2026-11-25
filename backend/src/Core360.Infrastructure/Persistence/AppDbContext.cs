@@ -170,6 +170,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<WorkShift, ShiftTemplate>(b, s => s.ShiftTemplateId);
         Fk<RoutineTemplate, ShiftTemplate>(b, t => t.ShiftTemplateId);
         Fk<RoutineItem, RoutineTemplate>(b, i => i.RoutineTemplateId);
+        Fk<RoutineItem, Commitment>(b, i => i.CommitmentId);
+        Fk<Commitment, Goal>(b, c => c.GoalId);
+        Fk<TaskItem, Commitment>(b, t => t.CommitmentId);
+        Fk<StudySession, Commitment>(b, s => s.CommitmentId);
         Fk<HabitLog, Habit>(b, l => l.HabitId);
         Fk<GoalMilestone, Goal>(b, m => m.GoalId);
         Fk<Document, Document>(b, d => d.PreviousVersionId);

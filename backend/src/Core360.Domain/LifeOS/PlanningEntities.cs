@@ -16,3 +16,36 @@ public sealed class PlanningProfile : UserOwnedEntity
 
     public string? Notes { get; set; }
 }
+
+public enum CommitmentKind { ExamPrep, JobPrep, Fitness, Project, Learning, Other }
+
+/// <summary>
+/// Something the user gives weekly hours to (exam prep, job prep, fitness, a project). Actual hours come from study
+/// sessions, close-out routine logs and completed tasks linked by <c>CommitmentId</c> – or, when a session/task has no
+/// commitment, from the roadmap, skill or project this commitment points at (plain ids, validated).
+/// </summary>
+public sealed class Commitment : UserOwnedEntity
+{
+    public string Name { get; set; } = string.Empty;
+
+    public CommitmentKind Kind { get; set; }
+
+    /// <summary>Hours allocated per week, in minutes.</summary>
+    public int WeeklyMinutes { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public Guid? GoalId { get; set; }
+
+    public Guid? RoadmapId { get; set; }
+
+    public Guid? SkillId { get; set; }
+
+    public Guid? ProjectId { get; set; }
+
+    public string? ColorHex { get; set; }
+
+    public double SortOrder { get; set; }
+
+    public string? Notes { get; set; }
+}

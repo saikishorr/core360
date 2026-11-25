@@ -53,6 +53,9 @@ public sealed class TaskItem : UserOwnedEntity
     public Guid? JobApplicationId { get; set; }
 
     public Guid? InterviewId { get; set; }
+
+    /// <summary>Weekly capacity planner: completed tasks count their estimate towards this commitment.</summary>
+    public Guid? CommitmentId { get; set; }
 }
 
 public sealed class TaskChecklistItem : UserOwnedEntity
