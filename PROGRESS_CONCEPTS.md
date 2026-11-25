@@ -1,6 +1,6 @@
 # Progress – Concepts (Batch A: sleep debt & forecast, capacity, revision, safe-to-spend · Batch B later)
 
-Next step: A3.2 – server: migration `RevisionEngine`, `GET /revision/due`, `GET /revision/exams/{id}/progress`, integration tests (review hook reschedules the card), schema SQL.
+Next step: A3.3 – device: revision entity types + forms, core/domain/revision.dart (Sm2, ExamMath, same vectors), CardReview local hook, tests.
 
 Resume with: `continue — read PROGRESS_CONCEPTS.md and resume from "Next step".`
 Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per ticked sub-task.
@@ -30,7 +30,7 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 
 ### A3. Revision engine
 - [x] A3.1 Server: `ReviewDeck`, `ReviewCard`, `CardReview`, `Exam`, `SyllabusTopic`, `MockTest` + validators, SM-2 `Scheduler`, exam coverage / accuracy / pace maths + unit tests
-- [ ] A3.2 Server: migration `RevisionEngine`, review hook (card schedule updated from a review on REST), `GET /revision/due`, `GET /revision/exams/{id}/progress`, integration tests, schema SQL
+- [x] A3.2 Server: migration `RevisionEngine`, review hook (card schedule updated from a review on REST), `GET /revision/due`, `GET /revision/exams/{id}/progress`, integration tests, schema SQL
 - [ ] A3.3 Device: entity types + forms, `revision.dart` (same vectors), local hook, tests
 - [ ] A3.4 Device: decks/review session screens, exam screen (countdown, coverage, accuracy per topic, mocks, required vs actual pace), interview mode links, planner "due reviews", JSON import for decks and syllabi, widget tests
 
@@ -63,3 +63,4 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 - A2.3 ✅ EntityType.commitment + form (hours/week ↔ weeklyMinutes), commitmentId on study session/routine item/task forms, core/domain/capacity.dart (compute, statusOf, actuals, forWeek), test/capacity_test.dart (5, same vectors).
 - A2.4 ✅ features/planning/capacity_screens.dart (CapacityScreen /life/capacity with week navigation and breakdown, CapacityCard, overcommit message), DashWidget.capacity, Life hub tile, weekly review 'Commitments (actual / allocated)'. capacity_test 7. Full flutter suite green.
 - A3.1 ✅ Domain/CareerOS/RevisionEntities.cs (Exam, SyllabusTopic, MockTest, ReviewDeck, ReviewCard, CardReview), Domain/Common/RevisionServices.cs (Sm2 with integer ease, ExamMath), Application/Validation/RevisionRules.cs (validators + CardReviewHook), registry/FKs/indexes, RevisionTests (4).
+- A3.2 ✅ Migration `RevisionEngine`, Application/Revision/RevisionService.cs, `GET /revision/due`, `GET /revision/exams/{id}/progress`, RevisionApiTests (2: REST review reschedules card + copies topic; synced review leaves card to device; cross-exam parent, bad grade, score > max rejected). Schema SQL 65 tables.

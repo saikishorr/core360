@@ -2660,5 +2660,326 @@ BEGIN
     VALUES ('20261125032634_Commitments', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE TABLE exams (
+        "Id" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "ExamDate" date NOT NULL,
+        "Status" character varying(40) NOT NULL,
+        "RoadmapId" uuid,
+        "TargetScore" numeric(18,4),
+        "MaxScore" numeric(18,4),
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_exams" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_exams_learning_roadmaps_RoadmapId" FOREIGN KEY ("RoadmapId") REFERENCES learning_roadmaps ("Id"),
+        CONSTRAINT "FK_exams_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE TABLE mock_tests (
+        "Id" uuid NOT NULL,
+        "ExamId" uuid NOT NULL,
+        "TakenOn" date NOT NULL,
+        "Score" numeric(18,4) NOT NULL,
+        "MaxScore" numeric(18,4) NOT NULL,
+        "DurationMinutes" integer,
+        "WeakTopics" character varying(500),
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_mock_tests" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_mock_tests_exams_ExamId" FOREIGN KEY ("ExamId") REFERENCES exams ("Id"),
+        CONSTRAINT "FK_mock_tests_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE TABLE review_decks (
+        "Id" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "Description" character varying(20000),
+        "Kind" character varying(40) NOT NULL,
+        "ExamId" uuid,
+        "SkillId" uuid,
+        "RoadmapId" uuid,
+        "JobApplicationId" uuid,
+        "IsArchived" boolean NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_review_decks" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_review_decks_exams_ExamId" FOREIGN KEY ("ExamId") REFERENCES exams ("Id"),
+        CONSTRAINT "FK_review_decks_job_applications_JobApplicationId" FOREIGN KEY ("JobApplicationId") REFERENCES job_applications ("Id"),
+        CONSTRAINT "FK_review_decks_learning_roadmaps_RoadmapId" FOREIGN KEY ("RoadmapId") REFERENCES learning_roadmaps ("Id"),
+        CONSTRAINT "FK_review_decks_skills_SkillId" FOREIGN KEY ("SkillId") REFERENCES skills ("Id"),
+        CONSTRAINT "FK_review_decks_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE TABLE syllabus_topics (
+        "Id" uuid NOT NULL,
+        "ExamId" uuid NOT NULL,
+        "ParentTopicId" uuid,
+        "Title" character varying(500) NOT NULL,
+        "MarksWeight" integer NOT NULL,
+        "Status" character varying(40) NOT NULL,
+        "CoveredOn" date,
+        "SortOrder" double precision NOT NULL,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_syllabus_topics" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_syllabus_topics_exams_ExamId" FOREIGN KEY ("ExamId") REFERENCES exams ("Id"),
+        CONSTRAINT "FK_syllabus_topics_syllabus_topics_ParentTopicId" FOREIGN KEY ("ParentTopicId") REFERENCES syllabus_topics ("Id"),
+        CONSTRAINT "FK_syllabus_topics_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE TABLE review_cards (
+        "Id" uuid NOT NULL,
+        "DeckId" uuid NOT NULL,
+        "Topic" character varying(500),
+        "Question" character varying(500) NOT NULL,
+        "Answer" character varying(500),
+        "Tags" character varying(1000),
+        "SyllabusTopicId" uuid,
+        "Source" character varying(40) NOT NULL,
+        "Year" integer,
+        "Repetitions" integer NOT NULL,
+        "IntervalDays" integer NOT NULL,
+        "EasePermille" integer NOT NULL,
+        "Lapses" integer NOT NULL,
+        "DueDate" date NOT NULL,
+        "LastReviewedOn" date,
+        "IsSuspended" boolean NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_review_cards" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_review_cards_review_decks_DeckId" FOREIGN KEY ("DeckId") REFERENCES review_decks ("Id"),
+        CONSTRAINT "FK_review_cards_syllabus_topics_SyllabusTopicId" FOREIGN KEY ("SyllabusTopicId") REFERENCES syllabus_topics ("Id"),
+        CONSTRAINT "FK_review_cards_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE TABLE card_reviews (
+        "Id" uuid NOT NULL,
+        "CardId" uuid NOT NULL,
+        "DeckId" uuid,
+        "SyllabusTopicId" uuid,
+        "ReviewedAtUtc" timestamp with time zone NOT NULL,
+        "Grade" integer NOT NULL,
+        "DurationSeconds" integer,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_card_reviews" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_card_reviews_review_cards_CardId" FOREIGN KEY ("CardId") REFERENCES review_cards ("Id"),
+        CONSTRAINT "FK_card_reviews_review_decks_DeckId" FOREIGN KEY ("DeckId") REFERENCES review_decks ("Id"),
+        CONSTRAINT "FK_card_reviews_syllabus_topics_SyllabusTopicId" FOREIGN KEY ("SyllabusTopicId") REFERENCES syllabus_topics ("Id"),
+        CONSTRAINT "FK_card_reviews_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_card_reviews_CardId" ON card_reviews ("CardId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_card_reviews_DeckId" ON card_reviews ("DeckId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_card_reviews_SyllabusTopicId" ON card_reviews ("SyllabusTopicId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_card_reviews_UserId_ReviewedAtUtc" ON card_reviews ("UserId", "ReviewedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_card_reviews_UserId_UpdatedAtUtc" ON card_reviews ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_exams_RoadmapId" ON exams ("RoadmapId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_exams_UserId_UpdatedAtUtc" ON exams ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_mock_tests_ExamId" ON mock_tests ("ExamId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_mock_tests_UserId_UpdatedAtUtc" ON mock_tests ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_review_cards_DeckId" ON review_cards ("DeckId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_review_cards_SyllabusTopicId" ON review_cards ("SyllabusTopicId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_review_cards_UserId_DueDate" ON review_cards ("UserId", "DueDate");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_review_cards_UserId_UpdatedAtUtc" ON review_cards ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_review_decks_ExamId" ON review_decks ("ExamId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_review_decks_JobApplicationId" ON review_decks ("JobApplicationId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_review_decks_RoadmapId" ON review_decks ("RoadmapId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_review_decks_SkillId" ON review_decks ("SkillId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_review_decks_UserId_UpdatedAtUtc" ON review_decks ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_syllabus_topics_ExamId" ON syllabus_topics ("ExamId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_syllabus_topics_ParentTopicId" ON syllabus_topics ("ParentTopicId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    CREATE INDEX "IX_syllabus_topics_UserId_UpdatedAtUtc" ON syllabus_topics ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125033619_RevisionEngine') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125033619_RevisionEngine', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

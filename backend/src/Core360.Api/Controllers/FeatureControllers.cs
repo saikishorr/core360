@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Core360.Application.Intelligence;
+using Core360.Application.Revision;
 
 namespace Core360.Api.Controllers;
 
@@ -56,6 +57,19 @@ public sealed class DashboardController(DashboardService dashboard, ShiftWorkSer
     [HttpGet("energy-forecast")]
     public async Task<ActionResult<ApiResponse<EnergyForecastDto>>> EnergyForecast([FromQuery] int hours = 48, CancellationToken ct = default) =>
         Ok(await shiftWork.GetEnergyForecastAsync(hours, ct));
+}
+
+[Route("api/v1/revision")]
+[Authorize]
+public sealed class RevisionController(RevisionService revision) : ApiControllerBase
+{
+    /// <summary>Cards due today (or overdue) per deck, with an estimated review time.</summary>
+    [HttpGet("due")]
+    public async Task<ActionResult<ApiResponse<DueReviewsDto>>> Due(CancellationToken ct) => Ok(await revision.GetDueAsync(ct));
+
+    /// <summary>Exam coverage %, required vs actual pace, accuracy per subject/topic and mock-test trend.</summary>
+    [HttpGet("exams/{id:guid}/progress")]
+    public async Task<ActionResult<ApiResponse<ExamProgress>>> ExamProgress(Guid id, CancellationToken ct) => Ok(await revision.GetExamProgressAsync(id, ct));
 }
 
 [Route("api/v1/finance")]

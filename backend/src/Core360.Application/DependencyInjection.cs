@@ -6,6 +6,7 @@ using Core360.Application.Documents;
 using Core360.Application.Entities;
 using Core360.Application.Finance;
 using Core360.Application.Intelligence;
+using Core360.Application.Revision;
 using Core360.Application.Search;
 using Core360.Application.Sync;
 using Core360.Application.Validation;
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<FinanceService>();
         services.AddScoped<DashboardService>();
         services.AddScoped<ShiftWorkService>();
+        services.AddScoped<RevisionService>();
         services.AddScoped<SearchService>();
         services.AddScoped<IntelligenceEngine>();
         services.AddScoped<DocumentService>();
