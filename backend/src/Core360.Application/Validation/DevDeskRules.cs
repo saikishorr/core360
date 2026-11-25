@@ -304,6 +304,28 @@ public sealed class BackupScheduleValidator : IEntityValidator<BackupSchedule>
     }
 }
 
+/// <summary>Monitors: public http(s) URL only (no private/local addresses, no credentials), GET/HEAD, sane limits.</summary>
+public sealed class MonitoredEndpointValidator : IEntityValidator<MonitoredEndpoint>
+{
+    public async Task ValidateAsync(MonitoredEndpoint e, MonitoredEndpoint? previous, WriteContext ctx, CancellationToken ct)
+    {
+        var err = ctx.Errors;
+        e.Method = (e.Method ?? "GET").Trim().ToUpperInvariant();
+        err.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "A monitor needs a name.");
+        err.When(!NetworkGuard.IsAllowedUrl(e.TargetUrl, out _), nameof(e.TargetUrl), "Use a public http(s) URL without credentials – private and local addresses cannot be monitored.");
+        err.When(e.Method is not ("GET" or "HEAD"), nameof(e.Method), "Monitors use GET or HEAD only.");
+        err.When(e.IntervalMinutes is < MonitorMath.MinIntervalMinutes or > 1440, nameof(e.IntervalMinutes), "Check every 5–1440 minutes.");
+        err.When(e.FailureThreshold is < 1 or > 10, nameof(e.FailureThreshold), "Failure threshold must be 1–10.");
+        err.When(e.TimeoutSeconds is < 2 or > 60, nameof(e.TimeoutSeconds), "Timeout must be 2–60 seconds.");
+        err.When(e.ExpectedStatus is < 100 or > 599, nameof(e.ExpectedStatus), "Expected status must be a valid HTTP status.");
+        if (e.IsEnabled && !e.IsDeleted)
+        {
+            var enabled = await ctx.Db.Set<MonitoredEndpoint>().AsNoTracking().CountAsync(m => m.Id != e.Id && m.IsEnabled && !m.IsDeleted, ct);
+            err.When(enabled >= MonitorMath.MaxEnabledPerUser, nameof(e.IsEnabled), $"At most {MonitorMath.MaxEnabledPerUser} monitors can be enabled.");
+        }
+    }
+}
+
 public sealed class CodeSnippetValidator : IEntityValidator<CodeSnippet>
 {
     public Task ValidateAsync(CodeSnippet e, CodeSnippet? previous, WriteContext ctx, CancellationToken ct)

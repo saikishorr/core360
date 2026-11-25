@@ -1,3 +1,5 @@
+using Core360.Domain.DevDesk;
+using Core360.Application.Monitoring;
 using Core360.Api.Infrastructure;
 using Core360.Application.Common;
 using Core360.Application.Dashboard;
@@ -92,6 +94,11 @@ public sealed class DevDeskController(DevDeskService devDesk) : ApiControllerBas
     [HttpGet("time")]
     public async Task<ActionResult<ApiResponse<TimeReportDto>>> Time([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? projectId, CancellationToken ct) =>
         Ok(await devDesk.GetTimeReportAsync(from, to, projectId, ct));
+
+    /// <summary>Runs one real check of a monitor now (at most once a minute per monitor) and returns the result.</summary>
+    [HttpPost("monitors/{id:guid}/check-now")]
+    public async Task<ActionResult<ApiResponse<MonitorResult>>> CheckNow(Guid id, [FromServices] MonitorService monitors, [FromServices] ICurrentUser user, CancellationToken ct) =>
+        Ok(await monitors.CheckNowAsync(user.RequireUserId(), id, ct));
 
     [HttpGet("releases/{id:guid}/changelog-draft")]
     public async Task<ActionResult<ApiResponse<ChangelogDraftDto>>> ChangelogDraft(Guid id, CancellationToken ct) =>

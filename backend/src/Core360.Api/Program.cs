@@ -99,6 +99,11 @@ builder.Services.AddSwaggerGen(o =>
     }
 });
 
+if (!builder.Environment.IsEnvironment("Testing") && builder.Configuration.GetValue("Monitoring:Enabled", true))
+{
+    builder.Services.AddHostedService<MonitorWorker>();
+}
+
 var app = builder.Build();
 
 app.UseForwardedHeaders();

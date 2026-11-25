@@ -4180,5 +4180,142 @@ BEGIN
     VALUES ('20261125085935_Infrastructure', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    CREATE TABLE monitored_endpoints (
+        "Id" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "ProjectId" uuid,
+        "InfraAssetId" uuid,
+        "TargetUrl" character varying(2000) NOT NULL,
+        "Method" character varying(500) NOT NULL,
+        "ExpectedStatus" integer,
+        "IntervalMinutes" integer NOT NULL,
+        "FailureThreshold" integer NOT NULL,
+        "TimeoutSeconds" integer NOT NULL,
+        "IsEnabled" boolean NOT NULL,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_monitored_endpoints" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_monitored_endpoints_infra_assets_InfraAssetId" FOREIGN KEY ("InfraAssetId") REFERENCES infra_assets ("Id"),
+        CONSTRAINT "FK_monitored_endpoints_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_monitored_endpoints_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    CREATE TABLE monitor_incidents (
+        "Id" uuid NOT NULL,
+        "EndpointId" uuid NOT NULL,
+        "StartedAtUtc" timestamp with time zone NOT NULL,
+        "ResolvedAtUtc" timestamp with time zone,
+        "Reason" character varying(500),
+        "FailedChecks" integer NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_monitor_incidents" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_monitor_incidents_monitored_endpoints_EndpointId" FOREIGN KEY ("EndpointId") REFERENCES monitored_endpoints ("Id"),
+        CONSTRAINT "FK_monitor_incidents_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    CREATE TABLE monitor_results (
+        "Id" uuid NOT NULL,
+        "EndpointId" uuid NOT NULL,
+        "CheckedAtUtc" timestamp with time zone NOT NULL,
+        "IsUp" boolean NOT NULL,
+        "StatusCode" integer,
+        "DurationMs" integer NOT NULL,
+        "Error" character varying(500),
+        "SslExpiresAtUtc" timestamp with time zone,
+        "ConsecutiveFailures" integer NOT NULL,
+        "IsManual" boolean NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_monitor_results" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_monitor_results_monitored_endpoints_EndpointId" FOREIGN KEY ("EndpointId") REFERENCES monitored_endpoints ("Id"),
+        CONSTRAINT "FK_monitor_results_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    CREATE INDEX "IX_monitor_incidents_EndpointId_ResolvedAtUtc" ON monitor_incidents ("EndpointId", "ResolvedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    CREATE INDEX "IX_monitor_incidents_UserId_UpdatedAtUtc" ON monitor_incidents ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    CREATE INDEX "IX_monitor_results_EndpointId_CheckedAtUtc" ON monitor_results ("EndpointId", "CheckedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    CREATE INDEX "IX_monitor_results_UserId_UpdatedAtUtc" ON monitor_results ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    CREATE INDEX "IX_monitored_endpoints_InfraAssetId" ON monitored_endpoints ("InfraAssetId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    CREATE INDEX "IX_monitored_endpoints_ProjectId" ON monitored_endpoints ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    CREATE INDEX "IX_monitored_endpoints_UserId_UpdatedAtUtc" ON monitored_endpoints ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125090952_Monitoring') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125090952_Monitoring', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

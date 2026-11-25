@@ -21,6 +21,9 @@ public sealed class ApiFactory : WebApplicationFactory<Core360.Api.Program>
         _connection.Open();
     }
 
+    /// <summary>Monitoring never touches the network in tests: answers are scripted per URL.</summary>
+    public FakeProbe Probe { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -31,6 +34,7 @@ public sealed class ApiFactory : WebApplicationFactory<Core360.Api.Program>
         builder.ConfigureServices(services =>
         {
             services.AddDbContext<AppDbContext>(o => o.UseSqlite(_connection));
+            services.AddSingleton<Core360.Application.Monitoring.IEndpointProbe>(Probe);
         });
     }
 
@@ -78,4 +82,18 @@ public static class HttpExtensions
 public sealed class ApiCollection : ICollectionFixture<ApiFactory>
 {
     public const string Name = "api";
+}
+
+public sealed class FakeProbe : Core360.Application.Monitoring.IEndpointProbe
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Collections.Concurrent.ConcurrentQueue<Core360.Application.Monitoring.ProbeResult>> _answers = new();
+
+    public void Enqueue(string url, params Core360.Application.Monitoring.ProbeResult[] results)
+    {
+        var q = _answers.GetOrAdd(url, _ => new());
+        foreach (var r in results) q.Enqueue(r);
+    }
+
+    public Task<Core360.Application.Monitoring.ProbeResult> CheckAsync(Core360.Domain.DevDesk.MonitoredEndpoint endpoint, CancellationToken ct) =>
+        Task.FromResult(_answers.TryGetValue(endpoint.TargetUrl, out var q) && q.TryDequeue(out var r) ? r : new Core360.Application.Monitoring.ProbeResult(200, 50, null, null));
 }

@@ -393,6 +393,72 @@ public sealed class BackupSchedule : UserOwnedEntity
     public string? Notes { get; set; }
 }
 
+/// <summary>A website or API endpoint the server checks on a schedule (configuration – written by the user).</summary>
+public sealed class MonitoredEndpoint : UserOwnedEntity
+{
+    public string Name { get; set; } = string.Empty;
+
+    public Guid? ProjectId { get; set; }
+
+    public Guid? InfraAssetId { get; set; }
+
+    /// <summary>Public http(s) URL – private and local addresses are refused.</summary>
+    public string TargetUrl { get; set; } = string.Empty;
+
+    /// <summary>GET or HEAD only (checks never change data).</summary>
+    public string Method { get; set; } = "GET";
+
+    /// <summary>Null = any 2xx/3xx counts as up.</summary>
+    public int? ExpectedStatus { get; set; }
+
+    public int IntervalMinutes { get; set; } = 15;
+
+    public int FailureThreshold { get; set; } = 3;
+
+    public int TimeoutSeconds { get; set; } = 15;
+
+    public bool IsEnabled { get; set; } = true;
+
+    public string? Notes { get; set; }
+}
+
+/// <summary>One real check performed by the server (server-generated, read-only for clients).</summary>
+public sealed class MonitorResult : UserOwnedEntity
+{
+    public Guid EndpointId { get; set; }
+
+    public DateTime CheckedAtUtc { get; set; }
+
+    public bool IsUp { get; set; }
+
+    public int? StatusCode { get; set; }
+
+    public int DurationMs { get; set; }
+
+    public string? Error { get; set; }
+
+    public DateTime? SslExpiresAtUtc { get; set; }
+
+    /// <summary>Consecutive failures including this check (0 when up).</summary>
+    public int ConsecutiveFailures { get; set; }
+
+    public bool IsManual { get; set; }
+}
+
+/// <summary>Downtime: opened when failures reach the threshold, resolved at the first success (server-generated).</summary>
+public sealed class MonitorIncident : UserOwnedEntity
+{
+    public Guid EndpointId { get; set; }
+
+    public DateTime StartedAtUtc { get; set; }
+
+    public DateTime? ResolvedAtUtc { get; set; }
+
+    public string? Reason { get; set; }
+
+    public int FailedChecks { get; set; }
+}
+
 public enum IssueSeverity { Low, Medium, High, Critical }
 
 public enum IssueStatus { Open, Investigating, InProgress, Resolved, Verified, Reopened, Closed }

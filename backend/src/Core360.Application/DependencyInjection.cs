@@ -7,6 +7,7 @@ using Core360.Application.Documents;
 using Core360.Application.Entities;
 using Core360.Application.Finance;
 using Core360.Application.Intelligence;
+using Core360.Application.Monitoring;
 using Core360.Application.Revision;
 using Core360.Application.Search;
 using Core360.Application.Sync;
@@ -34,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<ShiftWorkService>();
         services.AddScoped<RevisionService>();
         services.AddScoped<DevDeskService>();
+        services.AddScoped<MonitorService>();
+        services.AddSingleton<IEndpointProbe, HttpEndpointProbe>();
         services.AddScoped<SearchService>();
         services.AddScoped<IntelligenceEngine>();
         services.AddScoped<DocumentService>();

@@ -44,6 +44,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         ["DeploymentUrl"] = 2_000,
         ["MeetingLink"] = 2_000,
         ["Url"] = 2_000,
+        ["TargetUrl"] = 2_000,
         ["Website"] = 2_000,
         ["AcceptanceCriteria"] = 20_000,
         ["StepsToReproduce"] = 20_000,
@@ -288,6 +289,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<DnsRecord, InfraAsset>(b, x => x.DomainAssetId);
         Fk<BackupSchedule, InfraAsset>(b, x => x.AssetId);
         Fk<BackupSchedule, DatabaseInstance>(b, x => x.DatabaseId);
+        Fk<MonitoredEndpoint, Project>(b, x => x.ProjectId);
+        Fk<MonitoredEndpoint, InfraAsset>(b, x => x.InfraAssetId);
+        Fk<MonitorResult, MonitoredEndpoint>(b, x => x.EndpointId);
+        Fk<MonitorIncident, MonitoredEndpoint>(b, x => x.EndpointId);
         Fk<CodeSnippet, Project>(b, x => x.ProjectId);
         Fk<SnippetFile, CodeSnippet>(b, x => x.SnippetId);
         Fk<SnippetRevision, CodeSnippet>(b, x => x.SnippetId);
@@ -309,6 +314,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         b.Entity<DevTimeEntry>().HasIndex(x => new { x.UserId, x.StartedAtUtc });
         b.Entity<DevTimeEntry>().HasIndex(x => new { x.UserId, x.State });
         b.Entity<InfraAsset>().HasIndex(x => new { x.UserId, x.RenewalDate });
+        b.Entity<MonitorResult>().HasIndex(x => new { x.EndpointId, x.CheckedAtUtc });
+        b.Entity<MonitorIncident>().HasIndex(x => new { x.EndpointId, x.ResolvedAtUtc });
         b.Entity<DevIssue>().HasIndex(x => new { x.UserId, x.ProjectId, x.Status });
         b.Entity<TaskItem>().HasIndex(t => new { t.UserId, t.ProjectId, t.DevStage });
         b.Entity<TransactionDraft>().HasIndex(x => new { x.UserId, x.Status, x.OccurredAtUtc });
