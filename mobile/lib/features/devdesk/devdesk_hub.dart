@@ -9,6 +9,7 @@ import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/infra.dart';
+import '../../core/domain/monitoring.dart';
 import '../../core/domain/release.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/domain/time_tracking.dart';
@@ -24,6 +25,7 @@ import 'analytics_screen.dart';
 import 'api_screens.dart';
 import 'db_screens.dart';
 import 'infra_screens.dart';
+import 'monitor_screens.dart';
 import 'bug_screens.dart';
 import 'knowledge_screens.dart';
 import 'project_workspace.dart';
@@ -43,6 +45,7 @@ final devDeskRoutes = <RouteBase>[
   ...apiRoutes,
   ...dbRoutes,
   ...infraRoutes,
+  ...monitorRoutes,
   ...snippetRoutes,
   ...knowledgeRoutes,
 ];
@@ -56,6 +59,7 @@ enum DevSection {
   projects('Projects', Icons.folder_copy_outlined),
   releases('Releases', Icons.new_releases_outlined),
   deployments('Deployments', Icons.rocket_launch_outlined),
+  health('Website & server health', Icons.monitor_heart_outlined),
   renewals('Expiring domains, SSL & renewals', Icons.event_repeat_rounded),
   notes('Recent technical notes', Icons.menu_book_outlined),
   quickActions('Quick actions', Icons.bolt_outlined);
@@ -240,6 +244,7 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
             HubTile(icon: Icons.api_rounded, label: 'API workspace', caption: '${s[EntityType.apiRequest].length} saved request(s)', color: c, onTap: () => context.push('/dev/api')),
             HubTile(icon: Icons.storage_rounded, label: 'Databases', caption: '${s[EntityType.databaseInstance].length} documented · ${s[EntityType.savedQuery].length} queries', color: c, onTap: () => context.push('/dev/databases')),
             HubTile(icon: Icons.dns_outlined, label: 'Infrastructure', caption: '${s[EntityType.infraAsset].length} item(s)', color: c, onTap: () => context.push('/dev/infra')),
+            HubTile(icon: Icons.monitor_heart_outlined, label: 'Monitoring', caption: '${s[EntityType.monitoredEndpoint].length} monitor(s)', color: c, onTap: () => context.push('/dev/monitors')),
             HubTile(icon: Icons.insights_outlined, label: 'Analytics', caption: 'Progress, bugs, releases, time', color: c, onTap: () => context.push('/dev/analytics$q')),
             HubTile(icon: Icons.timer_outlined, label: 'Development time', caption: 'Timer and reports', color: c, onTap: () => context.push('/dev/time$q')),
             HubTile(icon: Icons.menu_book_outlined, label: 'Knowledge base', caption: '${s[EntityType.note].where((x) => x['kind'] == 'knowledge').length} entries', color: c, onTap: () => context.push('/dev/knowledge')),
@@ -366,6 +371,24 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
             ),
           ),
           for (final d in [...scheduled.take(3), ...recent.take(3)]) DeploymentTile(deployment: d, snapshot: s),
+        ];
+      case DevSection.health:
+        final monitors = s[EntityType.monitoredEndpoint].where((m) => _projectId == null || m['projectId'] == _projectId).toList();
+        if (monitors.isEmpty) return const [];
+        final statuses = [for (final m in monitors) (m, monitorStatus(m, s[EntityType.monitorResult], s[EntityType.monitorIncident], AppTime.nowUtc()))];
+        final down = statuses.where((x) => x.$2.state == MonitorState.down || x.$2.state == MonitorState.failing).toList();
+        return [
+          SectionHeader('Website & server health', action: 'Monitors', onAction: () => context.push('/dev/monitors')),
+          AppCard(
+            accent: down.isEmpty ? AppColors.success : AppColors.danger,
+            onTap: () => context.push('/dev/monitors'),
+            child: Text(
+              down.isEmpty
+                  ? '${statuses.where((x) => x.$2.state == MonitorState.up).length} of ${monitors.length} up${statuses.any((x) => x.$2.state == MonitorState.noData) ? ' · ${statuses.where((x) => x.$2.state == MonitorState.noData).length} not checked yet' : ''}'
+                  : '${down.length} of ${monitors.length} failing: ${down.map((x) => x.$1.str('name')).join(', ')}',
+              style: text.bodyMedium,
+            ),
+          ),
         ];
       case DevSection.renewals:
         final due = upcomingRenewals(s[EntityType.infraAsset].where((a) => _projectId == null || a['projectId'] == _projectId), AppTime.today());

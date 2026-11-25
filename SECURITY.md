@@ -1,5 +1,9 @@
 # Core360 – Security
 
+## Monitoring (DevDesk)
+- The server makes outbound requests only to public http(s) URLs: private, loopback, link-local (incl. cloud metadata 169.254.169.254), CGNAT, multicast and IPv6 local ranges are refused when a monitor is saved and again at connect time (resolved addresses are checked, preventing DNS rebinding). Redirects are not followed, URLs with credentials are refused, only GET/HEAD are allowed, intervals are at least 5 minutes, at most 25 monitors per user and one manual check per minute.
+- Worker logs contain only counts and error types – never URLs or responses.
+
 ## API workspace (DevDesk)
 - Secret variable values (tokens, API keys, passwords) are stored only in the device keystore (`flutter_secure_storage`), never in records, sync, backups or exports; the server rejects stored secret values and literal auth values.
 - Requests are sent only from the device on an explicit tap; non-GET methods and production environments require confirmation. Run history is device-only and masks secret values, auth headers and cookies.

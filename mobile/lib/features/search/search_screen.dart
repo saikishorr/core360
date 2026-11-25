@@ -29,6 +29,8 @@ void openRecord(BuildContext context, EntityType type, Json r) {
     EntityType.databaseInstance => '/dev/databases/$id',
     EntityType.savedQuery => '/dev/queries/$id',
     EntityType.infraAsset => '/dev/infra/$id',
+    EntityType.monitoredEndpoint => '/dev/monitors/$id',
+    EntityType.monitorIncident || EntityType.monitorResult => r['endpointId'] == null ? null : '/dev/monitors/${r['endpointId']}',
     EntityType.dnsRecord => r['domainAssetId'] == null ? null : '/dev/infra/${r['domainAssetId']}',
     EntityType.backupSchedule => '/dev/infra',
     EntityType.dbChangeRecord || EntityType.dbTable => r['databaseId'] == null ? null : '/dev/databases/${r['databaseId']}',

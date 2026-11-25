@@ -74,6 +74,11 @@ enum EntityType {
   infraAsset('InfraAsset', AppModule.dev, 'Infrastructure', ['name', 'provider', 'plan', 'region', 'ipAddress', 'endpoint', 'notes'], 'renewalDate'),
   dnsRecord('DnsRecord', AppModule.dev, 'DNS record', ['name', 'value', 'notes'], 'name'),
   backupSchedule('BackupSchedule', AppModule.dev, 'Backup schedule', ['name', 'location', 'notes'], 'name'),
+  monitoredEndpoint('MonitoredEndpoint', AppModule.dev, 'Monitor', ['name', 'targetUrl', 'notes'], 'name'),
+
+  /// Server-generated (read-only on the device).
+  monitorResult('MonitorResult', AppModule.dev, 'Monitor check', ['error'], 'checkedAtUtc'),
+  monitorIncident('MonitorIncident', AppModule.dev, 'Incident', ['reason'], 'startedAtUtc'),
   codeSnippet('CodeSnippet', AppModule.dev, 'Snippet', ['title', 'description', 'language', 'category', 'tags', 'usageExample'], 'title'),
   snippetFile('SnippetFile', AppModule.dev, 'Snippet file', ['fileName', 'content'], 'sortOrder'),
   snippetRevision('SnippetRevision', AppModule.dev, 'Snippet version', [], 'capturedAtUtc'),

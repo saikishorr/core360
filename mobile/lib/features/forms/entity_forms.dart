@@ -5,6 +5,7 @@ import '../../core/domain/api_workspace.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/db_docs.dart';
 import '../../core/domain/infra.dart';
+import '../../core/domain/monitoring.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/release.dart';
 import '../../core/domain/snippets.dart';
@@ -1079,6 +1080,24 @@ final Map<EntityType, FormDefinition> entityForms = {
       const DateSpec('lastSucceededOn', 'Last successful backup'),
       const BoolSpec('isActive', 'Active'),
       const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.monitoredEndpoint: FormDefinition(
+    title: 'monitor',
+    defaults: () => {'method': 'GET', 'intervalMinutes': 15, 'failureThreshold': 3, 'timeoutSeconds': 15, 'isEnabled': true, 'targetUrl': 'https://'},
+    validate: (d) => {'targetUrl': ?monitorUrlError(d['targetUrl'] as String?)},
+    fields: const [
+      TextSpec('name', 'Name', required: true, hint: 'Cinebook API'),
+      TextSpec('targetUrl', 'URL', required: true, keyboard: TextInputType.url, maxLength: 2000, hint: 'https://api.example.com/health', helper: 'A public address – checked by the server'),
+      EnumSpec('method', 'Method', ['GET', 'HEAD']),
+      IntSpec('expectedStatus', 'Expected status (empty = any 2xx/3xx)', min: 100, max: 599),
+      IntSpec('intervalMinutes', 'Check every', min: 5, max: 1440, suffix: 'min'),
+      IntSpec('failureThreshold', 'Incident after', min: 1, max: 10, suffix: 'failures'),
+      IntSpec('timeoutSeconds', 'Timeout', min: 2, max: 60, suffix: 's'),
+      RefSpec('projectId', 'Project', EntityType.project),
+      RefSpec('infraAssetId', 'Infrastructure item', EntityType.infraAsset),
+      BoolSpec('isEnabled', 'Enabled'),
+      TextSpec('notes', 'Notes'),
     ],
   ),
   EntityType.codeSnippet: FormDefinition(

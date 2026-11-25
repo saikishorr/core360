@@ -1,3 +1,4 @@
+import '../domain/monitoring.dart';
 import '../domain/infra.dart';
 import '../db/local_store.dart';
 import '../domain/calculators.dart';
@@ -26,7 +27,8 @@ enum NotifyCategory {
   closeOut('Shift close-out reminder'),
   forecast('Pre-shift energy forecast'),
   deployment('Scheduled deployments'),
-  infrastructure('Domain, SSL, hosting renewals and backups');
+  infrastructure('Domain, SSL, hosting renewals and backups'),
+  monitoring('Website & API monitoring');
 
   /// Categories that stay off until the user switches them on.
   static const optInOnly = {energy, closeOut, forecast};
@@ -153,6 +155,19 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
     add('task-reminder-${t.id}', t.str('title'), 'Task reminder', t.utc('reminderAtUtc'), NotifyCategory.taskDeadline);
     final due = t.utc('dueAtUtc');
     add('task-due-${t.id}', 'Due soon: ${t.str('title')}', 'Due ${due == null ? '' : DateFmt.relative(due)}', due?.subtract(Duration(minutes: prefs.taskLeadMinutes)), NotifyCategory.taskDeadline);
+  }
+  // Monitoring: reminders after sync for open incidents (hourly while down) and certificates expiring within 14 days.
+  for (final e in data[EntityType.monitoredEndpoint] ?? const <Json>[]) {
+    if (e['isEnabled'] == false) continue;
+    final st = monitorStatus(e, data[EntityType.monitorResult] ?? const [], data[EntityType.monitorIncident] ?? const [], nowUtc);
+    if (st.openIncident != null) {
+      final next = DateTime.utc(nowUtc.year, nowUtc.month, nowUtc.day, nowUtc.hour + 1);
+      add('monitor-${e.id}-down-${next.toIso8601String()}', '${e.str('name')} is down', st.openIncident!.strOrNull('reason') ?? 'The last checks failed', next, NotifyCategory.monitoring, route: '/dev/monitors/${e.id}');
+    }
+    if (st.sslDaysLeft != null && st.sslDaysLeft! <= 14) {
+      final day = AppTime.dateOnly(AppTime.local(nowUtc)).add(const Duration(days: 1));
+      add('monitor-${e.id}-ssl-${AppTime.isoDate(day)}', 'SSL certificate for ${e.str('name')} ${st.sslDaysLeft! < 0 ? 'has expired' : 'expires in ${st.sslDaysLeft} day(s)'}', 'Renew it before visitors see warnings', atLocal(day, 9), NotifyCategory.monitoring, route: '/dev/monitors/${e.id}');
+    }
   }
   for (final a in data[EntityType.infraAsset] ?? const <Json>[]) {
     final renewal = a.date('renewalDate');
