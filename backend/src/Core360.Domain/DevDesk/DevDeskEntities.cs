@@ -110,6 +110,81 @@ public sealed class DevTimeEntry : UserOwnedEntity
     public bool IsBillable { get; set; }
 }
 
+public enum ApiAuthType { None, Bearer, Basic, ApiKey }
+
+/// <summary>A collection of saved API requests (API workspace). Requests are sent from the device only, never by the server.</summary>
+public sealed class ApiCollection : UserOwnedEntity
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
+
+    public Guid? ProjectId { get; set; }
+
+    /// <summary>Default auth for requests: values are variable references such as <c>{{token}}</c>, never literal secrets.</summary>
+    public ApiAuthType AuthType { get; set; }
+
+    public string? AuthKeyName { get; set; }
+
+    public string? AuthValue { get; set; }
+
+    public double SortOrder { get; set; }
+}
+
+/// <summary>
+/// Variables for a collection in one environment. <see cref="Variables"/> holds non-secret "name=value" lines;
+/// <see cref="SecretNames"/> lists variables whose values live only in the device's secure storage.
+/// </summary>
+public sealed class ApiEnvironment : UserOwnedEntity
+{
+    public Guid CollectionId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public EnvironmentKind Kind { get; set; } = EnvironmentKind.Development;
+
+    public string? Variables { get; set; }
+
+    public string? SecretNames { get; set; }
+}
+
+public sealed class ApiRequest : UserOwnedEntity
+{
+    public Guid CollectionId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS.</summary>
+    public string Method { get; set; } = "GET";
+
+    /// <summary>URL template, may contain <c>{{variables}}</c> (not validated as a plain URL).</summary>
+    public string Endpoint { get; set; } = string.Empty;
+
+    /// <summary>One "Header: value" per line.</summary>
+    public string? Headers { get; set; }
+
+    /// <summary>One "key=value" per line.</summary>
+    public string? QueryParams { get; set; }
+
+    public string? Body { get; set; }
+
+    /// <summary>none, json, text or form.</summary>
+    public string BodyType { get; set; } = "none";
+
+    /// <summary>Null = use the collection's auth.</summary>
+    public ApiAuthType? AuthType { get; set; }
+
+    public string? AuthKeyName { get; set; }
+
+    public string? AuthValue { get; set; }
+
+    public string? Folder { get; set; }
+
+    public string? Notes { get; set; }
+
+    public double SortOrder { get; set; }
+}
+
 public enum IssueSeverity { Low, Medium, High, Critical }
 
 public enum IssueStatus { Open, Investigating, InProgress, Resolved, Verified, Reopened, Closed }

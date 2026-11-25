@@ -55,6 +55,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         ["RelatedRefs"] = 4_000,
         ["UsageExample"] = 20_000,
         ["Changelog"] = 50_000,
+        ["Headers"] = 20_000,
+        ["Endpoint"] = 2_000,
+        ["QueryParams"] = 20_000,
+        ["Body"] = 200_000,
+        ["Variables"] = 20_000,
+        ["SecretNames"] = 4_000,
+        ["AuthValue"] = 2_000,
         ["ReleaseNotes"] = 20_000,
         ["MigrationChecklist"] = 4_000,
         ["PreDeployChecklist"] = 4_000,
@@ -264,6 +271,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<Deployment, ProjectEnvironment>(b, x => x.EnvironmentId);
         Fk<DevTimeEntry, Project>(b, x => x.ProjectId);
         Fk<DevTimeEntry, TaskItem>(b, x => x.TaskItemId);
+        Fk<ApiCollection, Project>(b, x => x.ProjectId);
+        Fk<ApiEnvironment, ApiCollection>(b, x => x.CollectionId);
+        Fk<ApiRequest, ApiCollection>(b, x => x.CollectionId);
         Fk<CodeSnippet, Project>(b, x => x.ProjectId);
         Fk<SnippetFile, CodeSnippet>(b, x => x.SnippetId);
         Fk<SnippetRevision, CodeSnippet>(b, x => x.SnippetId);

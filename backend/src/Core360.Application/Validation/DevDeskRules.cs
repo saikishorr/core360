@@ -117,6 +117,81 @@ public sealed class DevTimeEntryValidator : IEntityValidator<DevTimeEntry>
     }
 }
 
+/// <summary>
+/// API workspace: known methods and body types, http(s) URLs once variables are ignored, and no literal secrets in auth
+/// fields (they must reference a variable such as <c>{{token}}</c>, whose value stays on the device).
+/// </summary>
+internal static partial class ApiChecks
+{
+    public static readonly HashSet<string> Methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+
+    public static readonly HashSet<string> BodyTypes = ["none", "json", "text", "form"];
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*\{\{\s*[A-Za-z0-9_.-]+\s*\}\}\s*$")]
+    public static partial System.Text.RegularExpressions.Regex VariableRef();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\{\{\s*[A-Za-z0-9_.-]+\s*\}\}")]
+    public static partial System.Text.RegularExpressions.Regex AnyVariable();
+
+    public static bool UrlOk(string url)
+    {
+        var u = url.Trim();
+        if (u.Length == 0) return false;
+        if (u.StartsWith("{{", StringComparison.Ordinal)) return true; // base URL from a variable
+        return u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static void CheckAuth(ValidationErrors err, ApiAuthType? type, string? value)
+    {
+        err.When(type is ApiAuthType.Bearer or ApiAuthType.Basic or ApiAuthType.ApiKey && !string.IsNullOrWhiteSpace(value) && !VariableRef().IsMatch(value!),
+            "AuthValue", "Use a variable such as {{token}} – secret values are kept only on your device.");
+    }
+}
+
+public sealed class ApiCollectionValidator : IEntityValidator<ApiCollection>
+{
+    public Task ValidateAsync(ApiCollection e, ApiCollection? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "A collection needs a name.");
+        ApiChecks.CheckAuth(ctx.Errors, e.AuthType, e.AuthValue);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class ApiEnvironmentValidator : IEntityValidator<ApiEnvironment>
+{
+    public Task ValidateAsync(ApiEnvironment e, ApiEnvironment? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "An environment needs a name.");
+        var secrets = (e.SecretNames ?? string.Empty).Split([',', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
+        foreach (var line in (e.Variables ?? string.Empty).Split('\n'))
+        {
+            var eq = line.IndexOf('=');
+            if (eq > 0 && secrets.Contains(line[..eq].Trim()) && line[(eq + 1)..].Trim().Length > 0)
+            {
+                ctx.Errors.Add(nameof(e.Variables), $"\"{line[..eq].Trim()}\" is a secret – its value is stored on your device only.");
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class ApiRequestValidator : IEntityValidator<ApiRequest>
+{
+    public Task ValidateAsync(ApiRequest e, ApiRequest? previous, WriteContext ctx, CancellationToken ct)
+    {
+        var err = ctx.Errors;
+        e.Method = (e.Method ?? "GET").Trim().ToUpperInvariant();
+        err.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "A request needs a name.");
+        err.When(!ApiChecks.Methods.Contains(e.Method), nameof(e.Method), "Unsupported HTTP method.");
+        err.When(!ApiChecks.BodyTypes.Contains(e.BodyType), nameof(e.BodyType), "Body type must be none, json, text or form.");
+        err.When(!ApiChecks.UrlOk(e.Endpoint), nameof(e.Endpoint), "URL must start with http://, https:// or a {{variable}}.");
+        ApiChecks.CheckAuth(err, e.AuthType, e.AuthValue);
+        return Task.CompletedTask;
+    }
+}
+
 public sealed class CodeSnippetValidator : IEntityValidator<CodeSnippet>
 {
     public Task ValidateAsync(CodeSnippet e, CodeSnippet? previous, WriteContext ctx, CancellationToken ct)

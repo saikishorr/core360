@@ -3649,5 +3649,142 @@ BEGIN
     VALUES ('20261125075441_DevTimeTracking', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    ALTER TABLE notifications ALTER COLUMN "Body" TYPE character varying(200000);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    CREATE TABLE api_collections (
+        "Id" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "Description" character varying(20000),
+        "ProjectId" uuid,
+        "AuthType" character varying(40) NOT NULL,
+        "AuthKeyName" character varying(500),
+        "AuthValue" character varying(2000),
+        "SortOrder" double precision NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_api_collections" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_api_collections_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_api_collections_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    CREATE TABLE api_environments (
+        "Id" uuid NOT NULL,
+        "CollectionId" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "Kind" character varying(40) NOT NULL,
+        "Variables" character varying(20000),
+        "SecretNames" character varying(4000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_api_environments" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_api_environments_api_collections_CollectionId" FOREIGN KEY ("CollectionId") REFERENCES api_collections ("Id"),
+        CONSTRAINT "FK_api_environments_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    CREATE TABLE api_requests (
+        "Id" uuid NOT NULL,
+        "CollectionId" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "Method" character varying(500) NOT NULL,
+        "Endpoint" character varying(2000) NOT NULL,
+        "Headers" character varying(20000),
+        "QueryParams" character varying(20000),
+        "Body" character varying(200000),
+        "BodyType" character varying(500) NOT NULL,
+        "AuthType" character varying(40),
+        "AuthKeyName" character varying(500),
+        "AuthValue" character varying(2000),
+        "Folder" character varying(500),
+        "Notes" character varying(20000),
+        "SortOrder" double precision NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_api_requests" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_api_requests_api_collections_CollectionId" FOREIGN KEY ("CollectionId") REFERENCES api_collections ("Id"),
+        CONSTRAINT "FK_api_requests_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    CREATE INDEX "IX_api_collections_ProjectId" ON api_collections ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    CREATE INDEX "IX_api_collections_UserId_UpdatedAtUtc" ON api_collections ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    CREATE INDEX "IX_api_environments_CollectionId" ON api_environments ("CollectionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    CREATE INDEX "IX_api_environments_UserId_UpdatedAtUtc" ON api_environments ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    CREATE INDEX "IX_api_requests_CollectionId" ON api_requests ("CollectionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    CREATE INDEX "IX_api_requests_UserId_UpdatedAtUtc" ON api_requests ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125084122_ApiWorkspace') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125084122_ApiWorkspace', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

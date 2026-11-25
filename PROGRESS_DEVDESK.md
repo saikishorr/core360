@@ -1,6 +1,6 @@
 # Progress – DevDesk (developer workspace, 4th Core360 module)
 
-Next step: P3.1 – API workspace (collections, requests, environments with secret variables kept in secure storage, history, Postman import/export, no automatic destructive requests). P2.4 GitHub resumes as soon as the user provides a client id.
+Next step: P3.1b – API workspace on the device (substitution + masking, secure-storage secrets, runner with confirmations, device-only history, Postman import/export, screens, tests).
 
 Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
 Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
@@ -44,7 +44,8 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - [x] P2.5 Engineering analytics screen
 
 ### Phase 3 – Technical workspace
-- [ ] P3.1 API workspace (collections, requests, environments with secret variables, history, Postman import/export, no auto-run of destructive methods)
+- [x] P3.1a API workspace (server): `ApiCollection`, `ApiEnvironment` (variables; secret values never stored – only their names), `ApiRequest` + validators, migration `ApiWorkspace`, integration tests, schema SQL
+- [ ] P3.1b API workspace (device): variable substitution + secret masking, secrets in secure storage, request runner (dio; never automatic; confirm non-GET and production), device-only run history with masked values, Postman v2.1 import/export without secret values, screens, tests
 - [ ] P3.2 Database documentation (inventory, schema/tables/columns, saved queries – never executed)
 - [ ] P3.3 Infrastructure (domains, servers, SSL, DNS, plans, renewals → FinTrack subscriptions, backup schedules; no passwords/keys in fields)
 - [ ] P3.4 Website/API monitoring (server-side scheduled checks, thresholds, incidents, notifications; no simulated results)
@@ -71,3 +72,4 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - P2.3a ✅ DevTimeEntry (project, task, description, state Running/Paused/Stopped, started/lastResumed/stopped, accumulatedSeconds, manual, billable); Common/TimeTrackingServices.cs (Start/Pause/Resume/Stop/Manual, ElapsedSeconds, Validate, Summarize by local start day/project/task, TaskActualMinutes = tracked else manual); DevTimeEntryValidator (one active timer per user, task in same project); GET /devdesk/time (from/to/projectId, active timer); migration DevTimeTracking applied locally; TimeTrackingTests (3), TimeTrackingApiTests. dotnet 104+47.
 - P2.3b ✅ DevTimeEntry entity type, core/domain/time_tracking.dart (same vectors, startTimer with single-active check, formatElapsed), manual-entry form (start + duration → stopped entry), time_screens.dart (ActiveTimerCard with live clock + pause/resume/stop, project/task picker, /dev/time report: today/week/month, by day, by project, estimate vs actual, sessions), timer section on the DevDesk dashboard, Start timer/Time report on project overview, Track time on task detail, tracked actuals on the board and project overview, development hours in reviews; docs. time_tracking_test (6). flutter 143/143, analyze clean.
 - P2.5 ✅ core/domain/dev_analytics.dart (per-project progress/done/pending/bugs/tracked, severity totals, median fix time, estimate accuracy, releases and minutes per month with null for no data, tech debt, monthly achievements), analytics_screen.dart (/dev/analytics, project filter), links from the dashboard and project overview, CHANGELOG. dev_analytics_test (2). flutter 145/145, analyze clean. P2.4 paused: needs a GitHub client id.
+- P3.1a ✅ ApiCollection (auth type + variable reference), ApiEnvironment (non-secret variables, secret names only), ApiRequest (method, endpoint template, headers, query, body/body type, auth override, folder) – named Endpoint because the generic writer validates any *Url property as a plain URL; validators (methods, body types, http(s) or {{variable}} endpoints, auth values must be variable references, secret variables must have no stored value); migration ApiWorkspace applied locally; ApiWorkspaceTests. dotnet 104+48.
