@@ -2,6 +2,7 @@ using Core360.Application.Account;
 using Core360.Application.Auth;
 using Core360.Application.Common;
 using Core360.Application.Dashboard;
+using Core360.Application.DevDesk;
 using Core360.Application.Documents;
 using Core360.Application.Entities;
 using Core360.Application.Finance;
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<DashboardService>();
         services.AddScoped<ShiftWorkService>();
         services.AddScoped<RevisionService>();
+        services.AddScoped<DevDeskService>();
         services.AddScoped<SearchService>();
         services.AddScoped<IntelligenceEngine>();
         services.AddScoped<DocumentService>();

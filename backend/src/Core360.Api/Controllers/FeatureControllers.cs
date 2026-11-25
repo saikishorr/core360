@@ -1,6 +1,7 @@
 using Core360.Api.Infrastructure;
 using Core360.Application.Common;
 using Core360.Application.Dashboard;
+using Core360.Application.DevDesk;
 using Core360.Application.Documents;
 using Core360.Application.Finance;
 using Core360.Application.Search;
@@ -70,6 +71,19 @@ public sealed class RevisionController(RevisionService revision) : ApiController
     /// <summary>Exam coverage %, required vs actual pace, accuracy per subject/topic and mock-test trend.</summary>
     [HttpGet("exams/{id:guid}/progress")]
     public async Task<ActionResult<ApiResponse<ExamProgress>>> ExamProgress(Guid id, CancellationToken ct) => Ok(await revision.GetExamProgressAsync(id, ct));
+}
+
+[Route("api/v1/devdesk")]
+[Authorize]
+public sealed class DevDeskController(DevDeskService devDesk) : ApiControllerBase
+{
+    /// <summary>
+    /// DevDesk dashboard: project counts, pending and overdue development tasks, tasks per workflow stage, bug statistics,
+    /// deadlines (overdue and next 14 days), releases, recent knowledge notes and per-project progress. Optional project filter.
+    /// </summary>
+    [HttpGet("summary")]
+    public async Task<ActionResult<ApiResponse<DevDeskSummaryDto>>> Summary([FromQuery] Guid? projectId, CancellationToken ct) =>
+        Ok(await devDesk.GetSummaryAsync(projectId, ct));
 }
 
 [Route("api/v1/finance")]

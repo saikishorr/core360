@@ -3017,5 +3017,421 @@ BEGIN
     VALUES ('20261125034959_SafeToSpend', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE task_items ADD "AcceptanceCriteria" character varying(20000);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE task_items ADD "ActualMinutes" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE task_items ADD "DevStage" character varying(40);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE task_items ADD "ReleaseId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE projects ADD "Category" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE projects ADD "ColorHex" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE projects ADD "CurrentVersion" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE projects ADD "GoalId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE projects ADD "LogoDocumentId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE projects ADD "Priority" character varying(40) NOT NULL DEFAULT 'Medium';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE projects ADD "ProjectType" character varying(40) NOT NULL DEFAULT 'Other';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE notes ADD "KnowledgeType" character varying(40);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE notes ADD "ProjectId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE notes ADD "SourceUrl" character varying(2000);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE TABLE code_snippets (
+        "Id" uuid NOT NULL,
+        "Title" character varying(500) NOT NULL,
+        "Description" character varying(20000),
+        "Language" character varying(500) NOT NULL,
+        "Category" character varying(500),
+        "Tags" character varying(1000),
+        "IsFavorite" boolean NOT NULL,
+        "UsageExample" character varying(20000),
+        "ProjectId" uuid,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_code_snippets" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_code_snippets_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_code_snippets_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE TABLE project_environments (
+        "Id" uuid NOT NULL,
+        "ProjectId" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "Kind" character varying(40) NOT NULL,
+        "Url" character varying(2000),
+        "Branch" character varying(500),
+        "Notes" character varying(20000),
+        "SortOrder" double precision NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_project_environments" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_project_environments_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_project_environments_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE TABLE snippet_files (
+        "Id" uuid NOT NULL,
+        "SnippetId" uuid NOT NULL,
+        "FileName" character varying(500) NOT NULL,
+        "Language" character varying(500),
+        "Content" character varying(200000) NOT NULL,
+        "SortOrder" double precision NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_snippet_files" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_snippet_files_code_snippets_SnippetId" FOREIGN KEY ("SnippetId") REFERENCES code_snippets ("Id"),
+        CONSTRAINT "FK_snippet_files_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE TABLE dev_issues (
+        "Id" uuid NOT NULL,
+        "ProjectId" uuid NOT NULL,
+        "Title" character varying(500) NOT NULL,
+        "Description" character varying(20000),
+        "Severity" character varying(40) NOT NULL,
+        "Priority" character varying(40) NOT NULL,
+        "Status" character varying(40) NOT NULL,
+        "EnvironmentId" uuid,
+        "EnvironmentText" character varying(500),
+        "AffectedVersion" character varying(500),
+        "FixedVersion" character varying(500),
+        "FixedInReleaseId" uuid,
+        "StepsToReproduce" character varying(20000),
+        "ExpectedBehavior" character varying(20000),
+        "ActualBehavior" character varying(20000),
+        "ErrorLog" character varying(100000),
+        "RootCause" character varying(20000),
+        "Resolution" character varying(20000),
+        "RelatedRefs" character varying(4000),
+        "Tags" character varying(1000),
+        "TaskItemId" uuid,
+        "ReportedAtUtc" timestamp with time zone NOT NULL,
+        "ResolvedAtUtc" timestamp with time zone,
+        "ClosedAtUtc" timestamp with time zone,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_dev_issues" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_dev_issues_project_environments_EnvironmentId" FOREIGN KEY ("EnvironmentId") REFERENCES project_environments ("Id"),
+        CONSTRAINT "FK_dev_issues_project_releases_FixedInReleaseId" FOREIGN KEY ("FixedInReleaseId") REFERENCES project_releases ("Id"),
+        CONSTRAINT "FK_dev_issues_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_dev_issues_task_items_TaskItemId" FOREIGN KEY ("TaskItemId") REFERENCES task_items ("Id"),
+        CONSTRAINT "FK_dev_issues_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE TABLE snippet_revisions (
+        "Id" uuid NOT NULL,
+        "SnippetId" uuid NOT NULL,
+        "SnippetFileId" uuid NOT NULL,
+        "FileName" character varying(500) NOT NULL,
+        "Content" character varying(200000) NOT NULL,
+        "CapturedAtUtc" timestamp with time zone NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_snippet_revisions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_snippet_revisions_code_snippets_SnippetId" FOREIGN KEY ("SnippetId") REFERENCES code_snippets ("Id"),
+        CONSTRAINT "FK_snippet_revisions_snippet_files_SnippetFileId" FOREIGN KEY ("SnippetFileId") REFERENCES snippet_files ("Id"),
+        CONSTRAINT "FK_snippet_revisions_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_task_items_ReleaseId" ON task_items ("ReleaseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_task_items_UserId_ProjectId_DevStage" ON task_items ("UserId", "ProjectId", "DevStage");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_projects_GoalId" ON projects ("GoalId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_projects_LogoDocumentId" ON projects ("LogoDocumentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_notes_ProjectId" ON notes ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_code_snippets_ProjectId" ON code_snippets ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_code_snippets_UserId_UpdatedAtUtc" ON code_snippets ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_dev_issues_EnvironmentId" ON dev_issues ("EnvironmentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_dev_issues_FixedInReleaseId" ON dev_issues ("FixedInReleaseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_dev_issues_ProjectId" ON dev_issues ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_dev_issues_TaskItemId" ON dev_issues ("TaskItemId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_dev_issues_UserId_ProjectId_Status" ON dev_issues ("UserId", "ProjectId", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_dev_issues_UserId_UpdatedAtUtc" ON dev_issues ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_project_environments_ProjectId" ON project_environments ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_project_environments_UserId_UpdatedAtUtc" ON project_environments ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_snippet_files_SnippetId" ON snippet_files ("SnippetId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_snippet_files_UserId_UpdatedAtUtc" ON snippet_files ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_snippet_revisions_SnippetFileId" ON snippet_revisions ("SnippetFileId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_snippet_revisions_SnippetId" ON snippet_revisions ("SnippetId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    CREATE INDEX "IX_snippet_revisions_UserId_UpdatedAtUtc" ON snippet_revisions ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE notes ADD CONSTRAINT "FK_notes_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE projects ADD CONSTRAINT "FK_projects_documents_LogoDocumentId" FOREIGN KEY ("LogoDocumentId") REFERENCES documents ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE projects ADD CONSTRAINT "FK_projects_goals_GoalId" FOREIGN KEY ("GoalId") REFERENCES goals ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    ALTER TABLE task_items ADD CONSTRAINT "FK_task_items_project_releases_ReleaseId" FOREIGN KEY ("ReleaseId") REFERENCES project_releases ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125061645_DevDeskFoundation') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125061645_DevDeskFoundation', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

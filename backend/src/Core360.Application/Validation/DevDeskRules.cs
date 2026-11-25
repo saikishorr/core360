@@ -1,0 +1,108 @@
+using System.Text.RegularExpressions;
+using Core360.Domain.CareerOS;
+using Core360.Domain.Common;
+using Core360.Domain.DevDesk;
+using Microsoft.EntityFrameworkCore;
+
+namespace Core360.Application.Validation;
+
+internal static partial class DevDeskChecks
+{
+    [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
+    public static partial Regex Hex();
+
+    [GeneratedRegex("^[a-z0-9+#._-]{1,32}$")]
+    public static partial Regex LanguageKey();
+
+    public static bool IsWebUrl(string? url) =>
+        url is null || (Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps));
+}
+
+public sealed class ProjectValidator : IEntityValidator<Project>
+{
+    public Task ValidateAsync(Project e, Project? previous, WriteContext ctx, CancellationToken ct)
+    {
+        var err = ctx.Errors;
+        err.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "A project needs a name.");
+        err.When(e.ColorHex is not null && !DevDeskChecks.Hex().IsMatch(e.ColorHex), nameof(e.ColorHex), "Colour must look like #0D9488.");
+        err.When(e.StartDate is { } s && e.TargetDate is { } t && t < s, nameof(e.TargetDate), "Target date must be on or after the start date.");
+        err.When(!DevDeskChecks.IsWebUrl(e.RepositoryUrl), nameof(e.RepositoryUrl), "Repository URL must start with http:// or https://.");
+        err.When(!DevDeskChecks.IsWebUrl(e.DeploymentUrl), nameof(e.DeploymentUrl), "Live URL must start with http:// or https://.");
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class ProjectEnvironmentValidator : IEntityValidator<ProjectEnvironment>
+{
+    public Task ValidateAsync(ProjectEnvironment e, ProjectEnvironment? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "An environment needs a name.");
+        ctx.Errors.When(!DevDeskChecks.IsWebUrl(e.Url), nameof(e.Url), "URL must start with http:// or https://.");
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Bug lifecycle: timestamps follow the status; environment and fix release must belong to the same project.</summary>
+public sealed class DevIssueValidator : IEntityValidator<DevIssue>
+{
+    public async Task ValidateAsync(DevIssue e, DevIssue? previous, WriteContext ctx, CancellationToken ct)
+    {
+        var err = ctx.Errors;
+        err.When(string.IsNullOrWhiteSpace(e.Title), nameof(e.Title), "A bug needs a title.");
+        IssueRules.Normalize(e, ctx.NowUtc);
+        err.When(e.ReportedAtUtc > ctx.NowUtc.AddHours(1), nameof(e.ReportedAtUtc), "Reported time cannot be in the future.");
+        err.When(e.ResolvedAtUtc is { } r && r < e.ReportedAtUtc, nameof(e.ResolvedAtUtc), "Resolved time must be after the reported time.");
+        if (e.EnvironmentId is { } envId)
+        {
+            var envProject = await ctx.Db.Set<ProjectEnvironment>().AsNoTracking().Where(x => x.Id == envId).Select(x => (Guid?)x.ProjectId).FirstOrDefaultAsync(ct);
+            err.When(envProject is not null && envProject != e.ProjectId, nameof(e.EnvironmentId), "The environment belongs to a different project.");
+        }
+
+        if (e.FixedInReleaseId is { } relId)
+        {
+            var relProject = await ctx.Db.Set<ProjectRelease>().AsNoTracking().Where(x => x.Id == relId).Select(x => (Guid?)x.ProjectId).FirstOrDefaultAsync(ct);
+            err.When(relProject is not null && relProject != e.ProjectId, nameof(e.FixedInReleaseId), "The release belongs to a different project.");
+        }
+    }
+}
+
+public sealed class CodeSnippetValidator : IEntityValidator<CodeSnippet>
+{
+    public Task ValidateAsync(CodeSnippet e, CodeSnippet? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Title), nameof(e.Title), "A snippet needs a title.");
+        ctx.Errors.When(!DevDeskChecks.LanguageKey().IsMatch(e.Language), nameof(e.Language), "Language must be a short lower-case key such as csharp or sql.");
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class SnippetFileValidator : IEntityValidator<SnippetFile>
+{
+    public Task ValidateAsync(SnippetFile e, SnippetFile? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.FileName), nameof(e.FileName), "A file needs a name.");
+        ctx.Errors.When(e.Language is not null && !DevDeskChecks.LanguageKey().IsMatch(e.Language), nameof(e.Language), "Language must be a short lower-case key such as csharp or sql.");
+        ctx.Errors.When(previous is not null && previous.SnippetId != e.SnippetId, nameof(e.SnippetId), "A file cannot move to another snippet.");
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Version history: when a file's content changes, the previous content is kept as a <see cref="SnippetRevision"/>.
+/// REST clients only – sync clients capture the revision locally (<c>local_hooks.dart</c>) and push it.
+/// </summary>
+public sealed class SnippetRevisionHook : IEntityWriteHook<SnippetFile>
+{
+    public Task OnWritingAsync(SnippetFile e, SnippetFile? previous, WriteContext ctx, CancellationToken ct)
+    {
+        if (previous is not null && !e.IsDeleted && previous.Content != e.Content && previous.Content.Length > 0)
+        {
+            ctx.SideEffects.Add(new SnippetRevision
+            {
+                SnippetId = previous.SnippetId, SnippetFileId = e.Id, FileName = previous.FileName, Content = previous.Content, CapturedAtUtc = ctx.NowUtc,
+            });
+        }
+
+        return Task.CompletedTask;
+    }
+}

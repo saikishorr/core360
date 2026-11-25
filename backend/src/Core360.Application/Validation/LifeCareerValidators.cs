@@ -1,3 +1,4 @@
+using Core360.Domain.Common;
 using Core360.Domain.CareerOS;
 using Core360.Domain.LifeOS;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,15 @@ public sealed class TaskItemValidator : IEntityValidator<TaskItem>
         err.When(e.StartAtUtc is { } s && e.DueAtUtc is { } d && d < s, nameof(e.DueAtUtc), "Due date must be after the start date.");
         err.When(e.EstimatedMinutes is < 0 or > 100_000, nameof(e.EstimatedMinutes), "Estimate must be a positive number of minutes.");
         err.When(e.RecurrenceRule is not null && !RecurrenceRules.IsValid(e.RecurrenceRule), nameof(e.RecurrenceRule), "Unsupported recurrence rule.");
+        err.When(e.ActualMinutes is < 0 or > 1_000_000, nameof(e.ActualMinutes), "Actual time must be a positive number of minutes.");
+
+        // DevDesk: the workflow stage and the generic status stay consistent (mirrors devdesk.dart).
+        (e.DevStage, e.Status) = DevWorkflow.Normalize(previous?.DevStage, previous?.Status, e.DevStage, e.Status);
+        if (e.ReleaseId is { } releaseId)
+        {
+            var releaseProject = await ctx.Db.Set<ProjectRelease>().AsNoTracking().Where(r => r.Id == releaseId).Select(r => (Guid?)r.ProjectId).FirstOrDefaultAsync(ct);
+            err.When(releaseProject is not null && releaseProject != e.ProjectId, nameof(e.ReleaseId), "The release belongs to a different project.");
+        }
 
         // Keep completion timestamps consistent with status.
         if (e.Status == TaskItemStatus.Done)

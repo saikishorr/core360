@@ -1,5 +1,6 @@
 using Core360.Domain.CareerOS;
 using Core360.Domain.Common;
+using Core360.Domain.DevDesk;
 using Core360.Domain.FinTrack;
 using Core360.Domain.LifeOS;
 using Core360.Domain.Platform;
@@ -47,7 +48,6 @@ public static class EntityRegistry
         new("habit-logs", typeof(HabitLog), "life", ["Note"]),
         new("health-records", typeof(HealthRecord), "life", ["Notes"]),
         new("energy-check-ins", typeof(EnergyCheckIn), "life", ["Note"]),
-        new("notes", typeof(Note), "life", ["Title", "Content", "Tags", "Category"]),
 
         // CareerOS (before tasks because tasks reference projects, applications and interviews)
         new("companies", typeof(Company), "career", ["Name", "Industry", "Location"]),
@@ -61,7 +61,8 @@ public static class EntityRegistry
         new("roadmaps", typeof(LearningRoadmap), "career", ["Title", "Description"]),
         new("roadmap-topics", typeof(RoadmapTopic), "career", ["Title", "Notes"]),
         new("study-sessions", typeof(StudySession), "career", ["Notes"]),
-        new("projects", typeof(Project), "career", ["Name", "Description", "TechStack"]),
+        new("projects", typeof(Project), "career", ["Name", "Description", "TechStack", "Category", "CurrentVersion"]),
+        new("project-environments", typeof(ProjectEnvironment), "dev", ["Name", "Url", "Branch", "Notes"]),
         new("project-milestones", typeof(ProjectMilestone), "career", ["Title"]),
         new("project-releases", typeof(ProjectRelease), "career", ["VersionName", "Notes"]),
         new("work-journal", typeof(WorkJournalEntry), "career", ["Title", "Details", "Tags"]),
@@ -79,6 +80,15 @@ public static class EntityRegistry
         new("task-dependencies", typeof(TaskDependency), "life", []),
         new("events", typeof(CalendarEvent), "life", ["Title", "Description", "Location"]),
         new("reminders", typeof(Reminder), "life", ["Title", "Notes"]),
+
+        // Notes and the knowledge base (after projects: knowledge notes can document a project)
+        new("notes", typeof(Note), "life", ["Title", "Content", "Tags", "Category"]),
+
+        // DevDesk (after tasks: an issue can link the planner task that works on it)
+        new("dev-issues", typeof(DevIssue), "dev", ["Title", "Description", "ErrorLog", "RootCause", "Resolution", "Tags", "AffectedVersion", "FixedVersion"]),
+        new("snippets", typeof(CodeSnippet), "dev", ["Title", "Description", "Language", "Category", "Tags", "UsageExample"]),
+        new("snippet-files", typeof(SnippetFile), "dev", ["FileName", "Content"]),
+        new("snippet-revisions", typeof(SnippetRevision), "dev", []),
 
         // FinTrack
         new("accounts", typeof(FinancialAccount), "finance", ["Name", "Institution"]),

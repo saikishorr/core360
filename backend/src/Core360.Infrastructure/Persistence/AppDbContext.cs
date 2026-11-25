@@ -3,6 +3,7 @@ using Core360.Application.Common;
 using Core360.Application.Entities;
 using Core360.Domain.CareerOS;
 using Core360.Domain.Common;
+using Core360.Domain.DevDesk;
 using Core360.Domain.FinTrack;
 using Core360.Domain.Identity;
 using Core360.Domain.LifeOS;
@@ -44,6 +45,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         ["MeetingLink"] = 2_000,
         ["Url"] = 2_000,
         ["Website"] = 2_000,
+        ["AcceptanceCriteria"] = 20_000,
+        ["StepsToReproduce"] = 20_000,
+        ["ExpectedBehavior"] = 20_000,
+        ["ActualBehavior"] = 20_000,
+        ["ErrorLog"] = 100_000,
+        ["RootCause"] = 20_000,
+        ["Resolution"] = 20_000,
+        ["RelatedRefs"] = 4_000,
+        ["UsageExample"] = 20_000,
     };
 
     /// <summary>Evaluated per query, so every query is automatically scoped to the signed-in user.</summary>
@@ -231,6 +241,21 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<CardReview, ReviewDeck>(b, x => x.DeckId);
         Fk<CardReview, SyllabusTopic>(b, x => x.SyllabusTopicId);
 
+        // DevDesk
+        Fk<Project, Goal>(b, x => x.GoalId);
+        Fk<Project, Document>(b, x => x.LogoDocumentId);
+        Fk<ProjectEnvironment, Project>(b, x => x.ProjectId);
+        Fk<TaskItem, ProjectRelease>(b, x => x.ReleaseId);
+        Fk<Note, Project>(b, x => x.ProjectId);
+        Fk<DevIssue, Project>(b, x => x.ProjectId);
+        Fk<DevIssue, ProjectEnvironment>(b, x => x.EnvironmentId);
+        Fk<DevIssue, ProjectRelease>(b, x => x.FixedInReleaseId);
+        Fk<DevIssue, TaskItem>(b, x => x.TaskItemId);
+        Fk<CodeSnippet, Project>(b, x => x.ProjectId);
+        Fk<SnippetFile, CodeSnippet>(b, x => x.SnippetId);
+        Fk<SnippetRevision, CodeSnippet>(b, x => x.SnippetId);
+        Fk<SnippetRevision, SnippetFile>(b, x => x.SnippetFileId);
+
         // Query-shaped indexes.
         b.Entity<Transaction>().HasIndex(t => new { t.UserId, t.OccurredAtUtc });
         b.Entity<Transaction>().HasIndex(t => new { t.UserId, t.SourceType, t.SourceId }).IsUnique().HasFilter("\"SourceId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
@@ -243,6 +268,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         b.Entity<EnergyCheckIn>().HasIndex(x => new { x.UserId, x.AtUtc });
         b.Entity<RoutineLog>().HasIndex(x => new { x.UserId, x.Date });
         b.Entity<DayCloseOut>().HasIndex(x => new { x.UserId, x.Date });
+        b.Entity<DevIssue>().HasIndex(x => new { x.UserId, x.ProjectId, x.Status });
+        b.Entity<TaskItem>().HasIndex(t => new { t.UserId, t.ProjectId, t.DevStage });
         b.Entity<TransactionDraft>().HasIndex(x => new { x.UserId, x.Status, x.OccurredAtUtc });
         b.Entity<SignalDay>().HasIndex(x => new { x.UserId, x.Date }).IsUnique().HasFilter("\"IsDeleted\" = FALSE");
         b.Entity<JobApplication>().HasIndex(a => new { a.UserId, a.Stage });
