@@ -6,7 +6,7 @@ public enum TaskItemStatus { Todo, InProgress, Blocked, Done, Archived }
 
 public enum Priority { None, Low, Medium, High, Urgent }
 
-public enum TaskKind { Task, Feature, Bug, Chore, Study, InterviewPrep }
+public enum TaskKind { Task, Feature, Bug, Chore, Study, InterviewPrep, Epic, UserStory, Improvement, TechDebt }
 
 /// <summary>
 /// One task system shared by LifeOS and CareerOS (project tasks, bugs, interview preparation)
@@ -56,6 +56,17 @@ public sealed class TaskItem : UserOwnedEntity
 
     /// <summary>Weekly capacity planner: completed tasks count their estimate towards this commitment.</summary>
     public Guid? CommitmentId { get; set; }
+
+    /// <summary>DevDesk workflow stage; null for personal tasks. Kept consistent with <see cref="Status"/> by DevWorkflow.Normalize.</summary>
+    public Core360.Domain.DevDesk.DevStage? DevStage { get; set; }
+
+    public string? AcceptanceCriteria { get; set; }
+
+    /// <summary>Actual time spent, entered manually (time entries add to it in a later phase).</summary>
+    public int? ActualMinutes { get; set; }
+
+    /// <summary>Release this task ships in (a <c>ProjectRelease</c>).</summary>
+    public Guid? ReleaseId { get; set; }
 }
 
 public sealed class TaskChecklistItem : UserOwnedEntity
@@ -327,7 +338,7 @@ public sealed class GoalMilestone : UserOwnedEntity
     public double SortOrder { get; set; }
 }
 
-public enum NoteKind { Note, Journal }
+public enum NoteKind { Note, Journal, Knowledge }
 
 public sealed class Note : UserOwnedEntity
 {
@@ -350,4 +361,12 @@ public sealed class Note : UserOwnedEntity
 
     /// <summary>Optional 1-5 mood score for journal entries.</summary>
     public int? Mood { get; set; }
+
+    /// <summary>Knowledge-base entries (<c>Kind = Knowledge</c>): what kind of knowledge this is.</summary>
+    public Core360.Domain.DevDesk.KnowledgeType? KnowledgeType { get; set; }
+
+    /// <summary>Optional project this note documents.</summary>
+    public Guid? ProjectId { get; set; }
+
+    public string? SourceUrl { get; set; }
 }

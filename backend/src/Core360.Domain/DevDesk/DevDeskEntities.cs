@@ -1,0 +1,141 @@
+using Core360.Domain.Common;
+using Core360.Domain.LifeOS;
+
+namespace Core360.Domain.DevDesk;
+
+/// <summary>Kind of software project. Stored as a string, so new values never break existing rows.</summary>
+public enum ProjectType { Other, Website, MobileApp, Api, Saas, Desktop, OpenSource, Freelance, Library }
+
+/// <summary>Development workflow stage of a task: Backlog → Planned → In progress → Code review → Testing → Completed.</summary>
+public enum DevStage { Backlog, Planned, InProgress, CodeReview, Testing, Completed }
+
+public enum EnvironmentKind { Development, Testing, Staging, Production }
+
+/// <summary>A named deployment environment of a project (URL, branch). Never holds credentials.</summary>
+public sealed class ProjectEnvironment : UserOwnedEntity
+{
+    public Guid ProjectId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public EnvironmentKind Kind { get; set; }
+
+    public string? Url { get; set; }
+
+    public string? Branch { get; set; }
+
+    public string? Notes { get; set; }
+
+    public double SortOrder { get; set; }
+}
+
+public enum IssueSeverity { Low, Medium, High, Critical }
+
+public enum IssueStatus { Open, Investigating, InProgress, Resolved, Verified, Reopened, Closed }
+
+/// <summary>A bug or issue of a project. Screenshots and log files are <c>Document</c>s linked to it.</summary>
+public sealed class DevIssue : UserOwnedEntity
+{
+    public Guid ProjectId { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
+
+    public IssueSeverity Severity { get; set; } = IssueSeverity.Medium;
+
+    public Priority Priority { get; set; } = Priority.Medium;
+
+    public IssueStatus Status { get; set; }
+
+    /// <summary>Optional environment of the project the issue was seen in.</summary>
+    public Guid? EnvironmentId { get; set; }
+
+    /// <summary>Free text when no environment record exists, e.g. "Android 14, Pixel 7".</summary>
+    public string? EnvironmentText { get; set; }
+
+    public string? AffectedVersion { get; set; }
+
+    public string? FixedVersion { get; set; }
+
+    /// <summary>Release that shipped the fix.</summary>
+    public Guid? FixedInReleaseId { get; set; }
+
+    public string? StepsToReproduce { get; set; }
+
+    public string? ExpectedBehavior { get; set; }
+
+    public string? ActualBehavior { get; set; }
+
+    public string? ErrorLog { get; set; }
+
+    public string? RootCause { get; set; }
+
+    public string? Resolution { get; set; }
+
+    /// <summary>Related commits or pull requests (one reference per line).</summary>
+    public string? RelatedRefs { get; set; }
+
+    public string? Tags { get; set; }
+
+    /// <summary>Planner task that works on this issue (single source of truth for scheduling).</summary>
+    public Guid? TaskItemId { get; set; }
+
+    public DateTime ReportedAtUtc { get; set; }
+
+    public DateTime? ResolvedAtUtc { get; set; }
+
+    public DateTime? ClosedAtUtc { get; set; }
+}
+
+/// <summary>A reusable code snippet. Snippets are stored text only and are never executed.</summary>
+public sealed class CodeSnippet : UserOwnedEntity
+{
+    public string Title { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
+
+    /// <summary>Main language key, e.g. "csharp", "dart", "sql".</summary>
+    public string Language { get; set; } = "text";
+
+    public string? Category { get; set; }
+
+    public string? Tags { get; set; }
+
+    public bool IsFavorite { get; set; }
+
+    public string? UsageExample { get; set; }
+
+    public Guid? ProjectId { get; set; }
+}
+
+public sealed class SnippetFile : UserOwnedEntity
+{
+    public Guid SnippetId { get; set; }
+
+    public string FileName { get; set; } = string.Empty;
+
+    /// <summary>Language of this file when it differs from the snippet's.</summary>
+    public string? Language { get; set; }
+
+    public string Content { get; set; } = string.Empty;
+
+    public double SortOrder { get; set; }
+}
+
+/// <summary>Previous content of a snippet file, captured automatically whenever the content changes.</summary>
+public sealed class SnippetRevision : UserOwnedEntity
+{
+    public Guid SnippetId { get; set; }
+
+    public Guid SnippetFileId { get; set; }
+
+    public string FileName { get; set; } = string.Empty;
+
+    public string Content { get; set; } = string.Empty;
+
+    public DateTime CapturedAtUtc { get; set; }
+}
+
+/// <summary>Kind of knowledge-base entry (a <c>Note</c> with <c>Kind = Knowledge</c>).</summary>
+public enum KnowledgeType { Concept, Troubleshooting, ErrorSolution, SqlQuery, Command, Installation, ServerConfig, ApiDoc, ArchitectureDecision, BestPractice, Resource }

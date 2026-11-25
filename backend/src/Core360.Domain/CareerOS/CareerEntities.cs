@@ -1,4 +1,5 @@
 using Core360.Domain.Common;
+using Core360.Domain.LifeOS;
 
 namespace Core360.Domain.CareerOS;
 
@@ -233,6 +234,24 @@ public sealed class Project : UserOwnedEntity
 
     /// <summary>Reserved for future GitHub integration, e.g. "owner/repo".</summary>
     public string? ExternalRepoRef { get; set; }
+
+    // DevDesk workspace fields (all optional, so existing projects are unaffected).
+    public Core360.Domain.DevDesk.ProjectType ProjectType { get; set; }
+
+    public string? Category { get; set; }
+
+    public Priority Priority { get; set; } = Priority.Medium;
+
+    public string? CurrentVersion { get; set; }
+
+    /// <summary>Accent colour of the project card, e.g. "#0D9488".</summary>
+    public string? ColorHex { get; set; }
+
+    /// <summary>Optional logo: a <c>Document</c> holding the image.</summary>
+    public Guid? LogoDocumentId { get; set; }
+
+    /// <summary>Optional personal goal this project contributes to.</summary>
+    public Guid? GoalId { get; set; }
 }
 
 public sealed class ProjectMilestone : UserOwnedEntity

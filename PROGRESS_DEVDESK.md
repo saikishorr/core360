@@ -1,6 +1,6 @@
 # Progress – DevDesk (developer workspace, 4th Core360 module)
 
-Next step: P1.1 – server domain: project extensions, ProjectEnvironment, dev fields on TaskItem, DevIssue, snippets, knowledge fields on Note, DevDesk maths + unit tests.
+Next step: P1.2 – server: registry, FKs/indexes, validators, hooks, migration DevDeskFoundation, GET /devdesk/summary, integration tests, schema SQL.
 
 Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
 Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
@@ -25,7 +25,7 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 
 ## Checklist
 ### Phase 1 – Core DevDesk foundation
-- [ ] P1.1 Server domain: Project extensions, `ProjectEnvironment`, TaskItem dev fields, `DevIssue`, `CodeSnippet`/`SnippetFile`/`SnippetRevision`, Note knowledge fields, `DevDeskMath` (workflow normalize, progress, bug stats, summary) + unit tests (shared vectors)
+- [x] P1.1 Server domain: Project extensions, `ProjectEnvironment`, TaskItem dev fields, `DevIssue`, `CodeSnippet`/`SnippetFile`/`SnippetRevision`, Note knowledge fields, `DevDeskMath` (workflow normalize, progress, bug stats, summary) + unit tests (shared vectors)
 - [ ] P1.2 Server: registry, FKs/indexes, validators, hooks (issue timestamps, snippet revisions), migration `DevDeskFoundation`, `GET /devdesk/summary`, integration tests, regenerate initial_schema.sql
 - [ ] P1.3 Device: entity types, parent fields, forms, `devdesk.dart` maths (same vectors), workflow normalisation in `LocalStore.save`, snippet-revision local hook, unit tests
 - [ ] P1.4 Device: navigation (Dev tab + centre quick add), DevDesk dashboard (counts, deadlines, bugs, releases, notes, quick actions, show/hide + order, project/status filter), routes
@@ -54,3 +54,4 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - [ ] P5.1 Security review (secret masking/scanner, export protection, logs), performance, offline/sync tests, accessibility, docs
 
 ## Log
+- P1.1 ✅ Domain/DevDesk/DevDeskEntities.cs (ProjectEnvironment, DevIssue, CodeSnippet, SnippetFile, SnippetRevision, enums), Project/TaskItem/Note extensions, Common/DevDeskServices.cs (DevWorkflow, IssueRules, BugStats, DevDeskMath), DevDeskTests (16 vectors).
