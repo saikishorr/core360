@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/auth/auth_screens.dart';
 import '../../features/career/career_screens.dart';
 import '../../features/dashboard/dashboard_screen.dart';
+import '../../features/devdesk/devdesk_hub.dart';
 import '../../features/finance/finance_screens.dart';
 import '../../features/forms/entity_forms.dart';
 import '../../features/insights/insights_screen.dart';
@@ -69,6 +70,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(routes: [GoRoute(path: '/life', builder: (_, _) => const LifeHubScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: '/finance', builder: (_, _) => const FinanceHubScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: '/career', builder: (_, _) => const CareerHubScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: '/dev', builder: (_, _) => const DevDeskHubScreen())]),
         ],
       ),
       GoRoute(
@@ -93,6 +95,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...closeOutRoutes,
       ...financeRoutes,
       ...careerRoutes,
+      ...devDeskRoutes,
       ...recoveryRoutes,
       GoRoute(path: '/search', builder: (_, _) => const SearchScreen()),
       GoRoute(path: '/insights', builder: (_, _) => const InsightsScreen()),

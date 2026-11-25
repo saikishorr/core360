@@ -29,11 +29,15 @@ const quickActions = [
   QuickAction('Interview', Icons.record_voice_over_outlined, EntityType.interview, AppModule.career),
   QuickAction('Work log', Icons.edit_note_rounded, EntityType.workJournalEntry, AppModule.career),
   QuickAction('Study session', Icons.timer_outlined, EntityType.studySession, AppModule.career),
+  QuickAction('Dev task', Icons.add_task_rounded, EntityType.taskItem, AppModule.dev, {'kind': 'task', 'devStage': 'backlog'}),
+  QuickAction('Bug', Icons.bug_report_outlined, EntityType.devIssue, AppModule.dev),
+  QuickAction('Snippet', Icons.code_rounded, EntityType.codeSnippet, AppModule.dev),
+  QuickAction('Tech note', Icons.menu_book_outlined, EntityType.note, AppModule.dev, {'kind': 'knowledge', 'knowledgeType': 'concept'}),
 ];
 
 /// Context-aware quick add: actions of the module the user is in come first.
 Future<void> showQuickAdd(BuildContext context, int branchIndex) {
-  final preferred = switch (branchIndex) { 1 => AppModule.life, 2 => AppModule.finance, 3 => AppModule.career, _ => null };
+  final preferred = switch (branchIndex) { 1 => AppModule.life, 2 => AppModule.finance, 3 => AppModule.career, 4 => AppModule.dev, _ => null };
   final ordered = [...quickActions]..sort((a, b) => (a.module == preferred ? 0 : 1).compareTo(b.module == preferred ? 0 : 1));
 
   return showModalBottomSheet<void>(

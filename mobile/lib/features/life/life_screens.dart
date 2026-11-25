@@ -250,13 +250,16 @@ final class KanbanColumn {
 
 /// Horizontal drag-and-drop board shared by tasks and job applications.
 class KanbanBoard extends StatelessWidget {
-  const KanbanBoard({super.key, required this.columns, required this.cardBuilder, required this.onMove, required this.onTap, this.accentFor});
+  const KanbanBoard({super.key, required this.columns, required this.cardBuilder, required this.onMove, required this.onTap, this.accentFor, this.columnOf});
 
   final List<KanbanColumn> columns;
   final Widget Function(Json item) cardBuilder;
   final void Function(Json item, String columnId) onMove;
   final void Function(Json item) onTap;
   final Color Function(Json item)? accentFor;
+
+  /// Column an item currently sits in (defaults to its `stage` or `status`); a drop on that column is ignored.
+  final String Function(Json item)? columnOf;
 
   @override
   Widget build(BuildContext context) {
@@ -267,7 +270,7 @@ class KanbanBoard extends StatelessWidget {
       children: [
         for (final col in columns)
           DragTarget<Json>(
-            onWillAcceptWithDetails: (d) => d.data['stage'] != col.id && d.data['status'] != col.id,
+            onWillAcceptWithDetails: (d) => columnOf != null ? columnOf!(d.data) != col.id : d.data['stage'] != col.id && d.data['status'] != col.id,
             onAcceptWithDetails: (d) => onMove(d.data, col.id),
             builder: (context, candidates, _) => Container(
               width: width.clamp(240, 340),

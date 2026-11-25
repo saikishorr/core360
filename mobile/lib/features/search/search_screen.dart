@@ -19,7 +19,12 @@ void openRecord(BuildContext context, EntityType type, Json r) {
     EntityType.goal => '/life/goals/$id',
     EntityType.jobApplication => '/career/applications/$id',
     EntityType.learningRoadmap => '/career/roadmaps/$id',
-    EntityType.project => '/career/projects/$id',
+    EntityType.project => '/dev/projects/$id',
+    EntityType.devIssue => '/dev/bugs/$id',
+    EntityType.codeSnippet => '/dev/snippets/$id',
+    EntityType.snippetFile => r['snippetId'] == null ? null : '/dev/snippets/${r['snippetId']}',
+    EntityType.projectEnvironment => r['projectId'] == null ? null : '/dev/projects/${r['projectId']}',
+    EntityType.note when r['kind'] == 'knowledge' => '/dev/knowledge/$id',
     EntityType.financialAccount => '/finance/accounts/$id',
     _ => null,
   };

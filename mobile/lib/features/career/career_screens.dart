@@ -6,7 +6,6 @@ import '../../core/domain/revision.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/db/local_store.dart';
-import '../../core/domain/calculators.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
@@ -15,6 +14,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
+import '../devdesk/project_workspace.dart';
 import '../documents/documents_screen.dart';
 import '../forms/entity_forms.dart';
 import '../life/life_screens.dart';
@@ -27,8 +27,9 @@ final careerRoutes = <RouteBase>[
   GoRoute(path: '/career/skills', builder: (_, _) => const SkillsScreen()),
   GoRoute(path: '/career/roadmaps', builder: (_, _) => const RoadmapsScreen()),
   GoRoute(path: '/career/roadmaps/:id', builder: (_, s) => RoadmapDetailScreen(id: s.pathParameters['id']!)),
-  GoRoute(path: '/career/projects', builder: (_, _) => const ProjectsScreen()),
-  GoRoute(path: '/career/projects/:id', builder: (_, s) => ProjectDetailScreen(id: s.pathParameters['id']!)),
+  // Projects live in the DevDesk workspace; the CareerOS paths stay valid for links and insights.
+  GoRoute(path: '/career/projects', builder: (_, _) => const DevProjectsScreen()),
+  GoRoute(path: '/career/projects/:id', builder: (_, s) => ProjectWorkspaceScreen(id: s.pathParameters['id']!, initialTab: s.uri.queryParameters['tab'])),
   GoRoute(path: '/career/journal', builder: (_, _) => const WorkJournalScreen()),
   GoRoute(path: '/career/employment', builder: (_, _) => const EmploymentScreen()),
   GoRoute(path: '/career/certifications', builder: (_, _) => const CertificationsScreen()),
@@ -77,7 +78,7 @@ class CareerHubScreen extends ConsumerWidget {
       ('Learning roadmaps', Icons.route_outlined, '/career/roadmaps', '${s?[EntityType.learningRoadmap].length ?? 0} roadmaps'),
       ('Study sessions', Icons.timer_outlined, '/career/study', 'Log learning time'),
       ('Revision', Icons.style_outlined, '/career/revision', s == null ? 'Decks, exams, PYQs' : '${Revision.dueCount(s, AppTime.today())} due today'),
-      ('Projects', Icons.code_rounded, '/career/projects', '${s?[EntityType.project].where((p) => p['status'] == 'active').length ?? 0} active'),
+      ('Projects (DevDesk)', Icons.code_rounded, '/dev/projects', '${s?[EntityType.project].where((p) => p['status'] == 'active').length ?? 0} active'),
       ('Work journal', Icons.edit_note_rounded, '/career/journal', 'Achievements & reviews'),
       ('Employment & salary', Icons.badge_outlined, '/career/employment', current == null ? 'Add your job' : current.str('role')),
       ('Certifications', Icons.workspace_premium_outlined, '/career/certifications', '${s?[EntityType.certification].length ?? 0} recorded'),
@@ -434,105 +435,6 @@ class StudySessionsScreen extends StatelessWidget {
 }
 
 // ----------------------------------------------------------------------------------------------- projects
-
-class ProjectsScreen extends ConsumerWidget {
-  const ProjectsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tasks = ref.watch(entityListProvider(EntityType.taskItem)).value ?? [];
-    return EntityListScreen(
-      type: EntityType.project,
-      title: 'Projects',
-      emptyIcon: Icons.code_rounded,
-      emptyMessage: 'Your personal software projects: features, bugs, milestones and releases.',
-      filters: [ListFilter('Active', (p) => const {'active', 'planning', 'idea'}.contains(p['status'])), ListFilter('All', (p) => true)],
-      tileBuilder: (context, p) {
-        final mine = tasks.where((t) => t['projectId'] == p.id).toList();
-        return AppCard(
-          accent: context.accentOf(AppModule.career),
-          onTap: () => context.push('/career/projects/${p.id}'),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [Expanded(child: Text(p.str('name'), style: Theme.of(context).textTheme.titleSmall)), Pill(p.str('status').humanized)]),
-            if (p.strOrNull('techStack') != null) Text(p.str('techStack'), style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: Spacing.sm),
-            ProgressLine(value: TaskCalc.progress(mine), color: context.accentOf(AppModule.career), label: 'Project progress'),
-            const SizedBox(height: 4),
-            Text('${mine.where(TaskCalc.isOpen).length} open · ${mine.where((t) => t['kind'] == 'bug' && TaskCalc.isOpen(t)).length} bugs', style: Theme.of(context).textTheme.bodySmall),
-          ]),
-        );
-      },
-    );
-  }
-}
-
-class ProjectDetailScreen extends ConsumerWidget {
-  const ProjectDetailScreen({super.key, required this.id});
-
-  final String id;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final project = ref.watch(entityProvider((EntityType.project, id)));
-    final s = ref.watch(snapshotProvider).value;
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(project.value?.str('name') ?? 'Project'),
-          actions: [IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined), onPressed: () => openEditor(context, EntityType.project, id: id))],
-          bottom: const TabBar(tabs: [Tab(text: 'Work'), Tab(text: 'Milestones'), Tab(text: 'Details')]),
-        ),
-        body: AsyncBody(
-          value: project,
-          builder: (p) {
-            if (p == null) return const EmptyState(icon: Icons.delete_outline, title: 'This project was deleted');
-            final tasks = (s?[EntityType.taskItem].where((t) => t['projectId'] == id).toList() ?? [])..sort(TaskCalc.compare);
-            final milestones = (s?[EntityType.projectMilestone].where((m) => m['projectId'] == id).toList() ?? [])..sort((a, b) => (a['dueDate'] as String? ?? '9').compareTo(b['dueDate'] as String? ?? '9'));
-            final releases = (s?[EntityType.projectRelease].where((r) => r['projectId'] == id).toList() ?? [])..sort((a, b) => b.str('releasedOn').compareTo(a.str('releasedOn')));
-            return TabBarView(children: [
-              ListView(padding: Spacing.page, children: [
-                Wrap(spacing: 8, children: [
-                  for (final k in const ['feature', 'task', 'bug'])
-                    ActionChip(avatar: const Icon(Icons.add, size: 16), label: Text(k.capitalized), onPressed: () => openEditor(context, EntityType.taskItem, initial: {'projectId': id, 'kind': k, 'category': p.str('name')})),
-                ]),
-                const SizedBox(height: Spacing.sm),
-                ProgressLine(value: TaskCalc.progress(tasks), color: context.accentOf(AppModule.career), label: 'Project progress'),
-                for (final group in const [('Open', true), ('Done', false)]) ...[
-                  SectionHeader(group.$1),
-                  for (final t in tasks.where((t) => TaskCalc.isOpen(t) == group.$2))
-                    Padding(padding: const EdgeInsets.only(bottom: 6), child: TaskTile(task: t)),
-                ],
-              ]),
-              ListView(padding: Spacing.page, children: [
-                SectionHeader('Milestones', action: 'Add', onAction: () => openEditor(context, EntityType.projectMilestone, initial: {'projectId': id})),
-                for (final m in milestones)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: m.flag('isCompleted'),
-                    title: Text(m.str('title')),
-                    subtitle: m.date('dueDate') == null ? null : Text(DateFmt.date(m.date('dueDate')!)),
-                    onChanged: (v) => ref.read(localStoreProvider).save(EntityType.projectMilestone, {...m, 'isCompleted': v == true}),
-                  ),
-                SectionHeader('Releases', action: 'Add', onAction: () => openEditor(context, EntityType.projectRelease, initial: {'projectId': id})),
-                for (final r in releases)
-                  RecordTile(title: r.str('versionName'), subtitle: '${DateFmt.date(r.date('releasedOn')!)}${r.strOrNull('notes') == null ? '' : ' · ${r.str('notes')}'}', onTap: () => openEditor(context, EntityType.projectRelease, id: r.id)),
-              ]),
-              ListView(padding: Spacing.page, children: [
-                if (p.strOrNull('description') != null) Text(p.str('description')),
-                const SizedBox(height: Spacing.md),
-                for (final (label, key) in const [('Tech stack', 'techStack'), ('Repository', 'repositoryUrl'), ('Deployment', 'deploymentUrl')])
-                  if (p.strOrNull(key) != null) ListTile(contentPadding: EdgeInsets.zero, title: Text(label), subtitle: SelectableText(p.str(key))),
-                if (p.strOrNull('requirements') != null) ...[const SectionHeader('Features & requirements'), Text(p.str('requirements'))],
-                if (p.strOrNull('developmentNotes') != null) ...[const SectionHeader('Development notes'), Text(p.str('developmentNotes'))],
-              ]),
-            ]);
-          },
-        ),
-      ),
-    );
-  }
-}
 
 // ----------------------------------------------------------------------------------------------- journal, employment, certifications
 

@@ -7,45 +7,34 @@ import '../../core/sync/sync_engine.dart';
 import '../../core/theme/tokens.dart';
 import '../quick_add/quick_add_sheet.dart';
 
-/// Bottom navigation: Home · Life · Quick Add · Finance · Career.
+/// Bottom navigation: Home · Life · Finance · Career · Dev, with Quick Add as a floating button so all four modules
+/// stay one tap away without crowding the bar.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
-  static const _branchForIndex = [0, 1, -1, 2, 3];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final b = Theme.of(context).brightness;
-    final current = switch (shell.currentIndex) { 0 => 0, 1 => 1, 2 => 3, _ => 4 };
     return Scaffold(
       body: shell,
+      floatingActionButton: FloatingActionButton(
+        heroTag: 'quick-add',
+        tooltip: 'Quick add',
+        onPressed: () => showQuickAdd(context, shell.currentIndex),
+        child: const Icon(Icons.add_rounded),
+      ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: current,
-        onDestinationSelected: (i) {
-          if (i == 2) {
-            showQuickAdd(context, shell.currentIndex);
-            return;
-          }
-          final branch = _branchForIndex[i];
-          shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
-        },
+        selectedIndex: shell.currentIndex,
+        onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
         destinations: [
           const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
           NavigationDestination(icon: const Icon(Icons.self_improvement_outlined), selectedIcon: Icon(Icons.self_improvement_rounded, color: AppModule.life.accent(b)), label: 'Life'),
           NavigationDestination(
-            icon: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(Radii.lg)),
-              child: Icon(Icons.add_rounded, color: Theme.of(context).colorScheme.onPrimary),
-            ),
-            label: 'Quick Add',
-            tooltip: 'Quick add',
-          ),
-          NavigationDestination(
               icon: const Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet_rounded, color: AppModule.finance.accent(b)), label: 'Finance'),
           NavigationDestination(icon: const Icon(Icons.work_outline_rounded), selectedIcon: Icon(Icons.work_rounded, color: AppModule.career.accent(b)), label: 'Career'),
+          NavigationDestination(icon: const Icon(Icons.terminal_outlined), selectedIcon: Icon(Icons.terminal_rounded, color: AppModule.dev.accent(b)), label: 'Dev'),
         ],
       ),
     );
