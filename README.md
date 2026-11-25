@@ -59,6 +59,9 @@ Version **0.4.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
 - Development tasks (epics, features, stories, tasks, improvements, tech debt) on a Backlog → Completed Kanban that also feeds the daily planner.
 - Bug tracker with repro steps, logs, root cause, fixed version, attachments, statistics and resolution history.
 - Snippet library (multi-file, syntax highlighting for 15 languages, copy, favourites, version history) and a Markdown knowledge base with `[[links]]` and backlinks. Secrets in stored text are masked.
+- Releases with SemVer suggestions and a reviewed draft changelog; deployment tracking with checklists and rollback steps; development time tracking (one timer, manual entries, reports); engineering analytics.
+- API workspace (environments, keystore secrets, request runner with confirmations, masked history, Postman import/export); database documentation (CREATE TABLE import, saved SQL – never executed, backups); infrastructure (domains, SSL, servers, DNS, renewals → FinTrack); server-side website/API monitoring with SSRF protection.
+- Freelance clients, quotations, invoices (GST per line, PDF), milestones and payments recorded in FinTrack exactly once; project budgets and profitability; career portfolio and achievement suggestions; DevDesk insight rules with approval-only actions.
 
 ### Platform
 

@@ -2,6 +2,13 @@
 
 Last updated: 2026-11-25. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
+## Verification log – DevDesk phases 2–5 (2026-11-25)
+
+- `dotnet test`: 156 unit + 58 integration passed (new: releases, deployments, time tracking, API workspace, database docs, infrastructure, monitoring incl. retention, freelance, profitability, DevDesk insight rules, DevDesk security (cross-user references, secret-free exports), offline sync batch). `ProbeLiveTests` (real HTTPS check + loopback block) ran and passed with `CORE360_NET_TESTS=1`.
+- Migrations `ReleaseManagement`, `Deployments`, `DevTimeTracking`, `ApiWorkspace`, `DatabaseDocs`, `Infrastructure`, `Monitoring`, `Freelance`, `ProjectFinance`, `Portfolio` applied to local PostgreSQL 18; the monitoring worker ran against it without errors; `docs/sql/initial_schema.sql` regenerated (92 tables).
+- `flutter analyze`: no issues; `flutter test`: 178 passed (incl. accessibility guidelines in light and dark, and a worst-case performance smoke test: rules 96 ms, full DevDesk pass ~0.9 s at 5k tasks / 7.5k checks).
+- Not verified on a phone: see `PROGRESS_DEVDESK.md` → *Needs device testing*.
+
 ## Verification log – DevDesk phase 1 (2026-11-25)
 
 - `dotnet test`: 77 unit + 44 integration passed (new: `DevDeskTests` shared vectors – workflow, issue timestamps, bug statistics, progress, deadlines; `DevDeskApiTests` – stage/status, bug lifecycle, cross-project rejections, summary incl. filter and user isolation, snippet revisions on REST vs sync).
@@ -103,6 +110,9 @@ Job applications (all fields, 9 stages, Kanban/list, stage history), interviews 
 - ✅ Security controls documented in SECURITY.md; Docker/compose/env templates; Android release signing config (key.properties), minify/shrink
 - ⬜ Run CI, security audit, performance profiling, accessibility audit on device, Android release build, backup/restore drill
 - ⬜ Firebase Cloud Messaging (needs your Firebase project)
+
+### DevDesk – phases 2–5 (2026-11-25) ✅ (🟡 device; GitHub waiting for a client id)
+Releases & changelog drafts, deployments, time tracking, analytics, API workspace, database documentation, infrastructure, monitoring, freelance billing, budgets & profitability, career links, DevDesk insight rules, security review, performance, offline sync and accessibility checks. Details and open items in `PROGRESS_DEVDESK.md`.
 
 ### DevDesk – phase 1 foundation (2026-11-25) ✅ (🟡 device)
 Navigation (Dev tab), DevDesk dashboard, project workspace on the existing projects, development workflow on tasks, bug tracker, snippet library, knowledge base on notes, secret masking. Phases 2–5 (GitHub, releases/deployments, time tracking, analytics, API/database workspaces, infrastructure, monitoring, freelance, intelligence rules, security review) are planned in `PROGRESS_DEVDESK.md`.

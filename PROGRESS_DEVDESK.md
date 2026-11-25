@@ -1,6 +1,18 @@
 # Progress – DevDesk (developer workspace, 4th Core360 module)
 
-Next step: P5.5 – docs (DEVELOPMENT_PROGRESS, README, ROADMAP, PROGRESS summary), full runs, final APK.
+## Summary – DevDesk complete except GitHub (2026-11-25, v0.5.0 build 9)
+
+**Built:** the DevDesk module (Dev tab) – dashboard; software projects on the existing CareerOS projects (workspace, environments, milestones, budgets, profitability, portfolio); development tasks on the existing tasks (workflow stages, Kanban/list/agenda, planner integration); bug tracker; snippet library; knowledge base on notes; releases with reviewed changelog drafts; deployments; time tracking; analytics; API workspace; database documentation; infrastructure with FinTrack cost links; server-side monitoring; freelance clients, quotations, invoices, milestones and payments (income recorded once); career suggestions; DevDesk insight rules. 27 new synced entities (+1 device-only), 11 migrations, shared server/device maths with identical test vectors throughout.
+
+**Assumptions (change if wrong):** single currency (INR) for freelance; multi-year infrastructure costs are recorded in FinTrack yearly with the cost spread per year; a tracked session counts on the day it started; task actual time = tracked time, else the manual value; analytics, career suggestions and the run history of the API workspace are computed/kept on the device only; server insights carry no one-tap actions (device ones do, after approval); monitoring alerts reach the phone after sync (no push service); results are kept 7 days and at most 300 per monitor; the PDF uses "Rs." (no ₹ glyph in the built-in font); weeks start on Monday.
+
+**Waiting for the user:** GitHub (P2.4) – a GitHub App (read-only permissions, device flow enabled) or OAuth App client id.
+
+**Needs device testing:** five-tab navigation with the floating Quick Add; Kanban drag; live timer; notifications (deployment, renewals, backups, monitoring down/SSL); Postman/PDF/Markdown share sheets and the Postman file picker; keystore secrets and sending real requests from the phone; record payment; insight approvals; long Markdown notes; dark mode on a real screen.
+
+Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
+
+Next step: Only P2.4 GitHub remains – waiting for a GitHub App / OAuth App client id (device flow). Send it with 'continue'.
 
 Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
 Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
@@ -65,7 +77,7 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - [x] P5.2 Performance: cap synced monitor results per endpoint (worst case 50k rows/week → bounded), honest uptime window on the device, snapshot cost noted
 - [x] P5.3 Offline/sync: one sync push of a device-created DevDesk batch (project → task → bug → snippet/file/revision → client/invoice/line → payment + its transaction) applies in order without duplicates
 - [x] P5.4 Accessibility: tap-target and label guideline tests on key DevDesk screens, fixes
-- [ ] P5.5 Docs (DEVELOPMENT_PROGRESS, README, ROADMAP, PROGRESS summary), full runs, final APK
+- [x] P5.5 Docs (DEVELOPMENT_PROGRESS, README, ROADMAP, PROGRESS summary), full runs, final APK
 
 ## Log
 - P1.1 ✅ Domain/DevDesk/DevDeskEntities.cs (ProjectEnvironment, DevIssue, CodeSnippet, SnippetFile, SnippetRevision, enums), Project/TaskItem/Note extensions, Common/DevDeskServices.cs (DevWorkflow, IssueRules, BugStats, DevDeskMath), DevDeskTests (16 vectors).
@@ -99,3 +111,4 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - P5.2 ✅ MonitorService keeps at most 300 results per monitor (plus 7-day retention) with delete changes – worst case 7,500 synced rows instead of ~50k/week (MonitorRetentionTests); device shows the real uptime window ('since d/m' when < 7 days kept); devdesk_perf_test at worst-case personal scale (50 projects, 5k tasks, 2k bugs, 3k time entries, 7.5k checks): rules 804 → 96 ms after indexing tracked minutes per task (TimeTracking.minutesByTask/actualFrom, used by rules, analytics and the task board) and latest activity per project; whole pass ~0.9 s (analytics screen is on demand). dotnet 156+57, flutter 176/176.
 - P5.3 ✅ DevDeskSyncTests: a 13-mutation offline batch (project, environment, dev task, bug, snippet + file + device-made revision, client, account, invoice, line, payment + device-made income transaction with the deterministic id) applies in outbox order in one push; a retry with the same mutation ids is idempotent; the server hooks do not add a second transaction or revision; workflow stage kept; freelance summary correct; a fresh pull returns every type.
 - P5.4 ✅ devdesk_a11y_test: androidTapTarget, labeledTapTarget and textContrast guidelines on the DevDesk dashboard, bug, snippet, deployment and invoice screens in light and dark. Fixed: compact 40 dp buttons (code copy/reveal, snippet favourite) → 48 dp; DevDesk teal → #115E59 (pill text 3.05 → AA); context.onAccent for 13 DevDesk FABs (dark mode white-on-light-teal 1.86); context.dangerText for delete/cancel buttons (3.96 in dark). DESIGN_SYSTEM.md updated. flutter 178/178.
+- P5.5 ✅ Final docs: PROGRESS_DEVDESK summary (built, assumptions, waiting, device testing), DEVELOPMENT_PROGRESS verification log + phase status, README DevDesk features, ROADMAP phases ticked, DESIGN_SYSTEM; final runs dotnet 156+58, flutter 178/178 (analyze clean); app 0.5.0+9 and dist/Core360-0.5.0-{universal,arm64-v8a,armeabi-v7a}.apk.
