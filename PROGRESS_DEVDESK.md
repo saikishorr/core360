@@ -1,6 +1,6 @@
 # Progress – DevDesk (developer workspace, 4th Core360 module)
 
-Next step: Phase 2, P2.1 – release management (status/type/semver, linked tasks/bugs, draft changelog generated from completed tasks and resolved bugs, reviewed before publishing). Start when asked to continue.
+Next step: P2.1b – release management on the device (same maths and vectors, release form, release screen with draft → edit → publish).
 
 Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
 Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
@@ -34,7 +34,8 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - [x] P1.7 Docs (CHANGELOG, ARCHITECTURE, DATABASE_SCHEMA, API, README, ROADMAP, DEVELOPMENT_PROGRESS), full runs, APK
 
 ### Phase 2 – Development operations
-- [ ] P2.1 Release management: release status/type/semver fields, linked tasks/bugs, draft changelog generator (review before publish)
+- [x] P2.1a Release management (server): `ProjectRelease` status/type/title/changelog/breaking changes/known issues/GitHub URL/published time, `SemVer` + `ChangelogBuilder` shared maths + unit tests, validator, migration `ReleaseManagement`, `GET /devdesk/releases/{id}/changelog-draft` (never saves), integration tests, schema SQL
+- [ ] P2.1b Release management (device): same maths (vectors), release form, release screen (linked tasks/bugs, assign unreleased completed work with confirmation, generate draft → edit → publish), tests
 - [ ] P2.2 Deployment tracking: `Deployment` entity with checklists, rollback notes, history; reminders for scheduled deployments
 - [ ] P2.3 Time tracking: `DevTimeEntry` with start/pause/resume/stop (single active timer), manual entries, estimate vs actual, reports
 - [ ] P2.4 GitHub (read-only): OAuth device flow, token in secure storage/server data protection, repos import, commits/branches/issues/PRs/releases/workflows with caching, pagination, rate limits – *needs a GitHub OAuth App client id from the user*
@@ -61,3 +62,4 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - P1.5 ✅ project_workspace.dart: projects list, workspace tabs Overview/Tasks/Bugs/Releases/Docs (environments, milestones, links, goal, markdown requirements, release timeline, attachments), DevTaskBoard (Kanban by stage with drag, list, 14-day agenda, kind filter), /dev/tasks; CareerOS project routes now open the workspace (old duplicate screens removed); KanbanBoard gains columnOf. bug_screens.dart: tracker with stats, severity breakdown, filters, resolution history, detail with status change, plan-a-fix task link, attachments.
 - P1.6 ✅ snippet_screens.dart (search incl. code, language/favourite filters, highlighted multi-file view, copy, secret masking, version history + restore), knowledge_screens.dart (search, type filter, Markdown view, [[links]] resolve/create, backlinks, attachments), core/widgets/code_view.dart + markdown_view.dart, core/domain/knowledge.dart, search routes for new types. devdesk_ui_test (7). flutter 124/124, analyze clean.
 - P1.7 ✅ CHANGELOG 0.5.0, API (DevDesk resources + /devdesk/summary), DATABASE_SCHEMA (70 tables, DevDesk section), ARCHITECTURE (DevDesk module), README, ROADMAP (DevDesk phases), DEVELOPMENT_PROGRESS (verification log + phase). App 0.5.0+5; dist/Core360-0.5.0-{universal,arm64-v8a,armeabi-v7a}.apk. Final: dotnet 77+44, flutter 124, analyze clean.
+- P2.1a ✅ ProjectRelease gains Title, Status (Planned/InProgress/Released/Cancelled, existing rows Released), ReleaseType, Changelog, BreakingChanges, KnownIssues, GitHubReleaseUrl, PublishedAtUtc; Common/ReleaseServices.cs (SemVersion parse/compare/next, ChangelogBuilder); ProjectReleaseValidator (semver when typed, unique version per project, published time follows status); GET /devdesk/releases/{id}/changelog-draft (read-only, unreleased completed tasks, suggested versions); migration ReleaseManagement applied locally; ReleaseTests (21 vectors), ReleaseApiTests. dotnet 98+45.

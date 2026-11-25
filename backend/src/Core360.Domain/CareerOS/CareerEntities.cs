@@ -273,9 +273,30 @@ public sealed class ProjectRelease : UserOwnedEntity
 
     public string VersionName { get; set; } = string.Empty;
 
+    /// <summary>Planned or actual release date.</summary>
     public DateOnly ReleasedOn { get; set; }
 
     public string? Notes { get; set; }
+
+    // DevDesk release management (all optional; existing releases count as released).
+    public string? Title { get; set; }
+
+    public Core360.Domain.DevDesk.ReleaseStatus Status { get; set; } = Core360.Domain.DevDesk.ReleaseStatus.Released;
+
+    public Core360.Domain.DevDesk.ReleaseType? ReleaseType { get; set; }
+
+    /// <summary>Published changelog (Markdown). Drafts are generated on request and only stored once the user saves them.</summary>
+    public string? Changelog { get; set; }
+
+    /// <summary>One breaking change per line.</summary>
+    public string? BreakingChanges { get; set; }
+
+    /// <summary>One known issue per line (open bugs affecting this version are added to drafts automatically).</summary>
+    public string? KnownIssues { get; set; }
+
+    public string? GitHubReleaseUrl { get; set; }
+
+    public DateTime? PublishedAtUtc { get; set; }
 }
 
 public enum WorkJournalEntryType { Activity, IssueResolved, Assignment, Responsibility, Achievement, Learning, Feedback }

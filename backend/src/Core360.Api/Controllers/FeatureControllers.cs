@@ -84,6 +84,14 @@ public sealed class DevDeskController(DevDeskService devDesk) : ApiControllerBas
     [HttpGet("summary")]
     public async Task<ActionResult<ApiResponse<DevDeskSummaryDto>>> Summary([FromQuery] Guid? projectId, CancellationToken ct) =>
         Ok(await devDesk.GetSummaryAsync(projectId, ct));
+
+    /// <summary>
+    /// Draft changelog (Markdown) for a release, generated from its completed tasks, fixed bugs and open bugs affecting the version,
+    /// plus completed tasks not yet linked to any release and suggested next versions. Nothing is saved.
+    /// </summary>
+    [HttpGet("releases/{id:guid}/changelog-draft")]
+    public async Task<ActionResult<ApiResponse<ChangelogDraftDto>>> ChangelogDraft(Guid id, CancellationToken ct) =>
+        Ok(await devDesk.GetChangelogDraftAsync(id, ct));
 }
 
 [Route("api/v1/finance")]

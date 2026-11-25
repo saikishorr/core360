@@ -9,6 +9,10 @@ public enum ProjectType { Other, Website, MobileApp, Api, Saas, Desktop, OpenSou
 /// <summary>Development workflow stage of a task: Backlog → Planned → In progress → Code review → Testing → Completed.</summary>
 public enum DevStage { Backlog, Planned, InProgress, CodeReview, Testing, Completed }
 
+public enum ReleaseStatus { Planned, InProgress, Released, Cancelled }
+
+public enum ReleaseType { Major, Minor, Patch, PreRelease, Hotfix }
+
 public enum EnvironmentKind { Development, Testing, Staging, Production }
 
 /// <summary>A named deployment environment of a project (URL, branch). Never holds credentials.</summary>

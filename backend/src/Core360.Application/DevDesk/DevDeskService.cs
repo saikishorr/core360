@@ -31,9 +31,46 @@ public sealed record DevDeskSummaryDto(
     int Snippets,
     IReadOnlyList<ProjectProgressDto> ProjectProgress);
 
+public sealed record TaskRefDto(Guid Id, string Title, TaskKind Kind, DateTime? CompletedAtUtc);
+
+/// <param name="Markdown">Generated draft – nothing is saved; the client shows it for review and saves it explicitly.</param>
+/// <param name="UnreleasedCompleted">Completed tasks of the project not linked to any release (candidates to add, with the user's approval).</param>
+public sealed record ChangelogDraftDto(
+    Guid ReleaseId,
+    string VersionName,
+    string Markdown,
+    int Tasks,
+    int FixedBugs,
+    int KnownIssues,
+    IReadOnlyList<TaskRefDto> UnreleasedCompleted,
+    IReadOnlyDictionary<ReleaseType, string> SuggestedNextVersions);
+
 /// <summary>DevDesk dashboard read model. The device computes the same figures offline (<c>devdesk.dart</c>).</summary>
 public sealed class DevDeskService(IAppDbContext db, ICurrentUser currentUser, IClock clock)
 {
+    /// <summary>Draft changelog for a release from linked completed tasks, fixed bugs and open bugs affecting the version. Read-only.</summary>
+    public async Task<ChangelogDraftDto> GetChangelogDraftAsync(Guid releaseId, CancellationToken ct)
+    {
+        var release = await db.Set<ProjectRelease>().AsNoTracking().FirstOrDefaultAsync(r => r.Id == releaseId && !r.IsDeleted, ct) ?? throw new NotFoundException();
+        var tasks = await db.Set<TaskItem>().AsNoTracking().Where(t => !t.IsDeleted && t.ProjectId == release.ProjectId).ToListAsync(ct);
+        var issues = await db.Set<DevIssue>().AsNoTracking().Where(i => !i.IsDeleted && i.ProjectId == release.ProjectId).ToListAsync(ct);
+        var version = release.VersionName.Trim();
+        var linked = tasks.Where(t => t.ReleaseId == release.Id).ToList();
+        var fixedBugs = issues.Where(i => i.FixedInReleaseId == release.Id).ToList();
+        var affecting = issues.Where(i => i.FixedInReleaseId != release.Id && string.Equals(i.AffectedVersion?.Trim(), version, StringComparison.OrdinalIgnoreCase)).ToList();
+        var markdown = ChangelogBuilder.Build(new ChangelogInput(release.VersionName, release.Title, release.ReleasedOn, release.BreakingChanges, release.KnownIssues), linked, fixedBugs, affecting);
+        return new ChangelogDraftDto(
+            release.Id,
+            release.VersionName,
+            markdown,
+            linked.Count(t => t.Status == TaskItemStatus.Done),
+            fixedBugs.Count(b => !IssueRules.IsOpen(b.Status)),
+            affecting.Count(b => IssueRules.IsOpen(b.Status)),
+            tasks.Where(t => t.Status == TaskItemStatus.Done && t.ReleaseId == null && t.Kind != TaskKind.Epic)
+                .OrderByDescending(t => t.CompletedAtUtc).Select(t => new TaskRefDto(t.Id, t.Title, t.Kind, t.CompletedAtUtc)).ToList(),
+            Enum.GetValues<ReleaseType>().ToDictionary(t => t, t => SemVersion.Next(release.VersionName, t)));
+    }
+
     public async Task<DevDeskSummaryDto> GetSummaryAsync(Guid? projectId, CancellationToken ct)
     {
         var userId = currentUser.RequireUserId();

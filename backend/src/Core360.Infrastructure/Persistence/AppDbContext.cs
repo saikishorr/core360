@@ -54,6 +54,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         ["Resolution"] = 20_000,
         ["RelatedRefs"] = 4_000,
         ["UsageExample"] = 20_000,
+        ["Changelog"] = 50_000,
+        ["BreakingChanges"] = 4_000,
+        ["KnownIssues"] = 4_000,
     };
 
     /// <summary>Evaluated per query, so every query is automatically scoped to the signed-in user.</summary>

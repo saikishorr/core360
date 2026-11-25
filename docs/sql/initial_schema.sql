@@ -3433,5 +3433,69 @@ BEGIN
     VALUES ('20261125061645_DevDeskFoundation', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125073536_ReleaseManagement') THEN
+    ALTER TABLE project_releases ADD "BreakingChanges" character varying(4000);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125073536_ReleaseManagement') THEN
+    ALTER TABLE project_releases ADD "Changelog" character varying(50000);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125073536_ReleaseManagement') THEN
+    ALTER TABLE project_releases ADD "GitHubReleaseUrl" character varying(2000);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125073536_ReleaseManagement') THEN
+    ALTER TABLE project_releases ADD "KnownIssues" character varying(4000);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125073536_ReleaseManagement') THEN
+    ALTER TABLE project_releases ADD "PublishedAtUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125073536_ReleaseManagement') THEN
+    ALTER TABLE project_releases ADD "ReleaseType" character varying(40);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125073536_ReleaseManagement') THEN
+    ALTER TABLE project_releases ADD "Status" character varying(40) NOT NULL DEFAULT 'Released';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125073536_ReleaseManagement') THEN
+    ALTER TABLE project_releases ADD "Title" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125073536_ReleaseManagement') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125073536_ReleaseManagement', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

@@ -106,3 +106,23 @@ public sealed class SnippetRevisionHook : IEntityWriteHook<SnippetFile>
         return Task.CompletedTask;
     }
 }
+
+/// <summary>
+/// Releases: semantic version required when a release type is chosen, one live release per version and project, and the
+/// published time follows the status (stamped when released, cleared otherwise). Mirrors <c>devdesk.dart</c> (ReleaseRules).
+/// </summary>
+public sealed class ProjectReleaseValidator : IEntityValidator<ProjectRelease>
+{
+    public async Task ValidateAsync(ProjectRelease e, ProjectRelease? previous, WriteContext ctx, CancellationToken ct)
+    {
+        var err = ctx.Errors;
+        err.When(string.IsNullOrWhiteSpace(e.VersionName), nameof(e.VersionName), "A release needs a version.");
+        err.When(e.ReleaseType is not null && SemVersion.Parse(e.VersionName) is null, nameof(e.VersionName), "Use a semantic version such as 1.4.0 or 2.0.0-beta.1.");
+        err.When(!DevDeskChecks.IsWebUrl(e.GitHubReleaseUrl), nameof(e.GitHubReleaseUrl), "GitHub release URL must start with http:// or https://.");
+        e.PublishedAtUtc = e.Status == ReleaseStatus.Released ? e.PublishedAtUtc ?? ctx.NowUtc : null;
+        var version = e.VersionName.Trim();
+        var duplicate = await ctx.Db.Set<ProjectRelease>().AsNoTracking()
+            .AnyAsync(r => r.ProjectId == e.ProjectId && r.Id != e.Id && !r.IsDeleted && r.VersionName == version, ct);
+        err.When(duplicate, nameof(e.VersionName), "This project already has a release with this version.");
+    }
+}
