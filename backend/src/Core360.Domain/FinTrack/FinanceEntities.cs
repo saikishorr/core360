@@ -287,6 +287,9 @@ public enum BillingCycle { Weekly, Monthly, Quarterly, HalfYearly, Yearly }
 
 public enum SubscriptionStatus { Active, Paused, Cancelled }
 
+/// <summary>Recharge = prepaid plan with a validity in days (mobile, DTH, data); Bill = postpaid/utility.</summary>
+public enum SubscriptionKind { Subscription, Recharge, Bill }
+
 public sealed class Subscription : UserOwnedEntity
 {
     public string Name { get; set; } = string.Empty;
@@ -308,6 +311,13 @@ public sealed class Subscription : UserOwnedEntity
     public DateOnly? CancelledOn { get; set; }
 
     public int ReminderDaysBefore { get; set; } = 3;
+
+    public SubscriptionKind Kind { get; set; }
+
+    /// <summary>Recharges: plan validity in days (e.g. 28, 84). With <see cref="LastPaidOn"/> it predicts the next due date.</summary>
+    public int? ValidityDays { get; set; }
+
+    public DateOnly? LastPaidOn { get; set; }
 
     public string? Url { get; set; }
 

@@ -211,6 +211,7 @@ public sealed class SubscriptionValidator : IEntityValidator<Subscription>
 {
     public Task ValidateAsync(Subscription e, Subscription? previous, WriteContext ctx, CancellationToken ct)
     {
+        ctx.Errors.When(e.ValidityDays is < 1 or > 3650, nameof(e.ValidityDays), "Validity must be between 1 and 3650 days.");
         var err = ctx.Errors;
         err.When(e.AmountMinor <= 0, nameof(e.AmountMinor), "Amount must be greater than zero.");
         err.When(e.ReminderDaysBefore is < 0 or > 60, nameof(e.ReminderDaysBefore), "Reminder must be 0-60 days before renewal.");

@@ -14,6 +14,9 @@ public sealed class PlanningProfile : UserOwnedEntity
     /// <summary>Manual round-trip commute per shift day (minutes). Used by the weekly capacity planner.</summary>
     public int? CommuteMinutes { get; set; }
 
+    /// <summary>Day of the month salary arrives (1–31, clamped to the month's last day). Drives safe-to-spend.</summary>
+    public int? PaydayDayOfMonth { get; set; }
+
     public string? Notes { get; set; }
 }
 
