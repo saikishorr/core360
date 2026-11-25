@@ -2,6 +2,7 @@ import '../db/local_store.dart';
 import '../entities/entity_types.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
+import 'revision.dart';
 import 'routine.dart';
 
 const _stageOrder = ['saved', 'applied', 'shortlisted', 'interviewScheduled', 'interviewCompleted', 'offerReceived', 'accepted', 'rejected', 'withdrawn'];
@@ -67,6 +68,14 @@ Future<void> runLocalHooks(LocalStore store, EntityType type, Json? previous, Js
     case EntityType.workShift:
       // Creating, moving, cancelling or deleting a shift regenerates that day's routine blocks (server: RoutineShiftHook).
       await reconcileRoutineForShift(store, saved, previous);
+    case EntityType.cardReview:
+      // A new review reschedules its card with SM-2 (server: CardReviewHook).
+      if (previous != null) return;
+      final card = await store.get(EntityType.reviewCard, saved['cardId'] as String?);
+      final at = saved.utc('reviewedAtUtc');
+      if (card == null || at == null) return;
+      final today = AppTime.dateOnly(AppTime.local(at));
+      await store.save(EntityType.reviewCard, Sm2.apply(card, Sm2.review(CardSchedule.of(card), saved.integer('grade'), today), today));
     default:
       break;
   }

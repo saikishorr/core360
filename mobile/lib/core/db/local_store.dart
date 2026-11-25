@@ -35,6 +35,10 @@ const Map<EntityType, String> _parentField = {
   EntityType.salaryRecord: 'employmentId',
   EntityType.workShift: 'shiftTemplateId',
   EntityType.routineItem: 'routineTemplateId',
+  EntityType.syllabusTopic: 'examId',
+  EntityType.mockTest: 'examId',
+  EntityType.reviewCard: 'deckId',
+  EntityType.cardReview: 'cardId',
 };
 
 final class SearchResult {

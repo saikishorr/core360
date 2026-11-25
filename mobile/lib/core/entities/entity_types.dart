@@ -42,6 +42,12 @@ enum EntityType {
   projectRelease('ProjectRelease', AppModule.career, 'Release', ['versionName', 'notes'], 'releasedOn'),
   workJournalEntry('WorkJournalEntry', AppModule.career, 'Work journal', ['title', 'details', 'tags'], 'date'),
   certification('Certification', AppModule.career, 'Certification', ['name', 'issuingOrganization'], 'expiresOn'),
+  exam('Exam', AppModule.career, 'Exam', ['name', 'notes'], 'examDate'),
+  syllabusTopic('SyllabusTopic', AppModule.career, 'Syllabus topic', ['title', 'notes'], 'sortOrder'),
+  mockTest('MockTest', AppModule.career, 'Mock test', ['weakTopics', 'notes'], 'takenOn'),
+  reviewDeck('ReviewDeck', AppModule.career, 'Deck', ['name', 'description'], 'name'),
+  reviewCard('ReviewCard', AppModule.career, 'Card', ['topic', 'question', 'answer', 'tags'], 'dueDate'),
+  cardReview('CardReview', AppModule.career, 'Review', [], 'reviewedAtUtc'),
 
   taskItem('TaskItem', AppModule.life, 'Task', ['title', 'description', 'tags', 'category'], 'dueAtUtc'),
   taskChecklistItem('TaskChecklistItem', AppModule.life, 'Checklist item', ['text'], 'sortOrder'),

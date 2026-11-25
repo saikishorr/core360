@@ -528,6 +528,82 @@ final Map<EntityType, FormDefinition> entityForms = {
   ),
 
   // ------------------------------------------------------------------ CareerOS
+  EntityType.exam: FormDefinition(
+    title: 'exam',
+    defaults: () => {'status': 'preparing', 'examDate': AppTime.isoDate(AppTime.today().add(const Duration(days: 60)))},
+    fields: [
+      const TextSpec('name', 'Exam', required: true, maxLength: 200, hint: 'e.g. IBPS PO prelims, GATE CS'),
+      const DateSpec('examDate', 'Exam date', required: true),
+      const EnumSpec('status', 'Status', ['preparing', 'completed', 'dropped']),
+      const DecimalSpec('maxScore', 'Maximum marks'),
+      const DecimalSpec('targetScore', 'Target marks'),
+      const RefSpec('roadmapId', 'Learning roadmap (optional)', EntityType.learningRoadmap),
+      const TextSpec('notes', 'Notes', lines: 3),
+    ],
+  ),
+  EntityType.syllabusTopic: FormDefinition(
+    title: 'syllabus topic',
+    defaults: () => {'status': 'notStarted', 'marksWeight': 0, 'sortOrder': 0},
+    beforeSave: (d) {
+      final covered = d['status'] == 'covered' || d['status'] == 'revised';
+      if (covered && d['coveredOn'] == null) d['coveredOn'] = _today();
+      return d;
+    },
+    fields: [
+      const RefSpec('examId', 'Exam', EntityType.exam, required: true),
+      const TextSpec('title', 'Subject or topic', required: true, maxLength: 200),
+      RefSpec('parentTopicId', 'Subject (leave empty for a subject)', EntityType.syllabusTopic, filter: (r, f) => r['examId'] == f['examId'] && r['id'] != f['id']),
+      const IntSpec('marksWeight', 'Marks weight', min: 0, max: 10000, helper: 'Marks this topic carries; used for coverage and pace'),
+      const EnumSpec('status', 'Status', ['notStarted', 'inProgress', 'covered', 'revised'],
+          labels: {'notStarted': 'Not started', 'inProgress': 'In progress', 'covered': 'Covered', 'revised': 'Revised'}),
+      const DateSpec('coveredOn', 'Covered on'),
+      const IntSpec('sortOrder', 'Order', min: 0, max: 1000),
+      const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.mockTest: FormDefinition(
+    title: 'mock test',
+    defaults: () => {'takenOn': _today()},
+    validate: (d) => (d['score'] is num && d['maxScore'] is num && (d['score'] as num) > (d['maxScore'] as num)) ? {'score': 'Score cannot exceed the maximum'} : {},
+    fields: [
+      const RefSpec('examId', 'Exam', EntityType.exam, required: true),
+      const DateSpec('takenOn', 'Taken on', required: true),
+      const DecimalSpec('score', 'Score', required: true),
+      const DecimalSpec('maxScore', 'Out of', required: true),
+      const IntSpec('durationMinutes', 'Time taken', min: 0, max: 1440, suffix: 'min'),
+      const TextSpec('weakTopics', 'Weak topics', hint: 'comma separated, e.g. DI, puzzles'),
+      const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.reviewDeck: FormDefinition(
+    title: 'deck',
+    defaults: () => {'kind': 'general', 'isArchived': false},
+    fields: [
+      const TextSpec('name', 'Deck', required: true, maxLength: 200, hint: 'e.g. Quant formulas, System design'),
+      const EnumSpec('kind', 'Mode', ['general', 'exam', 'interview'], labels: {'general': 'General', 'exam': 'Exam', 'interview': 'Interview'}),
+      RefSpec('examId', 'Exam', EntityType.exam, visibleWhen: (d) => d['kind'] == 'exam'),
+      RefSpec('jobApplicationId', 'Job application', EntityType.jobApplication, visibleWhen: (d) => d['kind'] == 'interview'),
+      const RefSpec('skillId', 'Skill (optional)', EntityType.skill),
+      const RefSpec('roadmapId', 'Learning roadmap (optional)', EntityType.learningRoadmap),
+      const TextSpec('description', 'Description', lines: 2),
+      const BoolSpec('isArchived', 'Archived'),
+    ],
+  ),
+  EntityType.reviewCard: FormDefinition(
+    title: 'card',
+    defaults: () => {'source': 'manual', 'repetitions': 0, 'intervalDays': 0, 'easePermille': 2500, 'lapses': 0, 'dueDate': _today(), 'isSuspended': false},
+    fields: [
+      const RefSpec('deckId', 'Deck', EntityType.reviewDeck, required: true),
+      const TextSpec('question', 'Question or prompt', required: true, lines: 3, maxLength: 4000),
+      const TextSpec('answer', 'Answer or note', lines: 4, maxLength: 20000),
+      const TextSpec('topic', 'Topic', maxLength: 200),
+      const TextSpec('tags', 'Tags', hint: 'comma separated'),
+      const RefSpec('syllabusTopicId', 'Syllabus topic (exam decks)', EntityType.syllabusTopic),
+      const EnumSpec('source', 'Source', ['manual', 'previousYear', 'import'], labels: {'manual': 'My card', 'previousYear': 'Previous-year question', 'import': 'Imported'}),
+      IntSpec('year', 'Year', min: 1900, max: 2100, visibleWhen: (d) => d['source'] == 'previousYear'),
+      const BoolSpec('isSuspended', 'Suspended (skip in reviews)'),
+    ],
+  ),
   EntityType.company: const FormDefinition(
     title: 'company',
     fields: [TextSpec('name', 'Company', required: true), TextSpec('industry', 'Industry'), TextSpec('location', 'Location'), TextSpec('website', 'Website', keyboard: TextInputType.url), TextSpec('notes', 'Notes', lines: 3)],
