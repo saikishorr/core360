@@ -70,7 +70,7 @@ class BugsScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Report bug',
         backgroundColor: context.accentOf(AppModule.dev),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () => openEditor(context, EntityType.devIssue, initial: {'projectId': ?projectId}),
         child: const Icon(Icons.add),
       ),
@@ -310,7 +310,7 @@ class BugDetailScreen extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                style: TextButton.styleFrom(foregroundColor: context.dangerText),
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('Delete bug'),
                 onPressed: () async {

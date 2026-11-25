@@ -100,7 +100,7 @@ class FreelanceScreen extends ConsumerWidget {
                 PopupMenuItem(value: 'invoice', child: Text('Invoice')),
                 PopupMenuItem(value: 'milestone', child: Text('Payment milestone')),
               ],
-              child: FloatingActionButton(onPressed: null, backgroundColor: c, foregroundColor: Colors.white, child: const Icon(Icons.add)),
+              child: FloatingActionButton(onPressed: null, backgroundColor: c, foregroundColor: context.onAccent, child: const Icon(Icons.add)),
             ),
       body: AsyncBody(
         value: snap,
@@ -322,7 +322,7 @@ class BillingDocScreen extends ConsumerWidget {
               ],
               if (view != null && view.payments.isEmpty && status != 'cancelled')
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                  style: TextButton.styleFrom(foregroundColor: context.dangerText),
                   onPressed: () async {
                     if (await confirmDestructive(context, title: 'Cancel this invoice?', message: 'It stays in your records as cancelled.', confirm: 'Cancel invoice')) await store.save(_type, {...d, 'status': 'cancelled'});
                   },

@@ -28,6 +28,7 @@ All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelo
 - Entities (server + device, versioned, soft-deleted, synced): `ProjectEnvironment`, `DevIssue`, `CodeSnippet`, `SnippetFile`, `SnippetRevision`; new fields on `Project`, `TaskItem` (`DevStage`, `AcceptanceCriteria`, `ActualMinutes`, `ReleaseId`) and `Note` (`KnowledgeType`, `ProjectId`, `SourceUrl`). Migration `DevDeskFoundation` (non-destructive; existing projects get type *Other* and priority *Medium*).
 
 ### Fixed
+- Accessibility (automated guideline tests on DevDesk screens, light and dark): code-block copy/reveal and snippet favourite buttons have full 48 dp tap targets; the DevDesk teal is now teal-800 (#115E59) in light mode for WCAG AA text contrast on tinted pills; DevDesk floating buttons use dark text on the light dark-mode accent; delete/cancel buttons use a lighter red in dark mode.
 - Dialogs with text fields (changelog review, schema import, API secrets, record payment) no longer dispose their controllers while the dialog is still closing.
 
 ### Changed

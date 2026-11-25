@@ -73,11 +73,10 @@ class _CodeBlockState extends State<CodeBlock> {
                 onPressed: () => setState(() => _reveal = !_reveal),
                 icon: Icon(_reveal ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 16),
                 label: Text(_reveal ? 'Hide secrets' : 'Secrets hidden'),
-                style: TextButton.styleFrom(foregroundColor: AppColors.warning, visualDensity: VisualDensity.compact),
+                style: TextButton.styleFrom(foregroundColor: AppColors.warning),
               ),
             IconButton(
               tooltip: 'Copy',
-              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.copy_rounded, size: 18),
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: widget.code));

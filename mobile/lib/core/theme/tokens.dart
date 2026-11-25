@@ -8,7 +8,7 @@ abstract final class AppColors {
   static const lifeBlue = Color(0xFF2563EB); // LifeOS – electric blue
   static const financeGreen = Color(0xFF059669); // FinTrack – emerald
   static const careerPurple = Color(0xFF7C3AED); // CareerOS – royal purple
-  static const devTeal = Color(0xFF0D9488); // DevDesk – teal
+  static const devTeal = Color(0xFF115E59); // DevDesk – teal (800: WCAG AA for small text on light tints)
 
   // Dark-mode tints of module accents (higher luminance for contrast on dark surfaces)
   static const lifeBlueDark = Color(0xFF60A5FA);
@@ -95,6 +95,12 @@ enum AppModule {
 
 extension ModuleColors on BuildContext {
   Color accentOf(AppModule module) => module.accent(Theme.of(this).brightness);
+
+  /// Danger colour readable as text in both themes (the base red is too dark on dark surfaces).
+  Color get dangerText => Theme.of(this).brightness == Brightness.dark ? const Color(0xFFF87171) : AppColors.danger;
+
+  /// Text/icon colour on a filled module-accent surface (dark-mode accents are light, so they need dark text).
+  Color get onAccent => Theme.of(this).brightness == Brightness.dark ? const Color(0xFF0B1220) : Colors.white;
 
   Color get mutedText => Theme.of(this).brightness == Brightness.dark ? AppColors.mutedDark : AppColors.mutedLight;
 

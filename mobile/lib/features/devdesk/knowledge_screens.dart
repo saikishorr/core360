@@ -73,7 +73,7 @@ class _KnowledgeScreenState extends ConsumerState<KnowledgeScreen> {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add knowledge entry',
         backgroundColor: c,
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () => openEditor(context, EntityType.note, initial: _newKnowledge()),
         child: const Icon(Icons.add),
       ),

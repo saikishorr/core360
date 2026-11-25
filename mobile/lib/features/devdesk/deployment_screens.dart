@@ -83,7 +83,7 @@ class DeploymentsScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Plan deployment',
         backgroundColor: context.accentOf(AppModule.dev),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () => openEditor(context, EntityType.deployment, initial: {'projectId': ?projectId}),
         child: const Icon(Icons.add),
       ),
@@ -265,7 +265,7 @@ class DeploymentScreen extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                style: TextButton.styleFrom(foregroundColor: context.dangerText),
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('Delete deployment record'),
                 onPressed: () async {

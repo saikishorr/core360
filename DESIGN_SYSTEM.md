@@ -10,6 +10,7 @@ Source: `mobile/lib/core/theme/` (tokens + Material 3 theme) and `mobile/lib/cor
 | LifeOS accent | `#2563EB` electric blue | `#60A5FA` | Life tab, tasks, planner, habits |
 | FinTrack accent | `#059669` emerald | `#34D399` | Finance tab, money UI |
 | CareerOS accent | `#7C3AED` royal purple | `#A78BFA` | Career tab, applications, learning |
+| DevDesk accent | `#115E59` teal-800 | `#2DD4BF` | Dev tab, projects, bugs, snippets, infrastructure (light value chosen for WCAG AA small text on 12 % tints; use `context.onAccent` for text on filled accent surfaces) |
 | success / warning / danger / info | `#16A34A` / `#D97706` / `#DC2626` / `#0284C7` | same | Status only – never decoration |
 | background | `#F6F7FB` | `#0A0F1C` | Scaffold |
 | surface | `#FFFFFF` | `#121A2B` | Cards, sheets, inputs |
@@ -47,7 +48,7 @@ Material 3 type scale with tightened headings (`headlineSmall`/`titleLarge` w700
 | `PinPad` | Accessible PIN entry (semantic labels on keys). |
 
 ## Navigation
-Bottom bar: **Home · Life · Quick Add · Finance · Career** (`NavigationBar`, 68 px). Quick Add opens a context-aware sheet (current module's actions first). Secondary navigation in the app bar of every top-level screen: sync indicator, search, insights/notifications, menu (reports, settings). Stateful branches keep each tab's position.
+Bottom bar: **Home · Life · Finance · Career · Dev** (`NavigationBar`, 68 px), with **Quick Add** as a floating button that opens a context-aware sheet (current module's actions first). Danger text uses `context.dangerText` (lighter red in dark mode). Accessibility guideline tests (`test/devdesk_a11y_test.dart`) check 48 dp tap targets, labelled tap targets and WCAG text contrast in both themes. Secondary navigation in the app bar of every top-level screen: sync indicator, search, insights/notifications, menu (reports, settings). Stateful branches keep each tab's position.
 
 ## UX standards checklist
 Skeleton loading · empty states with a next action · error states with retry · pull-to-refresh (triggers sync) · confirmation before delete/sign-out/account deletion · ≥ 48 px touch targets (Material defaults, 72 px PIN keys) · tooltips/semantics on icon buttons · responsive grids · lazy `ListView`s · light & dark themes (System/Light/Dark setting).

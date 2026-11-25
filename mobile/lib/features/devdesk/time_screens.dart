@@ -154,7 +154,7 @@ class _TimeReportScreenState extends ConsumerState<TimeReportScreen> {
       appBar: AppBar(title: const Text('Development time')),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: c,
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         icon: const Icon(Icons.more_time_rounded),
         label: const Text('Add time'),
         onPressed: () => openEditor(context, EntityType.devTimeEntry, initial: {'projectId': ?widget.projectId}),

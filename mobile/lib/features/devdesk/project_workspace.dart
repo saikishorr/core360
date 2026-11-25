@@ -408,7 +408,7 @@ class DevTasksScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add dev task',
         backgroundColor: context.accentOf(AppModule.dev),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () => openEditor(context, EntityType.taskItem, initial: {'kind': 'task', 'devStage': 'backlog', 'projectId': ?projectId}),
         child: const Icon(Icons.add),
       ),

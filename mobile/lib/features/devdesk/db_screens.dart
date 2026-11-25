@@ -41,7 +41,7 @@ class DatabasesScreen extends ConsumerWidget {
           builder: (context) => FloatingActionButton(
             tooltip: 'Add',
             backgroundColor: c,
-            foregroundColor: Colors.white,
+            foregroundColor: context.onAccent,
             onPressed: () => openEditor(context, DefaultTabController.of(context).index == 0 ? EntityType.databaseInstance : EntityType.savedQuery),
             child: const Icon(Icons.add),
           ),

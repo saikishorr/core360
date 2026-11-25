@@ -86,7 +86,7 @@ class ApiCollectionsScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton(
         tooltip: 'New collection',
         backgroundColor: context.accentOf(AppModule.dev),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () => openEditor(context, EntityType.apiCollection),
         child: const Icon(Icons.add),
       ),
@@ -144,7 +144,7 @@ class ApiCollectionScreen extends ConsumerWidget {
       ]),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: context.accentOf(AppModule.dev),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         icon: const Icon(Icons.add),
         label: const Text('Request'),
         onPressed: () => openEditor(context, EntityType.apiRequest, initial: {'collectionId': id, 'sortOrder': requests.length}),

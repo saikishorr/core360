@@ -76,7 +76,7 @@ class _InfraScreenState extends ConsumerState<InfraScreen> {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add item',
         backgroundColor: c,
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () => openEditor(context, EntityType.infraAsset, initial: {'kind': ?_kind}),
         child: const Icon(Icons.add),
       ),

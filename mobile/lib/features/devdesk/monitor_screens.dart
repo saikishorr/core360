@@ -64,7 +64,7 @@ class MonitorsScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add monitor',
         backgroundColor: context.accentOf(AppModule.dev),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () => openEditor(context, EntityType.monitoredEndpoint),
         child: const Icon(Icons.add),
       ),

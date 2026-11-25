@@ -72,7 +72,7 @@ class _SnippetsScreenState extends ConsumerState<SnippetsScreen> {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add snippet',
         backgroundColor: c,
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () => openEditor(context, EntityType.codeSnippet),
         child: const Icon(Icons.add),
       ),
@@ -141,7 +141,6 @@ class _SnippetCard extends ConsumerWidget {
           Pill(snippetLanguageLabels[x['language']] ?? x.str('language'), color: context.accentOf(AppModule.dev)),
           IconButton(
             tooltip: x['isFavorite'] == true ? 'Remove from favourites' : 'Add to favourites',
-            visualDensity: VisualDensity.compact,
             icon: Icon(x['isFavorite'] == true ? Icons.star_rounded : Icons.star_border_rounded, color: x['isFavorite'] == true ? AppColors.warning : null),
             onPressed: () => ref.read(localStoreProvider).save(EntityType.codeSnippet, {...x, 'isFavorite': x['isFavorite'] != true}),
           ),
@@ -188,7 +187,7 @@ class SnippetDetailScreen extends ConsumerWidget {
       ]),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: context.accentOf(AppModule.dev),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () {
           final files = s == null ? const <Json>[] : snippetFiles(s, id);
           final lang = snippet.value?.str('language') ?? 'text';
@@ -242,7 +241,7 @@ class SnippetDetailScreen extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                style: TextButton.styleFrom(foregroundColor: context.dangerText),
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('Delete snippet'),
                 onPressed: () async {
