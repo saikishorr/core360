@@ -1,0 +1,57 @@
+# Progress – Concepts (Batch A: sleep debt & forecast, capacity, revision, safe-to-spend · Batch B later)
+
+Next step: A1.2 – migration `PlanningAndForecast`, `GET /dashboard/energy-forecast`, integration tests, regenerate initial_schema.sql.
+
+Resume with: `continue — read PROGRESS_CONCEPTS.md and resume from "Next step".`
+Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per ticked sub-task.
+
+## Design decisions (fixed)
+- **Settings that drive the maths** (sleep target, manual commute, payday) live in a new synced singleton entity `PlanningProfile` (one live row per user, validated), not in device-only prefs, so server and device compute the same numbers.
+- Device keeps the generic `records` table – new entities need no Drift tables (Drift codegen is still re-run).
+- **Sleep debt** = max(0, Σ over the last 7 wake-up dates *with* confirmed sleep (target − slept)); naps on the same date add up; oversleep repays debt; days without a confirmed entry are *unknown*, not zero (the result reports how many of the 7 days were logged).
+- **Energy forecast** = integer rule score from last sleep vs target, 7-day debt, hours awake at shift end, recovery gap since the previous shift, and the user's own past check-ins after similar sleep (≥ 3 needed). Every rule that fires is returned as a reason with its numbers. Personal tracking only – no health claims.
+- **Capacity** per week (week start from preferences, default Monday) = 7×24 h − shift overlap with the week − sleep target × 7 − routine meal blocks − commute × shift days. Commute comes from the manual profile value (a single workplace geofence cannot see when you leave home – documented).
+- **Commitments** (new entity) carry weekly allocated minutes; actuals come from study sessions, close-out routine logs and completed linked tasks via new optional `CommitmentId` fields.
+- **Revision**: SM-2 with integer ease (permille) so both sides round identically; decks/cards/reviews/exams/syllabus topics/mock tests are new entities; JSON import follows the starter-template importer.
+- **Safe-to-spend**: payday cycle from `PlanningProfile.PaydayDayOfMonth` (clamped to month end); floor division so negative (overspent) values match on both sides. Recharges reuse `Subscription` with new `Kind`, `ValidityDays`, `LastPaidOn`.
+
+## Checklist – Batch A
+### A1. Sleep debt and energy forecast
+- [x] A1.1 Server: `PlanningProfile` entity + validator, `SleepDebt` + `EnergyForecast` maths, unit tests with shared vectors (midnight crossing, missing days, rule vectors)
+- [ ] A1.2 Server: migration `PlanningAndForecast`, `GET /dashboard/energy-forecast`, integration tests, regenerate initial_schema.sql
+- [ ] A1.3 Device: entity type + form, `core/domain/forecast.dart` (same vectors), tests
+- [ ] A1.4 Device: dashboard card with reasoning, settings for sleep target, opt-in pre-shift notification, widget/notification tests
+
+### A2. Weekly capacity planner
+- [ ] A2.1 Server: `Commitment` entity, `CommitmentId` on StudySession/RoutineItem/TaskItem, `CapacityCalculator` + unit tests (capacity maths, overnight shifts across week boundary, overcommit threshold)
+- [ ] A2.2 Server: migration `Commitments`, `GET /dashboard/capacity`, integration tests, schema SQL
+- [ ] A2.3 Device: entity + form + `capacity.dart` (same vectors) + tests
+- [ ] A2.4 Device: capacity planner screen (allocated vs free, overcommit warning), dashboard card, weekly review section, widget test
+
+### A3. Revision engine
+- [ ] A3.1 Server: `ReviewDeck`, `ReviewCard`, `CardReview`, `Exam`, `SyllabusTopic`, `MockTest` + validators, SM-2 `Scheduler`, exam coverage / accuracy / pace maths + unit tests
+- [ ] A3.2 Server: migration `RevisionEngine`, review hook (card schedule updated from a review on REST), `GET /revision/due`, `GET /revision/exams/{id}/progress`, integration tests, schema SQL
+- [ ] A3.3 Device: entity types + forms, `revision.dart` (same vectors), local hook, tests
+- [ ] A3.4 Device: decks/review session screens, exam screen (countdown, coverage, accuracy per topic, mocks, required vs actual pace), interview mode links, planner "due reviews", JSON import for decks and syllabi, widget tests
+
+### A4. Safe-to-spend today
+- [ ] A4.1 Server: `PlanningProfile.PaydayDayOfMonth`, `Subscription.Kind/ValidityDays/LastPaidOn`, `SafeToSpend` + `RechargePredictor` + unit tests (mid-cycle, overspent, payday rollover, month-end clamp)
+- [ ] A4.2 Server: migration `SafeToSpend`, recharge hook (next due from validity), `GET /finance/safe-to-spend`, integration tests, schema SQL
+- [ ] A4.3 Device: `safe_to_spend.dart` (same vectors), recharge local hook, forms, tests
+- [ ] A4.4 Device: dashboard card + widget line (updates on expense/draft confirmation), recharge reminders, tests
+
+### Batch A wrap-up
+- [ ] Docs: CHANGELOG, DEVELOPMENT_PROGRESS, API_DOCUMENTATION, DATABASE_SCHEMA, README; full test run; release APK into `dist/`
+
+## Checklist – Batch B (start only after Batch A is ticked)
+- [ ] B1 Energy-aware scheduling (deep/light tag, slot suggestions from energy by time since waking, approve)
+- [ ] B2 Rotation transition coach (gradual anchor shift + caffeine cutoff, approve)
+- [ ] B3 Job track scorecard (track field, funnel + conversion per track)
+- [ ] B4 Home-food planner (dish library, daily target from weight goal + weekly adjustment, grocery list → budget)
+- [ ] B5 Doctor report (symptom timeline, on-device PDF with sleep/energy/weight trends, never auto-shared)
+- [ ] B6 Connection planner (people, time zones, overlapping call windows, important dates, linked savings goal)
+- [ ] B7 Offline voice quick-capture (on-device speech, rule parser → drafts)
+- [ ] B8 Idea icebox + project WIP limit (cooldown, active cap)
+
+## Log
+- A1.1 ✅ `PlanningProfile` (Domain/LifeOS/PlanningEntities.cs, registry, PlanningRules.cs validator), `SleepDebt` + `EnergyForecast` (Domain/Common/ForecastServices.cs), ForecastTests (11 vectors). dotnet 45 unit / 35 integration pass.

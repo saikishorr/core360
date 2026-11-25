@@ -31,6 +31,7 @@ public static class EntityRegistry
         new("signal-days", typeof(SignalDay), "platform", []),
 
         // LifeOS
+        new("planning-profiles", typeof(PlanningProfile), "life", ["Notes"]),
         new("goals", typeof(Goal), "life", ["Title", "Description"]),
         new("goal-milestones", typeof(GoalMilestone), "life", ["Title"]),
         new("shift-templates", typeof(ShiftTemplate), "life", ["Name"]),
