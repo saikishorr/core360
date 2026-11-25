@@ -13,6 +13,8 @@ public sealed record ProjectProgressDto(Guid ProjectId, string Name, ProjectStat
 
 public sealed record ReleaseDto(Guid Id, Guid ProjectId, string VersionName, DateOnly ReleasedOn);
 
+public sealed record TimeReportDto(DateOnly From, DateOnly To, Guid? ProjectId, TimeSummary Summary, DevTimeEntry? Active, long? ActiveElapsedSeconds);
+
 public sealed record DeploymentDto(Guid Id, Guid ProjectId, string VersionName, EnvironmentKind EnvironmentKind, DeploymentStatus Status, DateTime? ScheduledAtUtc, DateTime? DeployedAtUtc);
 
 public sealed record KnowledgeNoteDto(Guid Id, string Title, KnowledgeType? KnowledgeType, Guid? ProjectId, DateTime UpdatedAtUtc);
@@ -74,6 +76,27 @@ public sealed class DevDeskService(IAppDbContext db, ICurrentUser currentUser, I
             tasks.Where(t => t.Status == TaskItemStatus.Done && t.ReleaseId == null && t.Kind != TaskKind.Epic)
                 .OrderByDescending(t => t.CompletedAtUtc).Select(t => new TaskRefDto(t.Id, t.Title, t.Kind, t.CompletedAtUtc)).ToList(),
             Enum.GetValues<ReleaseType>().ToDictionary(t => t, t => SemVersion.Next(release.VersionName, t)));
+    }
+
+    /// <summary>Development time between two local dates (inclusive; default: the last 7 days), optionally for one project.</summary>
+    public async Task<TimeReportDto> GetTimeReportAsync(DateOnly? from, DateOnly? to, Guid? projectId, CancellationToken ct)
+    {
+        var userId = currentUser.RequireUserId();
+        var tz = TimeZoneHelper.Resolve(await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.TimeZone).FirstAsync(ct));
+        var now = clock.UtcNow;
+        var end = to ?? TimeZoneHelper.LocalDate(now, tz);
+        var start = from ?? end.AddDays(-6);
+        if (end < start || end.DayNumber - start.DayNumber > 366)
+        {
+            throw new ValidationAppException(new Dictionary<string, string[]> { ["from"] = ["Choose a range of at most one year with from ≤ to."] });
+        }
+
+        var fromUtc = TimeZoneHelper.LocalToUtc(start, TimeOnly.MinValue, tz);
+        var toUtc = TimeZoneHelper.LocalToUtc(end.AddDays(1), TimeOnly.MinValue, tz);
+        var entries = await db.Set<DevTimeEntry>().AsNoTracking()
+            .Where(x => !x.IsDeleted && x.StartedAtUtc >= fromUtc && x.StartedAtUtc < toUtc && (projectId == null || x.ProjectId == projectId)).ToListAsync(ct);
+        var active = await db.Set<DevTimeEntry>().AsNoTracking().FirstOrDefaultAsync(x => !x.IsDeleted && x.State != TimerState.Stopped, ct);
+        return new TimeReportDto(start, end, projectId, TimeTracking.Summarize(entries, now, tz), active, active is null ? null : TimeTracking.ElapsedSeconds(active, now));
     }
 
     public async Task<DevDeskSummaryDto> GetSummaryAsync(Guid? projectId, CancellationToken ct)

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Core360.Domain.CareerOS;
 using Core360.Domain.Common;
 using Core360.Domain.DevDesk;
+using Core360.Domain.LifeOS;
 using Microsoft.EntityFrameworkCore;
 
 namespace Core360.Application.Validation;
@@ -88,6 +89,30 @@ public sealed class DeploymentValidator : IEntityValidator<Deployment>
         {
             var relProject = await ctx.Db.Set<ProjectRelease>().AsNoTracking().Where(x => x.Id == relId).Select(x => (Guid?)x.ProjectId).FirstOrDefaultAsync(ct);
             err.When(relProject is not null && relProject != e.ProjectId, nameof(e.ReleaseId), "The release belongs to a different project.");
+        }
+    }
+}
+
+/// <summary>Time entries: consistent timer fields and at most one running or paused timer per user.</summary>
+public sealed class DevTimeEntryValidator : IEntityValidator<DevTimeEntry>
+{
+    public async Task ValidateAsync(DevTimeEntry e, DevTimeEntry? previous, WriteContext ctx, CancellationToken ct)
+    {
+        foreach (var (field, message) in TimeTracking.Validate(e, ctx.NowUtc))
+        {
+            ctx.Errors.Add(field, message);
+        }
+
+        if (e.TaskItemId is { } taskId)
+        {
+            var taskProject = await ctx.Db.Set<TaskItem>().AsNoTracking().Where(t => t.Id == taskId).Select(t => t.ProjectId).FirstOrDefaultAsync(ct);
+            ctx.Errors.When(taskProject is not null && taskProject != e.ProjectId, nameof(e.TaskItemId), "The task belongs to a different project.");
+        }
+
+        if (!e.IsDeleted && e.State != TimerState.Stopped)
+        {
+            var other = await ctx.Db.Set<DevTimeEntry>().AsNoTracking().AnyAsync(x => x.Id != e.Id && !x.IsDeleted && x.State != TimerState.Stopped, ct);
+            ctx.Errors.When(other, nameof(e.State), "Another timer is already running. Stop it first.");
         }
     }
 }

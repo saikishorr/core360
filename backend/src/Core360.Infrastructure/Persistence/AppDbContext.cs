@@ -262,6 +262,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<Deployment, Project>(b, x => x.ProjectId);
         Fk<Deployment, ProjectRelease>(b, x => x.ReleaseId);
         Fk<Deployment, ProjectEnvironment>(b, x => x.EnvironmentId);
+        Fk<DevTimeEntry, Project>(b, x => x.ProjectId);
+        Fk<DevTimeEntry, TaskItem>(b, x => x.TaskItemId);
         Fk<CodeSnippet, Project>(b, x => x.ProjectId);
         Fk<SnippetFile, CodeSnippet>(b, x => x.SnippetId);
         Fk<SnippetRevision, CodeSnippet>(b, x => x.SnippetId);
@@ -280,6 +282,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         b.Entity<RoutineLog>().HasIndex(x => new { x.UserId, x.Date });
         b.Entity<DayCloseOut>().HasIndex(x => new { x.UserId, x.Date });
         b.Entity<Deployment>().HasIndex(x => new { x.UserId, x.ProjectId, x.ScheduledAtUtc });
+        b.Entity<DevTimeEntry>().HasIndex(x => new { x.UserId, x.StartedAtUtc });
+        b.Entity<DevTimeEntry>().HasIndex(x => new { x.UserId, x.State });
         b.Entity<DevIssue>().HasIndex(x => new { x.UserId, x.ProjectId, x.Status });
         b.Entity<TaskItem>().HasIndex(t => new { t.UserId, t.ProjectId, t.DevStage });
         b.Entity<TransactionDraft>().HasIndex(x => new { x.UserId, x.Status, x.OccurredAtUtc });

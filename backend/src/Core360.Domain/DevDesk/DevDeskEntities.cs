@@ -78,6 +78,38 @@ public sealed class Deployment : UserOwnedEntity
     public string? Notes { get; set; }
 }
 
+public enum TimerState { Running, Paused, Stopped }
+
+/// <summary>
+/// A development session: a live timer (running/paused, one at a time) or a finished/manual entry. Duration is
+/// <see cref="AccumulatedSeconds"/> plus the current run when running.
+/// </summary>
+public sealed class DevTimeEntry : UserOwnedEntity
+{
+    public Guid ProjectId { get; set; }
+
+    public Guid? TaskItemId { get; set; }
+
+    public string? Description { get; set; }
+
+    public TimerState State { get; set; }
+
+    public DateTime StartedAtUtc { get; set; }
+
+    /// <summary>Start of the current run while running; null when paused or stopped.</summary>
+    public DateTime? LastResumedAtUtc { get; set; }
+
+    public DateTime? StoppedAtUtc { get; set; }
+
+    /// <summary>Seconds of finished runs (all of the entry once stopped).</summary>
+    public long AccumulatedSeconds { get; set; }
+
+    public bool IsManual { get; set; }
+
+    /// <summary>Billable to a client (freelance phase).</summary>
+    public bool IsBillable { get; set; }
+}
+
 public enum IssueSeverity { Low, Medium, High, Critical }
 
 public enum IssueStatus { Open, Investigating, InProgress, Resolved, Verified, Reopened, Closed }

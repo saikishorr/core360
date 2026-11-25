@@ -3577,5 +3577,77 @@ BEGIN
     VALUES ('20261125074641_Deployments', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125075441_DevTimeTracking') THEN
+    CREATE TABLE dev_time_entries (
+        "Id" uuid NOT NULL,
+        "ProjectId" uuid NOT NULL,
+        "TaskItemId" uuid,
+        "Description" character varying(20000),
+        "State" character varying(40) NOT NULL,
+        "StartedAtUtc" timestamp with time zone NOT NULL,
+        "LastResumedAtUtc" timestamp with time zone,
+        "StoppedAtUtc" timestamp with time zone,
+        "AccumulatedSeconds" bigint NOT NULL,
+        "IsManual" boolean NOT NULL,
+        "IsBillable" boolean NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_dev_time_entries" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_dev_time_entries_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_dev_time_entries_task_items_TaskItemId" FOREIGN KEY ("TaskItemId") REFERENCES task_items ("Id"),
+        CONSTRAINT "FK_dev_time_entries_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125075441_DevTimeTracking') THEN
+    CREATE INDEX "IX_dev_time_entries_ProjectId" ON dev_time_entries ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125075441_DevTimeTracking') THEN
+    CREATE INDEX "IX_dev_time_entries_TaskItemId" ON dev_time_entries ("TaskItemId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125075441_DevTimeTracking') THEN
+    CREATE INDEX "IX_dev_time_entries_UserId_StartedAtUtc" ON dev_time_entries ("UserId", "StartedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125075441_DevTimeTracking') THEN
+    CREATE INDEX "IX_dev_time_entries_UserId_State" ON dev_time_entries ("UserId", "State");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125075441_DevTimeTracking') THEN
+    CREATE INDEX "IX_dev_time_entries_UserId_UpdatedAtUtc" ON dev_time_entries ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125075441_DevTimeTracking') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125075441_DevTimeTracking', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 
