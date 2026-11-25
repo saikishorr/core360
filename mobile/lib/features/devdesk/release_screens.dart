@@ -15,6 +15,7 @@ import '../../core/widgets/markdown_view.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
 import '../documents/documents_screen.dart';
+import 'deployment_screens.dart';
 
 final releaseRoutes = <RouteBase>[
   GoRoute(path: '/dev/releases/:id', builder: (_, s) => ReleaseScreen(id: s.pathParameters['id']!)),
@@ -133,6 +134,8 @@ class ReleaseScreen extends ConsumerWidget {
               SectionHeader('Open bugs affecting ${r.str('versionName')}'),
               for (final b in work.affecting) RecordTile(leading: const Icon(Icons.report_problem_outlined, color: AppColors.warning), title: b.str('title'), subtitle: b.str('status').humanized, onTap: () => context.push('/dev/bugs/${b.id}')),
             ],
+            SectionHeader('Deployments', action: 'Plan', onAction: () => openEditor(context, EntityType.deployment, initial: {'projectId': r['projectId'], 'releaseId': id, 'versionName': r.str('versionName')})),
+            for (final d in s?[EntityType.deployment].where((d) => d['releaseId'] == id) ?? const <Json>[]) DeploymentTile(deployment: d, snapshot: s),
             if (r.strOrNull('gitHubReleaseUrl') != null) ...[const SectionHeader('GitHub release'), SelectableText(r.str('gitHubReleaseUrl'))],
             AttachmentsSection(entityType: 'ProjectRelease', entityId: id),
             const SizedBox(height: 80),

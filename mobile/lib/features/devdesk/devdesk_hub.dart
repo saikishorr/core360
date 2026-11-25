@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
+import '../../core/domain/release.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
@@ -20,6 +21,7 @@ import '../shell/app_shell.dart';
 import 'bug_screens.dart';
 import 'knowledge_screens.dart';
 import 'project_workspace.dart';
+import 'deployment_screens.dart';
 import 'release_screens.dart';
 import 'snippet_screens.dart';
 
@@ -28,6 +30,7 @@ final devDeskRoutes = <RouteBase>[
   ...projectWorkspaceRoutes,
   ...bugRoutes,
   ...releaseRoutes,
+  ...deploymentRoutes,
   ...snippetRoutes,
   ...knowledgeRoutes,
 ];
@@ -39,6 +42,7 @@ enum DevSection {
   bugs('Bugs', Icons.bug_report_outlined),
   projects('Projects', Icons.folder_copy_outlined),
   releases('Releases', Icons.new_releases_outlined),
+  deployments('Deployments', Icons.rocket_launch_outlined),
   notes('Recent technical notes', Icons.menu_book_outlined),
   quickActions('Quick actions', Icons.bolt_outlined);
 
@@ -302,6 +306,28 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
                 subtitle: '$label · ${DateFmt.date(r.date('releasedOn')!)}',
                 onTap: () => context.push('/dev/releases/${r.id}'),
               ),
+        ];
+      case DevSection.deployments:
+        final all = s[EntityType.deployment].where((d) => _projectId == null || d['projectId'] == _projectId).toList();
+        if (all.isEmpty) return const [];
+        final st = DeploymentStats.compute(all, AppTime.nowUtc());
+        final recent = all.where((d) => d.utc('deployedAtUtc') != null).toList()..sort((a, b) => b.str('deployedAtUtc').compareTo(a.str('deployedAtUtc')));
+        final scheduled = all.where((d) => (d['status'] ?? 'planned') == 'planned' && d.utc('scheduledAtUtc') != null && d.utc('scheduledAtUtc')!.isAfter(AppTime.nowUtc())).toList()
+          ..sort((a, b) => a.str('scheduledAtUtc').compareTo(b.str('scheduledAtUtc')));
+        return [
+          SectionHeader('Deployments', action: 'History', onAction: () => context.push('/dev/deployments$q')),
+          AppCard(
+            onTap: () => context.push('/dev/deployments$q'),
+            child: Text(
+              [
+                st.successRatePercent == null ? 'No finished deployments yet' : '${st.successRatePercent}% successful',
+                '${st.succeeded} succeeded · ${st.failed} failed · ${st.rolledBack} rolled back',
+                if (st.scheduled > 0) '${st.scheduled} scheduled',
+              ].join(' · '),
+              style: text.bodySmall,
+            ),
+          ),
+          for (final d in [...scheduled.take(3), ...recent.take(3)]) DeploymentTile(deployment: d, snapshot: s),
         ];
       case DevSection.notes:
         return [

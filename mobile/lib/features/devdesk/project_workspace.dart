@@ -19,6 +19,7 @@ import '../common/entity_list_screen.dart';
 import '../documents/documents_screen.dart';
 import '../life/life_screens.dart';
 import 'bug_screens.dart';
+import 'deployment_screens.dart';
 import 'release_screens.dart';
 import 'devdesk_hub.dart';
 
@@ -75,7 +76,7 @@ class ProjectWorkspaceScreen extends ConsumerWidget {
   final String id;
   final String? initialTab;
 
-  static const tabs = ['overview', 'tasks', 'bugs', 'releases', 'docs'];
+  static const tabs = ['overview', 'tasks', 'bugs', 'releases', 'deploys', 'docs'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -98,6 +99,8 @@ class ProjectWorkspaceScreen extends ConsumerWidget {
                     openEditor(context, EntityType.devIssue, initial: {'projectId': id});
                   case 'release':
                     openEditor(context, EntityType.projectRelease, initial: {'projectId': id, 'versionName': p?.strOrNull('currentVersion') ?? ''});
+                  case 'deployment':
+                    openEditor(context, EntityType.deployment, initial: {'projectId': id, 'versionName': p?.strOrNull('currentVersion') ?? ''});
                   case 'milestone':
                     openEditor(context, EntityType.projectMilestone, initial: {'projectId': id});
                   case 'environment':
@@ -114,13 +117,14 @@ class ProjectWorkspaceScreen extends ConsumerWidget {
                 const PopupMenuItem(value: 'bug', child: Text('Bug')),
                 const PopupMenuItem(value: 'milestone', child: Text('Milestone')),
                 const PopupMenuItem(value: 'release', child: Text('Release')),
+                const PopupMenuItem(value: 'deployment', child: Text('Deployment')),
                 const PopupMenuItem(value: 'environment', child: Text('Environment')),
                 const PopupMenuItem(value: 'note', child: Text('Technical note')),
               ],
             ),
             IconButton(tooltip: 'Edit project', icon: const Icon(Icons.edit_outlined), onPressed: () => openEditor(context, EntityType.project, id: id)),
           ],
-          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [Tab(text: 'Overview'), Tab(text: 'Tasks'), Tab(text: 'Bugs'), Tab(text: 'Releases'), Tab(text: 'Docs')]),
+          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [Tab(text: 'Overview'), Tab(text: 'Tasks'), Tab(text: 'Bugs'), Tab(text: 'Releases'), Tab(text: 'Deploys'), Tab(text: 'Docs')]),
         ),
         body: AsyncBody(
           value: project,
@@ -133,6 +137,7 @@ class ProjectWorkspaceScreen extends ConsumerWidget {
                 DevTaskBoard(projectId: id, snapshot: s),
                 BugList(snapshot: s, projectId: id, embedded: true),
                 _Releases(project: p, s: s),
+                DeploymentList(snapshot: s, projectId: id),
                 _Docs(project: p, s: s),
               ]),
             );

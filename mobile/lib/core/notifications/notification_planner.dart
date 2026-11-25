@@ -23,7 +23,8 @@ enum NotifyCategory {
   routine('Shift routine reminders'),
   energy('Energy check-in prompts (shift start, mid-shift, end)'),
   closeOut('Shift close-out reminder'),
-  forecast('Pre-shift energy forecast');
+  forecast('Pre-shift energy forecast'),
+  deployment('Scheduled deployments');
 
   /// Categories that stay off until the user switches them on.
   static const optInOnly = {energy, closeOut, forecast};
@@ -150,6 +151,12 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
     add('task-reminder-${t.id}', t.str('title'), 'Task reminder', t.utc('reminderAtUtc'), NotifyCategory.taskDeadline);
     final due = t.utc('dueAtUtc');
     add('task-due-${t.id}', 'Due soon: ${t.str('title')}', 'Due ${due == null ? '' : DateFmt.relative(due)}', due?.subtract(Duration(minutes: prefs.taskLeadMinutes)), NotifyCategory.taskDeadline);
+  }
+  for (final d in data[EntityType.deployment] ?? const <Json>[]) {
+    if ((d['status'] ?? 'planned') != 'planned') continue;
+    final at = d.utc('scheduledAtUtc');
+    final env = (d['environmentKind'] as String? ?? 'production');
+    add('deploy-${d.id}', 'Deployment in 1 hour: ${d.str('versionName')}', 'To $env – review the pre-deployment checklist', at?.subtract(const Duration(hours: 1)), NotifyCategory.deployment, route: '/dev/deployments/${d.id}');
   }
   for (final r in data[EntityType.reminder] ?? const <Json>[]) {
     if (r.flag('isCompleted')) continue;

@@ -43,6 +43,7 @@ const Map<EntityType, String> _parentField = {
   EntityType.cardReview: 'cardId',
   EntityType.projectEnvironment: 'projectId',
   EntityType.devIssue: 'projectId',
+  EntityType.deployment: 'projectId',
   EntityType.snippetFile: 'snippetId',
   EntityType.snippetRevision: 'snippetFileId',
 };
@@ -153,6 +154,11 @@ class LocalStore {
   Future<Json> save(EntityType type, Json input, {bool runHooks = true}) async {
     final data = Json.of(input);
     final id = (data['id'] as String?) ?? newId();
+    if (type == EntityType.deployment && data['environmentId'] != null) {
+      // Same as DeploymentValidator: the environment's kind wins when it belongs to the same project.
+      final env = await get(EntityType.projectEnvironment, data['environmentId'] as String);
+      if (env != null && env['projectId'] == data['projectId']) data['environmentKind'] = env['kind'];
+    }
     final now = AppTime.nowUtc();
     data['id'] = id;
     Json? previous;
@@ -168,6 +174,7 @@ class LocalStore {
       if (type == EntityType.taskItem) DevWorkflow.apply(previous, data);
       if (type == EntityType.devIssue) IssueRules.normalize(data, now);
       if (type == EntityType.projectRelease) ReleaseRules.normalize(data, now);
+      if (type == EntityType.deployment) DeploymentRules.normalize(data, now);
 
       if (existing != null && existing.isDeleted) {
         // Restoring a deleted record: an unsent delete is simply cancelled.

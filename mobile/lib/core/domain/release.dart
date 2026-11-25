@@ -172,3 +172,93 @@ final class ReleaseWork {
 
   String draft() => ChangelogBuilder.build(release, linkedTasks, fixedBugs, affecting);
 }
+
+
+const deploymentStatuses = ['planned', 'inProgress', 'succeeded', 'failed', 'rolledBack', 'cancelled'];
+const deploymentStatusLabels = {'planned': 'Planned', 'inProgress': 'In progress', 'succeeded': 'Succeeded', 'failed': 'Failed', 'rolledBack': 'Rolled back', 'cancelled': 'Cancelled'};
+const environmentKinds = ['development', 'testing', 'staging', 'production'];
+
+const defaultPreDeployChecklist = '- [ ] Tests pass on the release branch\n- [ ] Database backup taken\n- [ ] Release notes written\n- [ ] Environment variables / secrets checked';
+const defaultMigrationChecklist = '- [ ] Migration script reviewed\n- [ ] Migration tested on staging\n- [ ] Rollback script ready';
+const defaultPostDeployChecklist = '- [ ] Smoke test the main flows\n- [ ] Check logs and errors for 30 minutes\n- [ ] Tell users / clients if needed';
+
+final class ChecklistItem {
+  const ChecklistItem(this.line, this.text, this.done);
+
+  /// Index of the line in the checklist text.
+  final int line;
+  final String text;
+  final bool done;
+}
+
+/// Deployment lifecycle and checklists. Mirrors backend `ReleaseServices.cs` (DeploymentRules, DeploymentStats).
+abstract final class DeploymentRules {
+  static bool isFinished(String? s) => s == 'succeeded' || s == 'failed' || s == 'rolledBack';
+
+  static void normalize(Json d, DateTime nowUtc) {
+    final now = AppTime.isoUtc(nowUtc);
+    switch (d['status'] ?? 'planned') {
+      case 'planned':
+        d['deployedAtUtc'] = null;
+        d['finishedAtUtc'] = null;
+      case 'cancelled':
+        d['finishedAtUtc'] = null;
+      case 'inProgress':
+        d['deployedAtUtc'] ??= now;
+        d['finishedAtUtc'] = null;
+      default:
+        d['deployedAtUtc'] ??= now;
+        d['finishedAtUtc'] ??= now;
+        final start = d.utc('deployedAtUtc'), end = d.utc('finishedAtUtc');
+        if (start != null && end != null && end.isBefore(start)) d['finishedAtUtc'] = d['deployedAtUtc'];
+    }
+  }
+
+  static final _item = RegExp(r'^[-*] \[([ xX])\]\s?(.*)$');
+
+  static List<ChecklistItem> items(String? checklist) {
+    final lines = (checklist ?? '').split('\n');
+    return [
+      for (var i = 0; i < lines.length; i++)
+        if (_item.firstMatch(lines[i].trim()) case final m?) ChecklistItem(i, m[2]!.trim(), m[1] != ' '),
+    ];
+  }
+
+  /// (done, total) – same counting as the server.
+  static (int, int) progress(String? checklist) {
+    final all = items(checklist);
+    return (all.where((i) => i.done).length, all.length);
+  }
+
+  /// Ticks or unticks the item on [line], keeping every other line unchanged.
+  static String toggle(String checklist, int line, bool done) {
+    final lines = checklist.split('\n');
+    if (line < 0 || line >= lines.length) return checklist;
+    lines[line] = lines[line].replaceFirst(RegExp(r'\[[ xX]\]'), done ? '[x]' : '[ ]');
+    return lines.join('\n');
+  }
+}
+
+final class DeploymentStatsResult {
+  const DeploymentStatsResult(this.total, this.succeeded, this.failed, this.rolledBack, this.successRatePercent, this.scheduled);
+
+  final int total;
+  final int succeeded;
+  final int failed;
+  final int rolledBack;
+
+  /// Null when no deployment has finished yet.
+  final int? successRatePercent;
+  final int scheduled;
+}
+
+abstract final class DeploymentStats {
+  static DeploymentStatsResult compute(Iterable<Json> deployments, DateTime nowUtc) {
+    final list = deployments.where((d) => d['isDeleted'] != true).toList();
+    int count(String s) => list.where((d) => (d['status'] ?? 'planned') == s).length;
+    final ok = count('succeeded'), failed = count('failed'), rolledBack = count('rolledBack');
+    final finished = ok + failed + rolledBack;
+    return DeploymentStatsResult(list.length, ok, failed, rolledBack, finished == 0 ? null : ok * 100 ~/ finished,
+        list.where((d) => (d['status'] ?? 'planned') == 'planned' && !(d.utc('scheduledAtUtc')?.isBefore(nowUtc) ?? true)).length);
+  }
+}
