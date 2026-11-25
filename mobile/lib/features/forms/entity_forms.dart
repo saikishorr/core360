@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
+import '../../core/domain/safe_to_spend.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/forms/form_engine.dart';
 import '../../core/utils/formatters.dart';
@@ -76,6 +77,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       IntSpec('sleepTargetMinutes', 'Sleep target per day', min: 180, max: 960, suffix: 'min', required: true,
           helper: 'Used for sleep debt, the energy forecast and weekly capacity (480 = 8 h)'),
       IntSpec('commuteMinutes', 'Commute per shift day (round trip)', min: 0, max: 600, suffix: 'min', helper: 'Used by the weekly capacity planner'),
+      IntSpec('paydayDayOfMonth', 'Payday (day of the month)', min: 1, max: 31, helper: 'Turns on safe-to-spend. 31 = last day of every month'),
       TextSpec('notes', 'Notes', lines: 2),
     ],
   ),
@@ -512,9 +514,18 @@ final Map<EntityType, FormDefinition> entityForms = {
   ),
   EntityType.subscription: FormDefinition(
     title: 'subscription',
-    defaults: () => {'billingCycle': 'monthly', 'status': 'active', 'currency': 'INR', 'nextRenewalDate': _today(), 'reminderDaysBefore': 3},
+    defaults: () => {'kind': 'subscription', 'billingCycle': 'monthly', 'status': 'active', 'currency': 'INR', 'nextRenewalDate': _today(), 'reminderDaysBefore': 3},
+    // Recharges: the next due date follows from the last recharge + validity (server: RechargeDueHook).
+    beforeSave: (d) {
+      final next = RechargePredictor.next(d.date('lastPaidOn'), d.intOrNull('validityDays'));
+      if (next != null) d['nextRenewalDate'] = AppTime.isoDate(next);
+      return d;
+    },
     fields: [
-      const TextSpec('name', 'Service', required: true, hint: 'e.g. Netflix, iCloud'),
+      const EnumSpec('kind', 'Type', ['subscription', 'recharge', 'bill'], labels: {'subscription': 'Subscription', 'recharge': 'Prepaid recharge', 'bill': 'Bill'}),
+      const TextSpec('name', 'Service', required: true, hint: 'e.g. Netflix, Jio prepaid, electricity'),
+      IntSpec('validityDays', 'Plan validity', min: 1, max: 3650, suffix: 'days', helper: 'e.g. 28 or 84', visibleWhen: (d) => d['kind'] == 'recharge'),
+      DateSpec('lastPaidOn', 'Last recharged on', visibleWhen: (d) => d['kind'] == 'recharge'),
       const MoneySpec('amountMinor', 'Amount per cycle', required: true),
       const EnumSpec('billingCycle', 'Billing cycle', ['monthly', 'quarterly', 'halfYearly', 'yearly', 'weekly']),
       const DateSpec('nextRenewalDate', 'Next renewal', required: true),
