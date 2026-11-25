@@ -4670,5 +4670,41 @@ BEGIN
     VALUES ('20261125095418_Freelance', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125100618_ProjectFinance') THEN
+    ALTER TABLE transactions ADD "ProjectId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125100618_ProjectFinance') THEN
+    ALTER TABLE projects ADD "BudgetMinor" bigint;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125100618_ProjectFinance') THEN
+    CREATE INDEX "IX_transactions_ProjectId" ON transactions ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125100618_ProjectFinance') THEN
+    ALTER TABLE transactions ADD CONSTRAINT "FK_transactions_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125100618_ProjectFinance') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125100618_ProjectFinance', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

@@ -255,6 +255,9 @@ public sealed class Project : UserOwnedEntity
 
     /// <summary>Freelance client the project is for.</summary>
     public Guid? ClientId { get; set; }
+
+    /// <summary>Planned spend for the project (minor units); compared with expenses tagged to it.</summary>
+    public long? BudgetMinor { get; set; }
 }
 
 public sealed class ProjectMilestone : UserOwnedEntity

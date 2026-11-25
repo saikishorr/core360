@@ -22,6 +22,9 @@ public sealed record InvoiceSummaryDto(Guid Id, string Number, Guid ClientId, st
 /// <param name="OutstandingMinor">Unpaid amount of sent invoices.</param>
 public sealed record FreelanceSummaryDto(long OutstandingMinor, long OverdueMinor, long ReceivedThisMonthMinor, long PendingMilestonesMinor, IReadOnlyList<InvoiceSummaryDto> Invoices);
 
+/// <param name="RecurringInfraMonthlyMinor">Monthly cost of the project's active infrastructure (shown separately – actual payments are already expenses).</param>
+public sealed record ProjectFinanceDto(Guid ProjectId, ProjectFinanceResult Finance, long InvoicedIncomeMinor, long OtherIncomeMinor, long RecurringInfraMonthlyMinor, int Transactions);
+
 public sealed record DeploymentDto(Guid Id, Guid ProjectId, string VersionName, EnvironmentKind EnvironmentKind, DeploymentStatus Status, DateTime? ScheduledAtUtc, DateTime? DeployedAtUtc);
 
 public sealed record KnowledgeNoteDto(Guid Id, string Title, KnowledgeType? KnowledgeType, Guid? ProjectId, DateTime UpdatedAtUtc);
@@ -134,6 +137,21 @@ public sealed class DevDeskService(IAppDbContext db, ICurrentUser currentUser, I
             payments.Where(p => p.ReceivedOn >= monthStart && p.ReceivedOn <= today).Sum(p => p.AmountMinor),
             milestones,
             rows);
+    }
+
+    /// <summary>Income (payments on the project's invoices + other income tagged to it), tagged expenses, profit, margin and budget use.</summary>
+    public async Task<ProjectFinanceDto> GetProjectFinanceAsync(Guid projectId, CancellationToken ct)
+    {
+        var project = await db.Set<Project>().AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId && !p.IsDeleted, ct) ?? throw new NotFoundException();
+        var invoiceIds = await db.Set<Invoice>().AsNoTracking().Where(i => i.ProjectId == projectId && !i.IsDeleted).Select(i => i.Id).ToListAsync(ct);
+        var invoiced = await db.Set<InvoicePayment>().AsNoTracking().Where(p => invoiceIds.Contains(p.InvoiceId) && !p.IsDeleted).SumAsync(p => (long?)p.AmountMinor, ct) ?? 0;
+        var txs = await db.Set<Core360.Domain.FinTrack.Transaction>().AsNoTracking()
+            .Where(t => t.ProjectId == projectId && !t.IsDeleted && t.Status != Core360.Domain.FinTrack.TransactionStatus.Expected).ToListAsync(ct);
+        var otherIncome = txs.Where(t => t.TransactionType == Core360.Domain.FinTrack.TransactionType.Income && t.SourceType != nameof(InvoicePayment)).Sum(t => t.AmountMinor);
+        var expenses = txs.Where(t => t.TransactionType == Core360.Domain.FinTrack.TransactionType.Expense).Sum(t => t.AmountMinor);
+        var infra = await db.Set<InfraAsset>().AsNoTracking().Where(a => a.ProjectId == projectId && !a.IsDeleted && a.Status == InfraStatus.Active).ToListAsync(ct);
+        var monthly = infra.Select(a => InfraMath.MonthlyCostMinor(a.CostMinor, a.Cycle)).Where(v => v is not null).Sum(v => v!.Value);
+        return new ProjectFinanceDto(projectId, ProjectFinance.Compute(project.BudgetMinor, invoiced + otherIncome, expenses), invoiced, otherIncome, monthly, txs.Count);
     }
 
     public async Task<DevDeskSummaryDto> GetSummaryAsync(Guid? projectId, CancellationToken ct)

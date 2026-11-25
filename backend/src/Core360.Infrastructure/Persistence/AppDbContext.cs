@@ -297,6 +297,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<MonitorResult, MonitoredEndpoint>(b, x => x.EndpointId);
         Fk<MonitorIncident, MonitoredEndpoint>(b, x => x.EndpointId);
         Fk<Project, Client>(b, x => x.ClientId);
+        Fk<Transaction, Project>(b, x => x.ProjectId);
         Fk<InfraAsset, Client>(b, x => x.ClientId);
         Fk<Quotation, Client>(b, x => x.ClientId);
         Fk<Quotation, Project>(b, x => x.ProjectId);

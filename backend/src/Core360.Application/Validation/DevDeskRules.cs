@@ -25,6 +25,7 @@ public sealed class ProjectValidator : IEntityValidator<Project>
     {
         var err = ctx.Errors;
         err.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "A project needs a name.");
+        err.When(e.BudgetMinor is < 0, nameof(e.BudgetMinor), "Budget cannot be negative.");
         err.When(e.ColorHex is not null && !DevDeskChecks.Hex().IsMatch(e.ColorHex), nameof(e.ColorHex), "Colour must look like #0D9488.");
         err.When(e.StartDate is { } s && e.TargetDate is { } t && t < s, nameof(e.TargetDate), "Target date must be on or after the start date.");
         err.When(!DevDeskChecks.IsWebUrl(e.RepositoryUrl), nameof(e.RepositoryUrl), "Repository URL must start with http:// or https://.");

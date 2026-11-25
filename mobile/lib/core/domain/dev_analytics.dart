@@ -3,6 +3,7 @@ import '../entities/entity_types.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
 import 'devdesk.dart';
+import 'project_finance.dart';
 import 'release.dart';
 import 'snapshot.dart';
 import 'time_tracking.dart';
@@ -11,7 +12,7 @@ import 'time_tracking.dart';
 /// ("no data"), never 0. Commit counts or hours alone are never presented as productivity.
 
 final class ProjectAnalytics {
-  const ProjectAnalytics(this.project, this.progressPercent, this.done, this.pending, this.openBugs, this.trackedMinutes);
+  const ProjectAnalytics(this.project, this.progressPercent, this.done, this.pending, this.openBugs, this.trackedMinutes, [this.money]);
 
   final Json project;
   final int? progressPercent;
@@ -19,6 +20,9 @@ final class ProjectAnalytics {
   final int pending;
   final int openBugs;
   final int? trackedMinutes;
+
+  /// Income, expenses and budget (null when nothing is recorded).
+  final ProjectMoney? money;
 }
 
 final class EstimateAccuracy {
@@ -113,6 +117,10 @@ abstract final class DevAnalytics {
           tasks.where((t) => t['projectId'] == p.id && DevDeskMath.isOpenTask(t)).length,
           issues.where((i) => i['projectId'] == p.id && IssueRules.isOpen(i['status'] as String?)).length,
           entries.any((e) => e['projectId'] == p.id) ? time.byProject[p.id] ?? 0 : null,
+          () {
+            final m = projectMoney(s, p);
+            return m.isEmpty ? null : m;
+          }(),
         ),
     ];
 

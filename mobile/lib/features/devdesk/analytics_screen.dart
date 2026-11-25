@@ -108,7 +108,12 @@ class _DevAnalyticsScreenState extends ConsumerState<DevAnalyticsScreen> {
                     if (p.progressPercent == null) Text('No tasks yet', style: text.bodySmall) else ProgressLine(value: p.progressPercent! / 100, color: projectColor(context, p.project), label: '${p.progressPercent}%'),
                     const SizedBox(height: 4),
                     Text(
-                      ['${p.progressPercent == null ? '' : '${p.progressPercent}% · '}${p.done} done · ${p.pending} pending', '${p.openBugs} open bug(s)', p.trackedMinutes == null ? 'no time tracked' : '${DateFmt.duration(p.trackedMinutes!)} tracked'].join(' · '),
+                      [
+                        '${p.progressPercent == null ? '' : '${p.progressPercent}% · '}${p.done} done · ${p.pending} pending',
+                        '${p.openBugs} open bug(s)',
+                        p.trackedMinutes == null ? 'no time tracked' : '${DateFmt.duration(p.trackedMinutes!)} tracked',
+                        if (p.money != null) '${MoneyFmt.format(p.money!.finance.incomeMinor)} in · ${MoneyFmt.format(p.money!.finance.expenseMinor)} out${p.money!.finance.overBudget ? ' · over budget' : ''}',
+                      ].join(' · '),
                       style: text.bodySmall,
                     ),
                   ]),

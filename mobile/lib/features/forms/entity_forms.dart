@@ -425,6 +425,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       const EnumSpec('status', 'Status', ['cleared', 'pending', 'expected'], helper: 'Expected payments do not affect balances until cleared'),
       const TextSpec('notes', 'Notes', lines: 2),
       const TextSpec('tags', 'Tags', hint: 'comma separated'),
+      RefSpec('projectId', 'DevDesk project (profitability)', EntityType.project, visibleWhen: (d) => d['transactionType'] != 'transfer'),
     ],
   ),
   EntityType.recurringTransaction: FormDefinition(
@@ -782,6 +783,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       DateSpec('startDate', 'Start'),
       DateSpec('targetDate', 'Target completion'),
       TextSpec('colorHex', 'Card colour', hint: '#0D9488'),
+      MoneySpec('budgetMinor', 'Budget', allowZero: true, helper: 'Compared with expenses tagged to this project'),
       RefSpec('goalId', 'Contributes to goal', EntityType.goal),
       RefSpec('clientId', 'Client (freelance)', EntityType.client),
       TextSpec('requirements', 'Features & requirements', lines: 6),

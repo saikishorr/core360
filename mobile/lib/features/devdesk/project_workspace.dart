@@ -7,6 +7,7 @@ import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/release.dart';
+import '../../core/domain/project_finance.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/domain/time_tracking.dart';
 import '../../core/entities/entity_types.dart';
@@ -235,6 +236,31 @@ class _Overview extends ConsumerWidget {
         StatTile(label: 'Open tasks', value: '${tasks.where(DevDeskMath.isOpenTask).length}', icon: Icons.task_alt_rounded, color: color),
         StatTile(label: 'Open bugs', value: '${bugs.open}', icon: Icons.bug_report_outlined, color: bugs.criticalOpen > 0 ? AppColors.danger : color, caption: bugs.criticalOpen > 0 ? '${bugs.criticalOpen} critical' : null),
       ]),
+      Builder(builder: (context) {
+        final money = projectMoney(s, p);
+        final f = money.finance;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SectionHeader('Money', action: 'Add expense', onAction: () => openEditor(context, EntityType.transaction, initial: {'transactionType': 'expense', 'projectId': p.id})),
+          if (money.isEmpty)
+            Text('No income, expenses or budget recorded. Tag FinTrack transactions with this project, or invoice a client.', style: text.bodySmall)
+          else
+            AppCard(
+              accent: f.overBudget ? AppColors.danger : color,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(
+                  '${MoneyFmt.format(f.incomeMinor)} income · ${MoneyFmt.format(f.expenseMinor)} expenses · ${f.profitMinor < 0 ? 'loss' : 'profit'} ${MoneyFmt.format(f.profitMinor.abs())}${f.marginPermille == null ? '' : ' (${f.marginPermille! / 10}% margin)'}',
+                ),
+                if (f.budgetMinor != null && f.budgetUsedPermille != null) ...[
+                  const SizedBox(height: Spacing.sm),
+                  ProgressLine(value: f.budgetUsedPermille! / 1000, color: f.overBudget ? AppColors.danger : color, label: 'Budget used'),
+                  Text('${f.budgetUsedPermille! ~/ 10}% of the ${MoneyFmt.format(f.budgetMinor!)} budget${f.overBudget ? ' – over budget' : ''}', style: text.bodySmall?.copyWith(color: f.overBudget ? AppColors.danger : null)),
+                ],
+                if (money.invoicedIncomeMinor > 0) Text('${MoneyFmt.format(money.invoicedIncomeMinor)} from invoice payments', style: text.bodySmall),
+                if (money.recurringInfraMonthlyMinor > 0) Text('Infrastructure commitments about ${MoneyFmt.format(money.recurringInfraMonthlyMinor)} a month (paid bills appear as expenses)', style: text.bodySmall),
+              ]),
+            ),
+        ]);
+      }),
       if (p.strOrNull('techStack') != null) ...[
         const SectionHeader('Technology stack'),
         Wrap(spacing: 6, runSpacing: 6, children: [for (final t in p.str('techStack').split(',').map((x) => x.trim()).where((x) => x.isNotEmpty)) Chip(label: Text(t), visualDensity: VisualDensity.compact)]),

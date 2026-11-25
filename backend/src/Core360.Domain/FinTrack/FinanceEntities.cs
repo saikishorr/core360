@@ -93,6 +93,9 @@ public sealed class Transaction : UserOwnedEntity
     public Guid? RecurringTransactionId { get; set; }
 
     /// <summary>Record that generated this transaction (e.g. SalaryRecord, Subscription, LoanPayment). Unique per user to prevent duplicates.</summary>
+    /// <summary>DevDesk project this income or expense belongs to (project profitability).</summary>
+    public Guid? ProjectId { get; set; }
+
     public string? SourceType { get; set; }
 
     public Guid? SourceId { get; set; }

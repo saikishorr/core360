@@ -104,6 +104,10 @@ public sealed class DevDeskController(DevDeskService devDesk) : ApiControllerBas
     [HttpGet("freelance")]
     public async Task<ActionResult<ApiResponse<FreelanceSummaryDto>>> Freelance(CancellationToken ct) => Ok(await devDesk.GetFreelanceAsync(ct));
 
+    /// <summary>Project profitability: invoiced and other income, tagged expenses, profit, margin, budget use and recurring infrastructure cost.</summary>
+    [HttpGet("projects/{id:guid}/finance")]
+    public async Task<ActionResult<ApiResponse<ProjectFinanceDto>>> ProjectFinance(Guid id, CancellationToken ct) => Ok(await devDesk.GetProjectFinanceAsync(id, ct));
+
     [HttpGet("releases/{id:guid}/changelog-draft")]
     public async Task<ActionResult<ApiResponse<ChangelogDraftDto>>> ChangelogDraft(Guid id, CancellationToken ct) =>
         Ok(await devDesk.GetChangelogDraftAsync(id, ct));
