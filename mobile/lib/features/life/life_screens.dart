@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../devdesk/time_screens.dart';
+import '../../core/domain/time_tracking.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/routine.dart';
@@ -367,6 +369,33 @@ class TaskDetailScreen extends ConsumerWidget {
               if (t['recurrenceRule'] != null) const Pill('Repeats', icon: Icons.repeat),
               if (blocked) const Pill('Waiting on dependencies', color: AppColors.warning, icon: Icons.link),
             ]),
+            if (t['projectId'] != null) ...[
+              const SizedBox(height: Spacing.sm),
+              Builder(builder: (context) {
+                final entries = s?[EntityType.devTimeEntry] ?? const <Json>[];
+                final actual = TimeTracking.taskActualMinutes(t, entries, AppTime.nowUtc());
+                final active = TimeTracking.active(entries);
+                return Row(children: [
+                  Expanded(
+                    child: Text(
+                      [
+                        if (t['estimatedMinutes'] != null) 'Estimated ${DateFmt.duration(t.integer('estimatedMinutes'))}',
+                        actual == null ? 'no time tracked' : 'actual ${DateFmt.duration(actual)}',
+                      ].join(' · '),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  if (active?['taskItemId'] == id)
+                    const Pill('Timer running', icon: Icons.timer_outlined, color: AppColors.info)
+                  else
+                    TextButton.icon(
+                      onPressed: () => startTimerFlow(context, ref.read(localStoreProvider), t['projectId'] as String, taskId: id),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Track time'),
+                    ),
+                ]);
+              }),
+            ],
             if (t.strOrNull('description') != null) Padding(padding: const EdgeInsets.only(top: Spacing.lg), child: Text(t.str('description'))),
             SectionHeader('Subtasks', action: 'Add', onAction: () => openEditor(context, EntityType.taskItem, initial: {'parentTaskId': id, 'priority': t['priority'], 'goalId': t['goalId'], 'projectId': t['projectId']})),
             if (subtasks.isNotEmpty) ProgressLine(value: TaskCalc.progress(subtasks), color: context.accentOf(AppModule.life), label: 'Subtask progress'),

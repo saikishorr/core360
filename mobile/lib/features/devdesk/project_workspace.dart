@@ -8,6 +8,7 @@ import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/release.dart';
 import '../../core/domain/snapshot.dart';
+import '../../core/domain/time_tracking.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
@@ -20,6 +21,7 @@ import '../documents/documents_screen.dart';
 import '../life/life_screens.dart';
 import 'bug_screens.dart';
 import 'deployment_screens.dart';
+import 'time_screens.dart';
 import 'release_screens.dart';
 import 'devdesk_hub.dart';
 
@@ -167,10 +169,15 @@ class _Overview extends ConsumerWidget {
     final envs = s[EntityType.projectEnvironment].where((e) => e['projectId'] == p.id).toList()
       ..sort((a, b) => const ['development', 'testing', 'staging', 'production'].indexOf(a.str('kind')).compareTo(const ['development', 'testing', 'staging', 'production'].indexOf(b.str('kind'))));
     final goal = s[EntityType.goal].where((g) => g.id == p['goalId']).firstOrNull;
+    final now = AppTime.nowUtc();
+    final entries = s[EntityType.devTimeEntry].where((e) => e['projectId'] == p.id).toList();
     final estimated = tasks.fold<int>(0, (a, t) => a + t.integer('estimatedMinutes'));
-    final actual = tasks.fold<int>(0, (a, t) => a + t.integer('actualMinutes'));
     final hasEstimates = tasks.any((t) => t['estimatedMinutes'] != null);
-    final hasActuals = tasks.any((t) => t['actualMinutes'] != null);
+    // Tracked sessions (incl. ones without a task) plus manual actuals of tasks that have no tracked time.
+    final tracked = TimeTracking.summarize(entries, now).totalMinutes;
+    final manualOnly = tasks.where((t) => !entries.any((e) => e['taskItemId'] == t.id)).fold<int>(0, (a, t) => a + t.integer('actualMinutes'));
+    final actual = tracked + manualOnly;
+    final hasActuals = entries.isNotEmpty || tasks.any((t) => t['actualMinutes'] != null);
 
     Widget link(String label, String key) => ListTile(
           contentPadding: EdgeInsets.zero,
@@ -188,6 +195,12 @@ class _Overview extends ConsumerWidget {
         );
 
     return ListView(padding: Spacing.page, children: [
+      ActiveTimerCard(snapshot: s),
+      Wrap(spacing: 8, children: [
+        ActionChip(avatar: const Icon(Icons.play_arrow_rounded, size: 18), label: const Text('Start timer'), onPressed: () => startTimerFlow(context, ref.read(localStoreProvider), p.id)),
+        ActionChip(avatar: const Icon(Icons.timer_outlined, size: 18), label: const Text('Time report'), onPressed: () => context.push('/dev/time?project=${p.id}')),
+      ]),
+      const SizedBox(height: Spacing.sm),
       AppCard(
         accent: color,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -401,6 +414,9 @@ class _DevTaskBoardState extends ConsumerState<DevTaskBoard> {
     final tasks = all.where((t) => t['status'] != 'archived' && (_kind == 'all' || t['kind'] == _kind)).toList()..sort(TaskCalc.compare);
     final text = Theme.of(context).textTheme;
 
+    final timeEntries = s[EntityType.devTimeEntry];
+    int? actualOf(Json t) => TimeTracking.taskActualMinutes(t, timeEntries, AppTime.nowUtc());
+
     Widget card(Json t) {
       final p = projects[t['projectId']];
       final subs = all.where((x) => x['parentTaskId'] == t.id).toList();
@@ -409,9 +425,9 @@ class _DevTaskBoardState extends ConsumerState<DevTaskBoard> {
         if (widget.showProject && p != null) p.str('name'),
         if (t.utc('dueAtUtc') != null) DateFmt.relative(t.utc('dueAtUtc')!),
         if (subs.isNotEmpty) '${subs.where((x) => x['status'] == 'done').length}/${subs.length} subtasks',
-        if (t['estimatedMinutes'] != null) 'est ${DateFmt.duration(t.integer('estimatedMinutes'))}${t['actualMinutes'] != null ? ' / ${DateFmt.duration(t.integer('actualMinutes'))}' : ''}',
+        if (t['estimatedMinutes'] != null) 'est ${DateFmt.duration(t.integer('estimatedMinutes'))}${actualOf(t) != null ? ' / ${DateFmt.duration(actualOf(t)!)}' : ''}',
       ].join(' · ');
-      final over = t['estimatedMinutes'] != null && t['actualMinutes'] != null && t.integer('actualMinutes') > t.integer('estimatedMinutes');
+      final over = t['estimatedMinutes'] != null && (actualOf(t) ?? 0) > t.integer('estimatedMinutes');
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(_kindIcons[t['kind']] ?? Icons.task_alt_rounded, size: 16, color: context.mutedText),

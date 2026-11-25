@@ -5,6 +5,7 @@ import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/release.dart';
 import '../../core/domain/snippets.dart';
+import '../../core/domain/time_tracking.dart';
 import '../../core/domain/safe_to_spend.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/forms/form_engine.dart';
@@ -858,6 +859,32 @@ final Map<EntityType, FormDefinition> entityForms = {
       const TextSpec('postDeployChecklist', 'Post-deployment verification', lines: 4, maxLength: 4000),
       const TextSpec('rollbackInstructions', 'Rollback instructions', lines: 4, maxLength: 20000),
       const TextSpec('notes', 'Notes (no passwords or keys)', lines: 3),
+    ],
+  ),
+  EntityType.devTimeEntry: FormDefinition(
+    title: 'time entry',
+    defaults: () => {'startedAtUtc': AppTime.isoUtc(AppTime.nowUtc().subtract(const Duration(hours: 1))), 'durationMinutes': 60, 'isBillable': false},
+    prepare: (d) => {...d, 'durationMinutes': d.integer('accumulatedSeconds') ~/ 60},
+    validate: (d) {
+      final start = d.utc('startedAtUtc');
+      final m = d.intOrNull('durationMinutes');
+      if (start == null || m == null) return const {};
+      final e = TimeTracking.manual(d.str('projectId'), null, start, m);
+      return {for (final x in TimeTracking.validate(e, AppTime.nowUtc()).entries) x.key == 'accumulatedSeconds' ? 'durationMinutes' : x.key: x.value};
+    },
+    beforeSave: (d) {
+      final start = d.utc('startedAtUtc')!;
+      final minutes = d.integer('durationMinutes');
+      final out = Json.of(d)..remove('durationMinutes');
+      return {...out, 'state': 'stopped', 'stoppedAtUtc': AppTime.isoUtc(start.add(Duration(minutes: minutes))), 'accumulatedSeconds': minutes * 60, 'lastResumedAtUtc': null, 'isManual': d['isManual'] ?? true};
+    },
+    fields: [
+      const RefSpec('projectId', 'Project', EntityType.project, required: true),
+      RefSpec('taskItemId', 'Task', EntityType.taskItem, filter: (r, form) => r['projectId'] == form['projectId']),
+      const DateTimeSpec('startedAtUtc', 'Started', required: true),
+      const IntSpec('durationMinutes', 'Duration', required: true, min: 1, max: 10080, suffix: 'min'),
+      const TextSpec('description', 'What did you work on?', lines: 2),
+      const BoolSpec('isBillable', 'Billable to a client'),
     ],
   ),
   EntityType.codeSnippet: FormDefinition(

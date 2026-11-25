@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/domain/time_tracking.dart';
 import '../../core/domain/adherence.dart';
 import '../../core/domain/capacity.dart';
 import '../../core/domain/calculators.dart';
@@ -71,6 +72,8 @@ final class PersonalReview {
     interviewsReached = changes.where((c) => c['toStage'] == 'interviewScheduled').map((c) => c['jobApplicationId']).toSet().length;
     offers = changes.where((c) => c['toStage'] == 'offerReceived').length;
     projectTasksDone = tasks.where((t) => t['projectId'] != null && inRange(t.utc('completedAtUtc'))).length;
+    final sessions = s[EntityType.devTimeEntry].where((e) => inRange(e.utc('startedAtUtc')));
+    devMinutes = sessions.isEmpty ? null : TimeTracking.summarize(sessions, AppTime.nowUtc()).totalMinutes;
     releases = s[EntityType.projectRelease].where((r) => dateIn(r.date('releasedOn'))).length;
     achievements = s[EntityType.workJournalEntry].where((e) => e['entryType'] == 'achievement' && dateIn(e.date('date'))).map((e) => e.str('title')).toList();
 
@@ -105,6 +108,9 @@ final class PersonalReview {
   late final int interviewsReached;
   late final int offers;
   late final int projectTasksDone;
+
+  /// Tracked development time; null when nothing was tracked (no data, not zero).
+  late final int? devMinutes;
   late final int releases;
   late final List<String> achievements;
   int income = 0;
@@ -196,6 +202,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ('Reached interview', r.applicationsSent == 0 ? '${r.interviewsReached}' : '${r.interviewsReached} (${(r.interviewsReached / r.applicationsSent * 100).round()}%)'),
               ('Offers', '${r.offers}'),
               ('Project tasks done', '${r.projectTasksDone}'),
+              ('Development hours', r.devMinutes == null ? 'Not tracked' : DateFmt.duration(r.devMinutes!)),
               ('Releases', '${r.releases}'),
             ]),
             _section(context, 'Finance', AppModule.finance, [

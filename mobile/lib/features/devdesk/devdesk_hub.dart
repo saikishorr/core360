@@ -10,6 +10,7 @@ import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/release.dart';
 import '../../core/domain/snapshot.dart';
+import '../../core/domain/time_tracking.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
@@ -23,6 +24,7 @@ import 'knowledge_screens.dart';
 import 'project_workspace.dart';
 import 'deployment_screens.dart';
 import 'release_screens.dart';
+import 'time_screens.dart';
 import 'snippet_screens.dart';
 
 final devDeskRoutes = <RouteBase>[
@@ -31,11 +33,13 @@ final devDeskRoutes = <RouteBase>[
   ...bugRoutes,
   ...releaseRoutes,
   ...deploymentRoutes,
+  ...timeRoutes,
   ...snippetRoutes,
   ...knowledgeRoutes,
 ];
 
 enum DevSection {
+  timer('Timer & development hours', Icons.timer_outlined),
   overview('Overview', Icons.dashboard_outlined),
   pipeline('Workflow pipeline', Icons.view_kanban_outlined),
   deadlines('Upcoming deadlines', Icons.event_outlined),
@@ -225,6 +229,25 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
             HubTile(icon: Icons.code_rounded, label: 'Snippet library', caption: '${s[EntityType.codeSnippet].length} snippets', color: c, onTap: () => context.push('/dev/snippets')),
             HubTile(icon: Icons.menu_book_outlined, label: 'Knowledge base', caption: '${s[EntityType.note].where((x) => x['kind'] == 'knowledge').length} entries', color: c, onTap: () => context.push('/dev/knowledge')),
           ]),
+        ];
+      case DevSection.timer:
+        final entries = s[EntityType.devTimeEntry].where((e) => _projectId == null || e['projectId'] == _projectId);
+        final today = AppTime.today();
+        final weekStart = AppTime.startOfDayUtc(today.subtract(Duration(days: today.weekday - 1)));
+        final week = TimeTracking.summarize(entries.where((e) => !(e.utc('startedAtUtc')?.isBefore(weekStart) ?? true)), AppTime.nowUtc());
+        return [
+          const SizedBox(height: Spacing.md),
+          ActiveTimerCard(snapshot: s),
+          AppCard(
+            onTap: () => context.push('/dev/time$q'),
+            child: Row(children: [
+              Icon(Icons.timer_outlined, color: c),
+              const SizedBox(width: Spacing.md),
+              Expanded(child: Text(week.entries == 0 ? 'No development time tracked this week' : '${DateFmt.duration(week.totalMinutes)} this week · ${week.byProject.length} project(s)', style: text.bodyMedium)),
+              if (TimeTracking.active(s[EntityType.devTimeEntry]) == null)
+                TextButton.icon(onPressed: () => pickAndStartTimer(context, ref.read(localStoreProvider), s), icon: const Icon(Icons.play_arrow_rounded), label: const Text('Start')),
+            ]),
+          ),
         ];
       case DevSection.pipeline:
         final total = sum.tasksByStage.values.fold(0, (a, b) => a + b);

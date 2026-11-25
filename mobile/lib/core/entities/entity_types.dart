@@ -59,6 +59,7 @@ enum EntityType {
 
   devIssue('DevIssue', AppModule.dev, 'Bug', ['title', 'description', 'errorLog', 'rootCause', 'resolution', 'tags', 'affectedVersion', 'fixedVersion'], 'reportedAtUtc'),
   deployment('Deployment', AppModule.dev, 'Deployment', ['versionName', 'branch', 'commitRef', 'releaseNotes', 'notes'], 'scheduledAtUtc'),
+  devTimeEntry('DevTimeEntry', AppModule.dev, 'Time entry', ['description'], 'startedAtUtc'),
   codeSnippet('CodeSnippet', AppModule.dev, 'Snippet', ['title', 'description', 'language', 'category', 'tags', 'usageExample'], 'title'),
   snippetFile('SnippetFile', AppModule.dev, 'Snippet file', ['fileName', 'content'], 'sortOrder'),
   snippetRevision('SnippetRevision', AppModule.dev, 'Snippet version', [], 'capturedAtUtc'),

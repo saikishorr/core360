@@ -44,6 +44,7 @@ const Map<EntityType, String> _parentField = {
   EntityType.projectEnvironment: 'projectId',
   EntityType.devIssue: 'projectId',
   EntityType.deployment: 'projectId',
+  EntityType.devTimeEntry: 'projectId',
   EntityType.snippetFile: 'snippetId',
   EntityType.snippetRevision: 'snippetFileId',
 };
