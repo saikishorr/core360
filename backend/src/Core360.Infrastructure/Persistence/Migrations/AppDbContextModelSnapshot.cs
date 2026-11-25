@@ -766,6 +766,9 @@ namespace Core360.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20000)
                         .HasColumnType("character varying(20000)");
 
+                    b.Property<bool>("ShowInPortfolio")
+                        .HasColumnType("boolean");
+
                     b.Property<DateOnly?>("StartDate")
                         .HasColumnType("date");
 

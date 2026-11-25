@@ -29,6 +29,7 @@ import 'freelance_screens.dart';
 import 'infra_screens.dart';
 import 'monitor_screens.dart';
 import 'bug_screens.dart';
+import 'career_links_screens.dart';
 import 'knowledge_screens.dart';
 import 'project_workspace.dart';
 import 'deployment_screens.dart';
@@ -49,6 +50,7 @@ final devDeskRoutes = <RouteBase>[
   ...infraRoutes,
   ...monitorRoutes,
   ...freelanceRoutes,
+  ...careerLinkRoutes,
   ...snippetRoutes,
   ...knowledgeRoutes,
 ];

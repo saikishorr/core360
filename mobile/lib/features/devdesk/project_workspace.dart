@@ -21,6 +21,7 @@ import '../common/entity_list_screen.dart';
 import '../documents/documents_screen.dart';
 import '../life/life_screens.dart';
 import 'bug_screens.dart';
+import 'career_links_screens.dart';
 import 'deployment_screens.dart';
 import 'time_screens.dart';
 import 'release_screens.dart';
@@ -290,6 +291,7 @@ class _Overview extends ConsumerWidget {
           onChanged: (v) => ref.read(localStoreProvider).save(EntityType.projectMilestone, {...m, 'isCompleted': v == true, 'completedAtUtc': v == true ? AppTime.isoUtc(AppTime.nowUtc()) : null}),
           secondary: IconButton(tooltip: 'Edit milestone', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => openEditor(context, EntityType.projectMilestone, id: m.id)),
         ),
+      CareerSuggestionsSection(project: p, snapshot: s),
       if (goal != null) ...[
         const SectionHeader('Personal goal'),
         RecordTile(leading: Icon(Icons.emoji_events_outlined, color: context.accentOf(AppModule.life)), title: goal.str('title'), onTap: () => context.push('/life/goals/${goal.id}')),

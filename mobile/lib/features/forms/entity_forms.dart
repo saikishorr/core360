@@ -786,6 +786,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       MoneySpec('budgetMinor', 'Budget', allowZero: true, helper: 'Compared with expenses tagged to this project'),
       RefSpec('goalId', 'Contributes to goal', EntityType.goal),
       RefSpec('clientId', 'Client (freelance)', EntityType.client),
+      BoolSpec('showInPortfolio', 'Show in my portfolio'),
       TextSpec('requirements', 'Features & requirements', lines: 6),
       TextSpec('developmentNotes', 'Development notes', lines: 6),
     ],

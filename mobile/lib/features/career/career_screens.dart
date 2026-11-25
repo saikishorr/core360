@@ -78,6 +78,7 @@ class CareerHubScreen extends ConsumerWidget {
       ('Learning roadmaps', Icons.route_outlined, '/career/roadmaps', '${s?[EntityType.learningRoadmap].length ?? 0} roadmaps'),
       ('Study sessions', Icons.timer_outlined, '/career/study', 'Log learning time'),
       ('Revision', Icons.style_outlined, '/career/revision', s == null ? 'Decks, exams, PYQs' : '${Revision.dueCount(s, AppTime.today())} due today'),
+      ('Portfolio', Icons.collections_bookmark_outlined, '/career/portfolio', '${s?[EntityType.project].where((p) => p['showInPortfolio'] == true).length ?? 0} project(s)'),
       ('Projects (DevDesk)', Icons.code_rounded, '/dev/projects', '${s?[EntityType.project].where((p) => p['status'] == 'active').length ?? 0} active'),
       ('Work journal', Icons.edit_note_rounded, '/career/journal', 'Achievements & reviews'),
       ('Employment & salary', Icons.badge_outlined, '/career/employment', current == null ? 'Add your job' : current.str('role')),

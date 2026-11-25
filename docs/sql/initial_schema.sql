@@ -4706,5 +4706,20 @@ BEGIN
     VALUES ('20261125100618_ProjectFinance', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125101143_Portfolio') THEN
+    ALTER TABLE projects ADD "ShowInPortfolio" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125101143_Portfolio') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125101143_Portfolio', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

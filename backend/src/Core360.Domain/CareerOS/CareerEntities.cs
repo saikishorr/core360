@@ -258,6 +258,9 @@ public sealed class Project : UserOwnedEntity
 
     /// <summary>Planned spend for the project (minor units); compared with expenses tagged to it.</summary>
     public long? BudgetMinor { get; set; }
+
+    /// <summary>Listed in the CareerOS portfolio.</summary>
+    public bool ShowInPortfolio { get; set; }
 }
 
 public sealed class ProjectMilestone : UserOwnedEntity
