@@ -11,6 +11,7 @@ enum EntityType {
   planningProfile('PlanningProfile', AppModule.life, 'Planning profile', ['notes'], 'updatedAtUtc'),
   goal('Goal', AppModule.life, 'Goal', ['title', 'description'], 'targetDate'),
   goalMilestone('GoalMilestone', AppModule.life, 'Milestone', ['title'], 'dueDate'),
+  commitment('Commitment', AppModule.life, 'Commitment', ['name', 'notes'], 'sortOrder'),
   shiftTemplate('ShiftTemplate', AppModule.life, 'Shift template', ['name'], 'startTime'),
   workShift('WorkShift', AppModule.life, 'Shift', ['notes'], 'startUtc'),
   routineTemplate('RoutineTemplate', AppModule.life, 'Routine', ['name', 'notes'], 'name'),

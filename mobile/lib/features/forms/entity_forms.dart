@@ -13,6 +13,8 @@ const taskStatuses = ['todo', 'inProgress', 'blocked', 'done', 'archived'];
 const recurrencePresets = {'FREQ=DAILY': 'Every day', 'FREQ=WEEKLY': 'Every week', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR': 'Every weekday', 'FREQ=MONTHLY': 'Every month', 'FREQ=YEARLY': 'Every year'};
 const applicationStages = ['saved', 'applied', 'shortlisted', 'interviewScheduled', 'interviewCompleted', 'offerReceived', 'accepted', 'rejected', 'withdrawn'];
 
+const _commitmentRef = RefSpec('commitmentId', 'Counts towards commitment (optional)', EntityType.commitment);
+
 Json _planningDefaults() => {'sleepTargetMinutes': 480};
 
 String _today() => AppTime.isoDate(AppTime.today());
@@ -40,6 +42,33 @@ String _hm(DateTime utc) {
 /// Editor definitions for every user-editable entity.
 final Map<EntityType, FormDefinition> entityForms = {
   // ------------------------------------------------------------------ LifeOS
+  EntityType.commitment: FormDefinition(
+    title: 'commitment',
+    defaults: () => {'kind': 'learning', 'weeklyMinutes': 300, 'isActive': true, 'sortOrder': 0},
+    prepare: (d) {
+      d['_hours'] = d.integer('weeklyMinutes') / 60;
+      return d;
+    },
+    beforeSave: (d) {
+      final h = d.remove('_hours');
+      if (h is num) d['weeklyMinutes'] = (h * 60).round();
+      return d;
+    },
+    validate: (d) => (d['_hours'] is num && ((d['_hours'] as num) < 0 || (d['_hours'] as num) > 168)) ? {'_hours': 'Between 0 and 168 hours'} : {},
+    fields: [
+      const TextSpec('name', 'Name', required: true, maxLength: 200, hint: 'e.g. Bank exam prep, Job search, Gym'),
+      const EnumSpec('kind', 'Kind', ['examPrep', 'jobPrep', 'fitness', 'project', 'learning', 'other'],
+          labels: {'examPrep': 'Exam prep', 'jobPrep': 'Job prep', 'fitness': 'Fitness', 'project': 'Project', 'learning': 'Learning', 'other': 'Other'}),
+      const DecimalSpec('_hours', 'Hours per week', suffix: 'h', required: true),
+      const RefSpec('roadmapId', 'Counts study on roadmap (optional)', EntityType.learningRoadmap),
+      const RefSpec('skillId', 'Counts study on skill (optional)', EntityType.skill),
+      const RefSpec('projectId', 'Counts done tasks of project (optional)', EntityType.project),
+      const RefSpec('goalId', 'Goal (optional)', EntityType.goal),
+      const IntSpec('sortOrder', 'Order', min: 0, max: 1000),
+      const BoolSpec('isActive', 'Active'),
+      const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
   EntityType.planningProfile: const FormDefinition(
     title: 'planning settings',
     defaults: _planningDefaults,
@@ -68,6 +97,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       RefSpec('parentTaskId', 'Parent task (makes this a subtask)', EntityType.taskItem, filter: (r, _) => TaskCalc.isOpen(r)),
       const RefSpec('goalId', 'Goal', EntityType.goal),
       const RefSpec('projectId', 'Project', EntityType.project),
+      _commitmentRef,
     ],
   ),
   EntityType.calendarEvent: FormDefinition(
@@ -162,6 +192,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       const IntSpec('reminderMinutesBefore', 'Reminder (optional)', min: 0, max: 1440, suffix: 'min before'),
       const IntSpec('sortOrder', 'Order', min: 0, max: 1000),
       const BoolSpec('isActive', 'Active'),
+      _commitmentRef,
     ],
   ),
   EntityType.workShift: FormDefinition(
@@ -598,6 +629,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       const RefSpec('roadmapId', 'Roadmap', EntityType.learningRoadmap),
       RefSpec('topicId', 'Topic', EntityType.roadmapTopic, filter: (r, f) => f['roadmapId'] == null || r['roadmapId'] == f['roadmapId']),
       const RefSpec('skillId', 'Skill', EntityType.skill),
+      _commitmentRef,
       const TextSpec('notes', 'What did you learn?', lines: 3),
     ],
   ),

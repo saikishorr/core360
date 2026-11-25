@@ -1,6 +1,6 @@
 # Progress – Concepts (Batch A: sleep debt & forecast, capacity, revision, safe-to-spend · Batch B later)
 
-Next step: A2.3 – device: Commitment entity type + form (CommitmentId fields on study session / routine item / task forms), capacity.dart with the same vectors, tests.
+Next step: A2.4 – device: capacity planner screen (allocated vs free, overcommit warning, commitments list), dashboard card, weekly review section, widget test.
 
 Resume with: `continue — read PROGRESS_CONCEPTS.md and resume from "Next step".`
 Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per ticked sub-task.
@@ -25,7 +25,7 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 ### A2. Weekly capacity planner
 - [x] A2.1 Server: `Commitment` entity, `CommitmentId` on StudySession/RoutineItem/TaskItem, `CapacityCalculator` + unit tests (capacity maths, overnight shifts across week boundary, overcommit threshold)
 - [x] A2.2 Server: migration `Commitments`, `GET /dashboard/capacity`, integration tests, schema SQL
-- [ ] A2.3 Device: entity + form + `capacity.dart` (same vectors) + tests
+- [x] A2.3 Device: entity + form + `capacity.dart` (same vectors) + tests
 - [ ] A2.4 Device: capacity planner screen (allocated vs free, overcommit warning), dashboard card, weekly review section, widget test
 
 ### A3. Revision engine
@@ -60,3 +60,4 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 - A1.4 ✅ features/shiftwork/forecast_screens.dart (ForecastCard, /forecast screen with reasons + how it works), DashWidget.forecast, Settings → Planning settings, opt-in NotifyCategory.forecast (90 min before shifts in the next 36 h). flutter 83/83, analyze clean.
 - A2.1 ✅ `Commitment` entity (+ validator), `CommitmentId` on StudySession/RoutineItem/TaskItem (FKs), `CapacityCalculator` (Compute, StatusOf, Actuals) in Domain/Common/CapacityServices.cs, CapacityTests (7). Weeks start Monday on both sides.
 - A2.2 ✅ Migration `Commitments`, `GET /dashboard/capacity?weekStart=` (ShiftWorkService.GetCapacityAsync), CapacityApiTests (2, incl. foreign roadmap rejected), schema SQL regenerated (59 tables).
+- A2.3 ✅ EntityType.commitment + form (hours/week ↔ weeklyMinutes), commitmentId on study session/routine item/task forms, core/domain/capacity.dart (compute, statusOf, actuals, forWeek), test/capacity_test.dart (5, same vectors).
