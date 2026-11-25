@@ -1,3 +1,4 @@
+import '../domain/infra.dart';
 import '../db/local_store.dart';
 import '../domain/calculators.dart';
 import '../domain/forecast.dart';
@@ -24,7 +25,8 @@ enum NotifyCategory {
   energy('Energy check-in prompts (shift start, mid-shift, end)'),
   closeOut('Shift close-out reminder'),
   forecast('Pre-shift energy forecast'),
-  deployment('Scheduled deployments');
+  deployment('Scheduled deployments'),
+  infrastructure('Domain, SSL, hosting renewals and backups');
 
   /// Categories that stay off until the user switches them on.
   static const optInOnly = {energy, closeOut, forecast};
@@ -151,6 +153,22 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
     add('task-reminder-${t.id}', t.str('title'), 'Task reminder', t.utc('reminderAtUtc'), NotifyCategory.taskDeadline);
     final due = t.utc('dueAtUtc');
     add('task-due-${t.id}', 'Due soon: ${t.str('title')}', 'Due ${due == null ? '' : DateFmt.relative(due)}', due?.subtract(Duration(minutes: prefs.taskLeadMinutes)), NotifyCategory.taskDeadline);
+  }
+  for (final a in data[EntityType.infraAsset] ?? const <Json>[]) {
+    final renewal = a.date('renewalDate');
+    if ((a['status'] ?? 'active') != 'active' || renewal == null) continue;
+    final lead = a.intOrNull('reminderDaysBefore') ?? 30;
+    final ssl = a['kind'] == 'sslCertificate';
+    final title = '${a.str('name')} ${ssl ? 'certificate expires' : 'renews'} ${DateFmt.shortDate(renewal)}';
+    final body = a['autoRenew'] == true ? 'Set to auto-renew – check the payment method' : (ssl ? 'Renew the certificate before it expires' : 'Renew it before the date');
+    add('infra-${a.id}-lead', title, body, atLocal(renewal.subtract(Duration(days: lead)), 9), NotifyCategory.infrastructure, route: '/dev/infra/${a.id}');
+    if (lead > 3) add('infra-${a.id}-3d', title, body, atLocal(renewal.subtract(const Duration(days: 3)), 9), NotifyCategory.infrastructure, route: '/dev/infra/${a.id}');
+  }
+  for (final b in data[EntityType.backupSchedule] ?? const <Json>[]) {
+    if (b['isActive'] == false) continue;
+    final next = InfraMath.nextBackupDue(b.date('lastSucceededOn'), b['frequency'] as String? ?? 'daily');
+    if (next == null) continue;
+    add('backup-${b.id}', 'Backup due: ${b.str('name')}', 'Mark it done in DevDesk → Infrastructure once it succeeded', atLocal(next.add(const Duration(days: 1)), 10), NotifyCategory.infrastructure, route: '/dev/infra');
   }
   for (final d in data[EntityType.deployment] ?? const <Json>[]) {
     if ((d['status'] ?? 'planned') != 'planned') continue;

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
+import '../../core/domain/infra.dart';
 import '../../core/domain/release.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/domain/time_tracking.dart';
@@ -22,6 +23,7 @@ import '../shell/app_shell.dart';
 import 'analytics_screen.dart';
 import 'api_screens.dart';
 import 'db_screens.dart';
+import 'infra_screens.dart';
 import 'bug_screens.dart';
 import 'knowledge_screens.dart';
 import 'project_workspace.dart';
@@ -40,6 +42,7 @@ final devDeskRoutes = <RouteBase>[
   ...analyticsRoutes,
   ...apiRoutes,
   ...dbRoutes,
+  ...infraRoutes,
   ...snippetRoutes,
   ...knowledgeRoutes,
 ];
@@ -53,6 +56,7 @@ enum DevSection {
   projects('Projects', Icons.folder_copy_outlined),
   releases('Releases', Icons.new_releases_outlined),
   deployments('Deployments', Icons.rocket_launch_outlined),
+  renewals('Expiring domains, SSL & renewals', Icons.event_repeat_rounded),
   notes('Recent technical notes', Icons.menu_book_outlined),
   quickActions('Quick actions', Icons.bolt_outlined);
 
@@ -235,6 +239,7 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
             HubTile(icon: Icons.code_rounded, label: 'Snippet library', caption: '${s[EntityType.codeSnippet].length} snippets', color: c, onTap: () => context.push('/dev/snippets')),
             HubTile(icon: Icons.api_rounded, label: 'API workspace', caption: '${s[EntityType.apiRequest].length} saved request(s)', color: c, onTap: () => context.push('/dev/api')),
             HubTile(icon: Icons.storage_rounded, label: 'Databases', caption: '${s[EntityType.databaseInstance].length} documented · ${s[EntityType.savedQuery].length} queries', color: c, onTap: () => context.push('/dev/databases')),
+            HubTile(icon: Icons.dns_outlined, label: 'Infrastructure', caption: '${s[EntityType.infraAsset].length} item(s)', color: c, onTap: () => context.push('/dev/infra')),
             HubTile(icon: Icons.insights_outlined, label: 'Analytics', caption: 'Progress, bugs, releases, time', color: c, onTap: () => context.push('/dev/analytics$q')),
             HubTile(icon: Icons.timer_outlined, label: 'Development time', caption: 'Timer and reports', color: c, onTap: () => context.push('/dev/time$q')),
             HubTile(icon: Icons.menu_book_outlined, label: 'Knowledge base', caption: '${s[EntityType.note].where((x) => x['kind'] == 'knowledge').length} entries', color: c, onTap: () => context.push('/dev/knowledge')),
@@ -361,6 +366,21 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
             ),
           ),
           for (final d in [...scheduled.take(3), ...recent.take(3)]) DeploymentTile(deployment: d, snapshot: s),
+        ];
+      case DevSection.renewals:
+        final due = upcomingRenewals(s[EntityType.infraAsset].where((a) => _projectId == null || a['projectId'] == _projectId), AppTime.today());
+        final backupsDue = s[EntityType.backupSchedule].where((b) => b['isActive'] != false && InfraMath.backupOverdue(b.date('lastSucceededOn'), b.str('frequency', 'daily'), AppTime.today())).length;
+        if (due.isEmpty && backupsDue == 0) return const [];
+        return [
+          SectionHeader('Renewals & backups', action: 'Infrastructure', onAction: () => context.push('/dev/infra')),
+          for (final (a, days, state) in due.take(5))
+            RecordTile(
+              leading: Icon(infraIcon(a['kind'] as String?), color: renewalColor(state)),
+              title: a.str('name'),
+              subtitle: renewalLabel(days, state, ssl: a['kind'] == 'sslCertificate'),
+              onTap: () => context.push('/dev/infra/${a.id}'),
+            ),
+          if (backupsDue > 0) RecordTile(leading: const Icon(Icons.backup_outlined, color: AppColors.warning), title: '$backupsDue backup(s) overdue', onTap: () => context.push('/dev/infra')),
         ];
       case DevSection.notes:
         return [

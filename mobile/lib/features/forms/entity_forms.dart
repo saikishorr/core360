@@ -4,6 +4,7 @@ import '../../core/db/local_store.dart';
 import '../../core/domain/api_workspace.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/db_docs.dart';
+import '../../core/domain/infra.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/release.dart';
 import '../../core/domain/snippets.dart';
@@ -1022,6 +1023,62 @@ final Map<EntityType, FormDefinition> entityForms = {
       TextSpec('location', 'Location', hint: 's3://bucket/path (no credentials)'),
       IntSpec('sizeBytes', 'Size', min: 0, suffix: 'bytes'),
       TextSpec('notes', 'Notes', lines: 3),
+    ],
+  ),
+  EntityType.infraAsset: FormDefinition(
+    title: 'infrastructure item',
+    defaults: () => {'kind': 'domain', 'status': 'active', 'reminderDaysBefore': 30, 'autoRenew': false, 'currency': 'INR', 'cycle': 'yearly'},
+    validate: (d) => {
+      if (_hasCredentials(d['notes'] as String?) || _hasCredentials(d['endpoint'] as String?) || (d['notes'] as String? ?? '').contains('PRIVATE KEY-----'))
+        'notes': 'Remove passwords and keys – keep them in a password manager',
+    },
+    fields: [
+      const EnumSpec('kind', 'Type', infraKinds, labels: infraKindLabels),
+      const TextSpec('name', 'Name', required: true, hint: 'example.com, vps-1, *.example.com TLS'),
+      RefSpec('parentAssetId', 'Part of', EntityType.infraAsset, filter: (r, form) => r.id != form['id'] && (form['kind'] != 'subdomain' || r['kind'] == 'domain')),
+      const RefSpec('projectId', 'Project', EntityType.project),
+      const TextSpec('provider', 'Provider', hint: 'Registrar, host, CA'),
+      const TextSpec('plan', 'Plan'),
+      const TextSpec('region', 'Region'),
+      TextSpec('ipAddress', 'IP address', visibleWhen: (d) => const {'server', 'databaseServer', 'hosting'}.contains(d['kind'])),
+      const TextSpec('endpoint', 'Endpoint / panel URL', keyboard: TextInputType.url, maxLength: 2000),
+      const EnumSpec('environmentKind', 'Environment', ['development', 'testing', 'staging', 'production'], required: false),
+      const EnumSpec('status', 'Status', ['active', 'expired', 'cancelled']),
+      const DateSpec('renewalDate', 'Renewal / expiry date'),
+      const BoolSpec('autoRenew', 'Auto-renews'),
+      const IntSpec('reminderDaysBefore', 'Remind me', min: 0, max: 365, suffix: 'days before'),
+      const MoneySpec('costMinor', 'Cost per cycle'),
+      const EnumSpec('cycle', 'Billing cycle', renewalCycles, required: false, labels: renewalCycleLabels),
+      const TextSpec('notes', 'Notes (no passwords or keys)', lines: 3),
+    ],
+  ),
+  EntityType.dnsRecord: FormDefinition(
+    title: 'DNS record',
+    defaults: () => {'type': 'a', 'name': '@', 'ttl': 3600},
+    fields: [
+      RefSpec('domainAssetId', 'Domain', EntityType.infraAsset, required: true, filter: (r, _) => r['kind'] == 'domain' || r['kind'] == 'subdomain'),
+      const EnumSpec('type', 'Type', dnsTypes, labels: {'a': 'A', 'aaaa': 'AAAA', 'cname': 'CNAME', 'mx': 'MX', 'txt': 'TXT', 'ns': 'NS', 'srv': 'SRV', 'caa': 'CAA'}),
+      const TextSpec('name', 'Name', required: true, hint: '@, www, api'),
+      const TextSpec('value', 'Value', required: true, lines: 2),
+      const IntSpec('ttl', 'TTL', min: 0, suffix: 's'),
+      IntSpec('priority', 'Priority', min: 0, visibleWhen: (d) => d['type'] == 'mx' || d['type'] == 'srv'),
+      const TextSpec('notes', 'Notes'),
+    ],
+  ),
+  EntityType.backupSchedule: FormDefinition(
+    title: 'backup schedule',
+    defaults: () => {'frequency': 'daily', 'isActive': true, 'retentionDays': 14},
+    validate: (d) => _hasCredentials(d['location'] as String?) ? {'location': 'Remove credentials from the location'} : const {},
+    fields: [
+      const TextSpec('name', 'Name', required: true, hint: 'Nightly database backup'),
+      RefSpec('assetId', 'Server / service', EntityType.infraAsset, filter: (r, _) => r['kind'] != 'domain' && r['kind'] != 'subdomain' && r['kind'] != 'sslCertificate'),
+      const RefSpec('databaseId', 'Database', EntityType.databaseInstance),
+      const EnumSpec('frequency', 'Frequency', backupFrequencies),
+      const IntSpec('retentionDays', 'Keep for', min: 1, max: 3650, suffix: 'days'),
+      const TextSpec('location', 'Location', hint: 's3://bucket/path (no credentials)'),
+      const DateSpec('lastSucceededOn', 'Last successful backup'),
+      const BoolSpec('isActive', 'Active'),
+      const TextSpec('notes', 'Notes', lines: 2),
     ],
   ),
   EntityType.codeSnippet: FormDefinition(

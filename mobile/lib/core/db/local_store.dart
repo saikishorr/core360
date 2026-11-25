@@ -51,6 +51,7 @@ const Map<EntityType, String> _parentField = {
   EntityType.dbTable: 'databaseId',
   EntityType.dbColumn: 'tableId',
   EntityType.dbChangeRecord: 'databaseId',
+  EntityType.dnsRecord: 'domainAssetId',
   EntityType.snippetFile: 'snippetId',
   EntityType.snippetRevision: 'snippetFileId',
 };
