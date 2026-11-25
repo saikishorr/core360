@@ -1,6 +1,6 @@
 # Core360 – Database Schema
 
-* **Server:** PostgreSQL (tested with 17/18). Migrations: `backend/src/Core360.Infrastructure/Persistence/Migrations`. Generated idempotent SQL: [`docs/sql/initial_schema.sql`](docs/sql/initial_schema.sql) – **70 tables (+ `__ef_migrations_history`)**. Migrations: `InitialSchema`, `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts`, `PlanningAndForecast`, `Commitments`, `RevisionEngine`, `SafeToSpend`, `DevDeskFoundation`.
+* **Server:** PostgreSQL (tested with 17/18). Migrations: `backend/src/Core360.Infrastructure/Persistence/Migrations`. Generated idempotent SQL: [`docs/sql/initial_schema.sql`](docs/sql/initial_schema.sql) – **70 tables (+ `__ef_migrations_history`)**. Migrations: `InitialSchema`, `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts`, `PlanningAndForecast`, `Commitments`, `RevisionEngine`, `SafeToSpend`, `DevDeskFoundation`, `ReleaseManagement`.
 * **Device:** SQLite (Drift) encrypted with SQLite3MultipleCiphers – generic `records` table + `outbox` + `key_values` (see below).
 
 ## Conventions (all user-owned tables)
@@ -168,6 +168,7 @@ erDiagram
 ### DevDesk
 | Table | Key columns |
 |---|---|
+| `project_releases` (additions) | `Title`, `Status` (Planned/InProgress/Released/Cancelled, default Released), `ReleaseType`, `Changelog` (50 000), `BreakingChanges`, `KnownIssues`, `GitHubReleaseUrl`, `PublishedAtUtc`. |
 | `project_environments` | `ProjectId`, `Name`, `Kind` (Development/Testing/Staging/Production), `Url`, `Branch`, `Notes`, `SortOrder`. No credentials. |
 | `dev_issues` | `ProjectId`, `Title`, `Description`, `Severity`, `Priority`, `Status` (Open/Investigating/InProgress/Resolved/Verified/Reopened/Closed), `EnvironmentId` → project_environments, `EnvironmentText`, `AffectedVersion`, `FixedVersion`, `FixedInReleaseId` → project_releases, `StepsToReproduce`, `ExpectedBehavior`, `ActualBehavior`, `ErrorLog` (100 000), `RootCause`, `Resolution`, `RelatedRefs`, `Tags`, `TaskItemId` → task_items, `ReportedAtUtc`, `ResolvedAtUtc`, `ClosedAtUtc`. Index `(UserId, ProjectId, Status)`. Screenshots are `documents` with `LinkedEntityType = 'DevIssue'`. |
 | `code_snippets` | `Title`, `Description`, `Language`, `Category`, `Tags`, `IsFavorite`, `UsageExample`, `ProjectId`. |

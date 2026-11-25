@@ -1,6 +1,6 @@
 # Progress – DevDesk (developer workspace, 4th Core360 module)
 
-Next step: P2.1b – release management on the device (same maths and vectors, release form, release screen with draft → edit → publish).
+Next step: P2.2 – deployment tracking (Deployment entity: project, version/release, environment, branch, commit, scheduled/deployed time, status, release notes, migration/pre/post checklists, rollback instructions; history; reminders for scheduled deployments). Split into server/device like P2.1.
 
 Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
 Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
@@ -35,7 +35,7 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 
 ### Phase 2 – Development operations
 - [x] P2.1a Release management (server): `ProjectRelease` status/type/title/changelog/breaking changes/known issues/GitHub URL/published time, `SemVer` + `ChangelogBuilder` shared maths + unit tests, validator, migration `ReleaseManagement`, `GET /devdesk/releases/{id}/changelog-draft` (never saves), integration tests, schema SQL
-- [ ] P2.1b Release management (device): same maths (vectors), release form, release screen (linked tasks/bugs, assign unreleased completed work with confirmation, generate draft → edit → publish), tests
+- [x] P2.1b Release management (device): same maths (vectors), release form, release screen (linked tasks/bugs, assign unreleased completed work with confirmation, generate draft → edit → publish), tests
 - [ ] P2.2 Deployment tracking: `Deployment` entity with checklists, rollback notes, history; reminders for scheduled deployments
 - [ ] P2.3 Time tracking: `DevTimeEntry` with start/pause/resume/stop (single active timer), manual entries, estimate vs actual, reports
 - [ ] P2.4 GitHub (read-only): OAuth device flow, token in secure storage/server data protection, repos import, commits/branches/issues/PRs/releases/workflows with caching, pagination, rate limits – *needs a GitHub OAuth App client id from the user*
@@ -63,3 +63,4 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - P1.6 ✅ snippet_screens.dart (search incl. code, language/favourite filters, highlighted multi-file view, copy, secret masking, version history + restore), knowledge_screens.dart (search, type filter, Markdown view, [[links]] resolve/create, backlinks, attachments), core/widgets/code_view.dart + markdown_view.dart, core/domain/knowledge.dart, search routes for new types. devdesk_ui_test (7). flutter 124/124, analyze clean.
 - P1.7 ✅ CHANGELOG 0.5.0, API (DevDesk resources + /devdesk/summary), DATABASE_SCHEMA (70 tables, DevDesk section), ARCHITECTURE (DevDesk module), README, ROADMAP (DevDesk phases), DEVELOPMENT_PROGRESS (verification log + phase). App 0.5.0+5; dist/Core360-0.5.0-{universal,arm64-v8a,armeabi-v7a}.apk. Final: dotnet 77+44, flutter 124, analyze clean.
 - P2.1a ✅ ProjectRelease gains Title, Status (Planned/InProgress/Released/Cancelled, existing rows Released), ReleaseType, Changelog, BreakingChanges, KnownIssues, GitHubReleaseUrl, PublishedAtUtc; Common/ReleaseServices.cs (SemVersion parse/compare/next, ChangelogBuilder); ProjectReleaseValidator (semver when typed, unique version per project, published time follows status); GET /devdesk/releases/{id}/changelog-draft (read-only, unreleased completed tasks, suggested versions); migration ReleaseManagement applied locally; ReleaseTests (21 vectors), ReleaseApiTests. dotnet 98+45.
+- P2.1b ✅ core/domain/release.dart (SemVersion, ReleaseRules, ChangelogBuilder, ReleaseWork – same vectors), LocalStore normalises releases, release form (title/type/status/breaking/known issues/changelog/GitHub URL, semver check), release_screens.dart (/dev/releases/:id: linked/open tasks, fixed and affecting bugs, add unreleased completed work after confirmation, draft review dialog → save or publish, copy), New release menu with next versions, releases tab/dashboard/search open the release screen; docs updated. release_test (7). flutter 131/131, analyze clean.

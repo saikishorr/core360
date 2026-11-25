@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../domain/devdesk.dart';
 import '../domain/local_hooks.dart';
+import '../domain/release.dart';
 import '../entities/entity_types.dart';
 import '../theme/tokens.dart';
 import '../utils/formatters.dart';
@@ -166,6 +167,7 @@ class LocalStore {
       // Same derivations as the server validators (TaskItemValidator, DevIssueValidator), so offline edits match.
       if (type == EntityType.taskItem) DevWorkflow.apply(previous, data);
       if (type == EntityType.devIssue) IssueRules.normalize(data, now);
+      if (type == EntityType.projectRelease) ReleaseRules.normalize(data, now);
 
       if (existing != null && existing.isDeleted) {
         // Restoring a deleted record: an unsent delete is simply cancelled.

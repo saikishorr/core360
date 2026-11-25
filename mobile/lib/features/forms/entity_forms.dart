@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
+import '../../core/domain/release.dart';
 import '../../core/domain/snippets.dart';
 import '../../core/domain/safe_to_spend.dart';
 import '../../core/entities/entity_types.dart';
@@ -773,8 +774,24 @@ final Map<EntityType, FormDefinition> entityForms = {
   ),
   EntityType.projectRelease: FormDefinition(
     title: 'release',
-    defaults: () => {'releasedOn': _today()},
-    fields: const [RefSpec('projectId', 'Project', EntityType.project, required: true), TextSpec('versionName', 'Version', required: true, hint: 'v1.2.0'), DateSpec('releasedOn', 'Released on', required: true), TextSpec('notes', 'Release notes', lines: 5)],
+    defaults: () => {'releasedOn': _today(), 'status': 'planned'},
+    validate: (d) => {
+      if (d['releaseType'] != null && SemVersion.parse(d.str('versionName')) == null) 'versionName': 'Use a semantic version such as 1.4.0 or 2.0.0-beta.1',
+      if (d.strOrNull('gitHubReleaseUrl') != null && !RegExp(r'^https?://', caseSensitive: false).hasMatch(d.str('gitHubReleaseUrl'))) 'gitHubReleaseUrl': 'Must start with http:// or https://',
+    },
+    fields: const [
+      RefSpec('projectId', 'Project', EntityType.project, required: true),
+      TextSpec('versionName', 'Version', required: true, hint: '1.2.0'),
+      TextSpec('title', 'Release title', hint: 'Seat booking'),
+      EnumSpec('releaseType', 'Release type', releaseTypes, required: false, labels: releaseTypeLabels, helper: 'With a type the version must follow Semantic Versioning'),
+      EnumSpec('status', 'Status', releaseStatuses, labels: releaseStatusLabels),
+      DateSpec('releasedOn', 'Release date (planned or actual)', required: true),
+      TextSpec('notes', 'Release notes', lines: 4, maxLength: 20000),
+      TextSpec('breakingChanges', 'Breaking changes', lines: 3, maxLength: 4000, hint: 'one per line'),
+      TextSpec('knownIssues', 'Known issues', lines: 3, maxLength: 4000, hint: 'one per line'),
+      TextSpec('changelog', 'Changelog (Markdown)', lines: 10, maxLength: 50000, helper: 'Generate a draft from the release screen, then edit it here'),
+      TextSpec('gitHubReleaseUrl', 'GitHub release URL', keyboard: TextInputType.url, maxLength: 2000),
+    ],
   ),
   EntityType.projectEnvironment: FormDefinition(
     title: 'environment',

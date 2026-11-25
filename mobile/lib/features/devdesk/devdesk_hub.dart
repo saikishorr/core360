@@ -20,12 +20,14 @@ import '../shell/app_shell.dart';
 import 'bug_screens.dart';
 import 'knowledge_screens.dart';
 import 'project_workspace.dart';
+import 'release_screens.dart';
 import 'snippet_screens.dart';
 
 final devDeskRoutes = <RouteBase>[
   GoRoute(path: '/dev/customize', builder: (_, _) => const DevDeskCustomizeScreen()),
   ...projectWorkspaceRoutes,
   ...bugRoutes,
+  ...releaseRoutes,
   ...snippetRoutes,
   ...knowledgeRoutes,
 ];
@@ -298,7 +300,7 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
                 leading: Icon(label == 'Upcoming' ? Icons.schedule_rounded : Icons.new_releases_outlined, color: c),
                 title: '${project(r)} ${r.str('versionName')}',
                 subtitle: '$label · ${DateFmt.date(r.date('releasedOn')!)}',
-                onTap: () => context.push('/dev/projects/${r['projectId']}?tab=releases'),
+                onTap: () => context.push('/dev/releases/${r.id}'),
               ),
         ];
       case DevSection.notes:

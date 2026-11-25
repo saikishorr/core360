@@ -21,6 +21,7 @@ void openRecord(BuildContext context, EntityType type, Json r) {
     EntityType.learningRoadmap => '/career/roadmaps/$id',
     EntityType.project => '/dev/projects/$id',
     EntityType.devIssue => '/dev/bugs/$id',
+    EntityType.projectRelease => '/dev/releases/$id',
     EntityType.codeSnippet => '/dev/snippets/$id',
     EntityType.snippetFile => r['snippetId'] == null ? null : '/dev/snippets/${r['snippetId']}',
     EntityType.projectEnvironment => r['projectId'] == null ? null : '/dev/projects/${r['projectId']}',

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
+import '../../core/domain/release.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
@@ -18,6 +19,7 @@ import '../common/entity_list_screen.dart';
 import '../documents/documents_screen.dart';
 import '../life/life_screens.dart';
 import 'bug_screens.dart';
+import 'release_screens.dart';
 import 'devdesk_hub.dart';
 
 final projectWorkspaceRoutes = <RouteBase>[
@@ -272,10 +274,12 @@ class _Releases extends StatelessWidget {
         title: 'No releases yet',
         message: 'Record versions you ship – tasks and bug fixes can be linked to a release.',
         actionLabel: 'Add release',
-        onAction: () => openEditor(context, EntityType.projectRelease, initial: {'projectId': project.id}),
+        onAction: () => openEditor(context, EntityType.projectRelease, initial: {'projectId': project.id, 'versionName': SemVersion.next(project.strOrNull('currentVersion'), 'minor'), 'releaseType': 'minor'}),
       );
     }
     return ListView(padding: Spacing.page, children: [
+      Align(alignment: Alignment.centerLeft, child: NewReleaseButton(project: project, releases: releases)),
+      const SizedBox(height: Spacing.sm),
       for (final (i, r) in releases.indexed)
         IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -290,17 +294,19 @@ class _Releases extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: Spacing.md),
                 child: AppCard(
-                  onTap: () => openEditor(context, EntityType.projectRelease, id: r.id),
+                  onTap: () => context.push('/dev/releases/${r.id}'),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Expanded(child: Text(r.str('versionName'), style: Theme.of(context).textTheme.titleSmall)),
+                      Expanded(child: Text([r.str('versionName'), if (r.strOrNull('title') != null) r.str('title')].join(' – '), style: Theme.of(context).textTheme.titleSmall)),
+                      Pill(releaseStatusLabels[r['status'] ?? 'released'] ?? '', color: releaseStatusColor(r['status'] as String?)),
+                      const SizedBox(width: Spacing.sm),
                       Text(r.date('releasedOn')!.isAfter(today) ? 'Planned ${DateFmt.date(r.date('releasedOn')!)}' : DateFmt.date(r.date('releasedOn')!), style: Theme.of(context).textTheme.bodySmall),
                     ]),
                     Text(
                       '${s[EntityType.taskItem].where((t) => t['releaseId'] == r.id).length} task(s) · ${s[EntityType.devIssue].where((b) => b['fixedInReleaseId'] == r.id).length} bug fix(es)',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    if (r.strOrNull('notes') != null) ...[const SizedBox(height: Spacing.sm), MarkdownView(text: r.str('notes'))],
+                    if (r.strOrNull('notes') != null) ...[const SizedBox(height: Spacing.sm), Text(r.str('notes'), maxLines: 3, overflow: TextOverflow.ellipsis)],
                   ]),
                 ),
               ),
