@@ -1,0 +1,328 @@
+# Core360 – Personal ERP
+
+**Life, Wealth and Career in Sync.** An offline-first personal ERP for Android, with an optional self-hosted sync server, for people who want to run their tasks, shifts, money and career from one app.
+
+![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-3.14-0175C2?logo=dart&logoColor=white)
+![.NET](https://img.shields.io/badge/.NET-9-512BD4?logo=dotnet&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17%2B-4169E1?logo=postgresql&logoColor=white)
+![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
+
+## Overview
+
+Core360 joins three connected modules: **LifeOS** (time and wellbeing), **FinTrack** (money) and **CareerOS** (work and learning). It also has a customisable dashboard and a rule-based "Personal Intelligence Engine". The Flutter app stores everything in an encrypted on-device database and works fully offline, with no account needed. If you deploy the ASP.NET Core backend, you can sign in and sync across devices: every record is versioned, conflicts are detected, and you resolve them yourself instead of having changes overwritten silently.
+
+Version **0.3.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
+
+## Features
+
+### LifeOS
+
+- Tasks with subtasks, checklists, dependencies (cycle-checked), priorities, tags, recurrence rules and reminders, in list, Kanban and calendar views
+- Daily planner with time blocks; rotational and overnight shifts with templates, bulk rota scheduling, overtime, leave and holidays
+- A month calendar and agenda covering tasks, shifts, events, interviews, renewals, leave and holidays
+- Habits (streaks, consistency), health tracking (sleep, water, weight, workouts, meals, steps, mood), goals and milestones, notes and a journal
+- Recovery: a clean-day streak, daily check-in, SOS screen and a journal of urges and slips
+
+### For late, overnight and rotating shifts
+
+- **Shift-anchored routines:** plan sleep, meals, study and workouts relative to your shift start or end. When a shift moves, its plan moves too, but blocks you edited stay as you left them. You get a warning when two shifts leave too little time for sleep.
+- **Energy and sleep:** two-tap energy check-ins (optionally prompted during the shift), a post-shift sleep log pre-filled for you to confirm, and a weight-goal card with a projected date.
+- **Shift-end close-out:** about 30 seconds for expenses, payments to confirm, plan done/partly/skipped and energy. Plan adherence appears on the dashboard and in your reviews.
+- **Passive signals (Android, opt-in):** screen and unlock totals, phone-free stretches and a sleep estimate, distraction and study-app time in study blocks, steps, and workplace arrival and departure. Only daily totals are kept, on the phone unless you choose to sync them.
+- **Payment capture (Android, opt-in):** payment, bank, UPI and food-app notifications become draft transactions that you confirm, with meal suggestions, subscription suggestions and a payday checklist.
+
+### FinTrack (all amounts are exact integer paise)
+
+- Accounts (cash, bank, credit card, wallet, investment, custom) with derived balances
+- Income, expenses, transfers and adjustments with validation, plus recurring transactions that post automatically
+- Budgets with alert thresholds, savings goals with a savings-pace calculator, investments, loans and EMI (principal/interest split), subscriptions
+- Financial dashboard: savings rate, category breakdown, 6-month cash flow, net worth
+
+### CareerOS
+
+- Job application pipeline (9 stages, Kanban) with stage history
+- Interviews: scheduling one creates a prep task and a reminder and moves the application forward
+- Skills and gap analysis, learning roadmaps and study sessions, projects (milestones, releases), work journal with achievement summaries
+- Employment and salary history (linked to FinTrack), certifications with renewal reminders
+
+### Platform
+
+- Encrypted local database (SQLite3MultipleCiphers), PIN or biometric app lock with auto-lock
+- Offline sync: an outbox, push/pull with idempotent mutations, a conflict-resolution UI, and background sync through WorkManager
+- Global offline search; weekly, monthly and yearly reviews; exports to CSV, Excel, PDF and JSON; device backup and restore
+- Explainable insights (budget alerts, certification expiry, interview prep, overdue tasks and more). An insight changes data only after you approve it.
+- Document management with version history, plus attachments on tasks and job applications
+- Local notifications with quiet hours and snooze
+- Starter-file import for pre-filling your data from a JSON template
+- Android only: **Focus Shield**, a local DNS filter through `VpnService`, and home-screen widgets (*Today* with close-out, energy, phone-free and drafts lines; *Clean streak*)
+
+### Backend API
+
+- A generic, validated REST pipeline for 52 synchronisable entity types (`/api/v1/{resource}`)
+- JWT authentication with rotating refresh tokens and reuse detection, account lockout, rate limiting and an audit log
+- Data export and account deletion, a health check (`/health`) and Swagger/OpenAPI
+
+## Tech stack
+
+| Layer | Technologies |
+|---|---|
+| Mobile | Flutter 3.50, Dart 3.14, Riverpod 3, GoRouter, Drift + SQLite3MultipleCiphers, Dio, flutter_secure_storage, local_auth, fl_chart, flutter_local_notifications, WorkManager, home_widget, pdf, excel |
+| Android native | Kotlin (`FocusShieldVpnService`, home widgets); min SDK 24 (Android 7.0) |
+| Backend | ASP.NET Core 9 Web API (modular monolith: Domain / Application / Infrastructure / Api), EF Core 9, Npgsql, JWT bearer auth, Swashbuckle |
+| Database | PostgreSQL (server); encrypted SQLite (device) |
+| Testing | xUnit, ASP.NET Core `WebApplicationFactory` with SQLite in-memory, `flutter_test` |
+| DevOps | Docker (multi-stage, non-root), Docker Compose, GitHub Actions |
+| Hosting | Self-hosted Linux + Docker behind a TLS reverse proxy (Caddy or Nginx) |
+
+## Screenshots / demo
+
+> Add screenshots here (dashboard, tasks Kanban, finance dashboard, career pipeline).
+
+<!-- TODO: add screenshots. No public demo or live URL exists in the repository. -->
+
+## Getting started
+
+### Prerequisites
+
+| Tool | Version | Needed for |
+|---|---|---|
+| .NET SDK | 9.0 | Backend |
+| PostgreSQL | 17+ (CI uses 17; local development verified on 18) | Backend |
+| Flutter SDK | stable 3.50+ (Dart 3.14) | Mobile app |
+| Android SDK / Android Studio | current SDK, NDK installed | Android builds |
+| JDK | 17 (as used in CI) | Android builds |
+| Docker + Docker Compose | any recent version | Production deployment only |
+
+### 1. Clone
+
+```bash
+git clone <repository-url> core360   # TODO: add the repository URL
+cd core360
+```
+
+### 2. Backend (local)
+
+```bash
+cd backend
+
+# One-time: create a database and a dedicated role
+psql -U postgres -c "CREATE USER core360 WITH PASSWORD '<strong-password>';" \
+                 -c "CREATE DATABASE core360 OWNER core360;"
+
+# Store secrets in .NET user-secrets (never commit them)
+dotnet user-secrets --project src/Core360.Api set "ConnectionStrings:Core360" "Host=localhost;Port=5432;Database=core360;Username=core360;Password=<strong-password>"
+dotnet user-secrets --project src/Core360.Api set "Jwt:SigningKey" "$(openssl rand -base64 48)"
+
+dotnet restore
+dotnet run --project src/Core360.Api --urls http://0.0.0.0:5080
+```
+
+In Development, migrations are applied on startup and Swagger is available at <http://localhost:5080/swagger>. Uploaded documents are stored under `Storage:Root` (default `<app>/data/blobs`).
+
+### 3. Mobile
+
+```bash
+cd mobile
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs     # Drift code generation
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5080   # Android emulator → host machine
+```
+
+- Without `API_BASE_URL` the app still works. Choose **Start using Core360** (local-only mode), then sign in later to upload and sync your data.
+- You can also enter the server address on the sign-in screen. Non-local servers must use `https://`. Debug builds allow plain HTTP only to the emulator host or localhost.
+- The Android emulator needs the **Android Emulator Hypervisor Driver**, installed once as administrator from `<android-sdk>/extras/google/Android_Emulator_Hypervisor_Driver/silent_install.bat`.
+
+### Environment variables and configuration
+
+#### Backend (ASP.NET Core configuration)
+
+Set these with user-secrets locally, or as environment variables, where `__` stands for `:`. Defaults come from `appsettings.json`.
+
+| Key / env var | Purpose | Required | Default |
+|---|---|---|---|
+| `ConnectionStrings__Core360` | PostgreSQL connection string | **Yes** | – |
+| `Jwt__SigningKey` | HMAC-SHA256 signing key, at least 32 bytes (startup fails otherwise) | **Yes** | – |
+| `Jwt__Issuer` / `Jwt__Audience` | JWT issuer and audience | No | `core360` / `core360-clients` |
+| `Jwt__AccessTokenMinutes` / `Jwt__RefreshTokenDays` | Token lifetimes | No | `15` / `30` |
+| `Auth__MaxFailedLogins` / `Auth__LockoutMinutes` / `Auth__MinPasswordLength` | Lockout and password policy | No | `5` / `15` / `8` |
+| `RateLimits__AuthPerMinute` / `__HeavyPerMinute` / `__GlobalPerMinute` | Fixed-window rate limits | No | `10` / `30` / `600` |
+| `Database__MigrateOnStartup` | Apply EF migrations at startup | No | `false` (`true` in Development) |
+| `Swagger__Enabled` | Serve Swagger UI at `/swagger` | No | `false` (`true` in Development) |
+| `Storage__Root` | Directory for uploaded document files | No | `<app>/data/blobs` |
+| `Documents__MaxBytes` | Maximum upload size | No | `26214400` (25 MB) |
+| `CORE360_DESIGN_CONNECTION` | Connection string used only by `dotnet ef` design-time tooling | No | local placeholder |
+
+#### Docker Compose (`deploy/.env`, copied from [`deploy/.env.example`](deploy/.env.example))
+
+| Variable | Purpose | Required |
+|---|---|---|
+| `POSTGRES_PASSWORD` | Database password | **Yes** |
+| `JWT_SIGNING_KEY` | JWT signing key, at least 32 random bytes (`openssl rand -base64 48`) | **Yes** |
+| `POSTGRES_DB` / `POSTGRES_USER` | Database name and user (default `core360`) | No |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | JWT issuer and audience | No |
+| `MIGRATE_ON_STARTUP` | Apply migrations when the API starts (default `true`) | No |
+| `SWAGGER_ENABLED` | Expose Swagger in production (default `false`) | No |
+
+**Backup script (`deploy/backup.sh`)**: `BACKUP_DIR` (default `/var/backups/core360`) and `RETENTION_DAYS` (default `14`).
+
+#### Mobile (build-time `--dart-define`)
+
+| Define | Purpose | Required |
+|---|---|---|
+| `API_BASE_URL` | Default sync server URL | No. You can also set it on the sign-in screen, or skip it for local-only use. |
+
+**Android release signing**: `mobile/android/key.properties`, copied from [`key.properties.example`](mobile/android/key.properties.example) (git-ignored).
+
+## Usage
+
+- **First launch:** choose **Start using Core360** to work offline, or sign in or create an account against your own Core360 server. Local data is uploaded when you sign in later.
+- **Quick Add:** create tasks, transactions and other records from the bottom navigation bar.
+- **Pre-fill your data:** go to Settings → *Get the starter template*. Fill it in by hand, or with ChatGPT using [docs/templates/CHATGPT_STARTER_PROMPT.md](docs/templates/CHATGPT_STARTER_PROMPT.md). Then go to Settings → *Import my starter file*. Re-importing never creates duplicates.
+- **Insights:** suggestions explain their reasoning and change data only when you approve them.
+- **Focus Shield (Android):** go to Recovery → Focus Shield. It blocks adult sites in every app and can optionally block X/Twitter, Reddit and Tumblr. To keep it on, make it the *Always-on VPN* in system settings. Only one VPN can run at a time, so a VPN or proxy app switches it off, and you get a notification when that happens.
+- **Widgets (Android):** long-press the home screen → Widgets → Core360 → *Today* or *Clean streak*.
+- **Shift routines:** go to Life → Shift routines. Create a shift-day routine, and optionally an off-day routine, then add items such as "Sleep, 60 min after shift end, 7 h". Generated blocks appear in the planner.
+- **Close-out:** use the reminder (Settings → Notification preferences → *Shift close-out reminder*), the widget's *Close out today* button, or the dashboard's *Plan adherence* card.
+- **Passive signals and payment capture (Android):** go to Settings → Passive signals. Each signal explains what it reads and keeps before it asks for a permission. Everything is off until you turn it on, and you can view, export or delete the data there.
+
+**API example**: record an expense of ₹450.75. Money is always sent in integer minor units:
+
+```http
+POST /api/v1/transactions
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{ "transactionType": "expense", "amountMinor": 45075, "accountId": "…", "categoryId": "…",
+  "occurredAtUtc": "2026-03-10T07:15:00Z", "merchant": "Cafe", "paymentMethod": "upi" }
+```
+
+Every response uses the envelope `{ success, data, error, meta }`. Main route groups: `auth`, `account`, `{resource}`, `sync/push|pull`, `dashboard`, `finance/*`, `search`, `insights/refresh`, `documents/{id}/content`. The full reference is in [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
+
+### Supported Android versions
+
+The minimum is **Android 7.0 (API 24)**. Notes for older devices:
+
+- Let's Encrypt's ISRG Root X1 is bundled in the app, because Android 7.0 and 7.1.0 don't trust it natively.
+- 32-bit ARM phones (`armeabi-v7a`) are supported, including the encrypted SQLite library.
+- Biometric unlock uses the fingerprint sensor where one exists; otherwise use the PIN lock.
+- Notification permission prompts appear only on Android 13+.
+
+## Project structure
+
+```
+.
+├── backend/
+│   ├── Core360.sln
+│   ├── Dockerfile                 # multi-stage build, runs as non-root on :8080
+│   ├── src/
+│   │   ├── Core360.Domain/        # entities (LifeOS, FinTrack, CareerOS, Identity, Platform) + domain maths
+│   │   ├── Core360.Application/   # entity registry, validation, auth, sync, finance, search, intelligence, documents
+│   │   ├── Core360.Infrastructure/# EF Core DbContext + migrations, JWT, file-system blob store
+│   │   └── Core360.Api/           # Program.cs, controllers, middleware, appsettings
+│   └── tests/
+│       ├── Core360.UnitTests/         # domain calculators
+│       └── Core360.IntegrationTests/  # full HTTP pipeline on SQLite in-memory
+├── mobile/
+│   ├── lib/
+│   │   ├── core/                  # db (Drift), sync, auth, security, domain, entities, theme, widgets, router…
+│   │   └── features/              # dashboard, life, finance, career, insights, search, reports, recovery, settings…
+│   ├── android/                   # Gradle config, Kotlin (Focus Shield VPN, home widgets), key.properties.example
+│   ├── assets/starter/            # starter-file JSON template
+│   └── test/                      # domain, local store / sync, backup & export, widget tests
+├── deploy/
+│   ├── docker-compose.yml         # PostgreSQL 17 + API (bound to 127.0.0.1:8080)
+│   ├── .env.example
+│   └── backup.sh                  # nightly pg_dump + uploaded files, retention, integrity check
+├── docs/
+│   ├── sql/initial_schema.sql     # generated idempotent PostgreSQL schema
+│   └── templates/                 # ChatGPT starter-file prompt
+└── .github/workflows/ci.yml       # backend + mobile CI
+```
+
+Further reading: [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md) · [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) · [SECURITY.md](SECURITY.md) · [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) · [ROADMAP.md](ROADMAP.md) · [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) · [AGENTS.md](AGENTS.md)
+
+## Available scripts
+
+There is no npm or Makefile. The project uses the standard .NET and Flutter CLIs.
+
+| Command (working directory) | What it does |
+|---|---|
+| `dotnet build` (`backend/`) | Build the solution |
+| `dotnet test` (`backend/`) | Run unit and integration tests |
+| `dotnet run --project src/Core360.Api` (`backend/`) | Start the API |
+| `dotnet tool restore` (`backend/`) | Install the pinned `dotnet-ef` 9.0.10 local tool |
+| `dotnet tool run dotnet-ef migrations add <Name> -p src/Core360.Infrastructure -o Persistence/Migrations` (`backend/`) | Add an EF Core migration |
+| `dotnet tool run dotnet-ef migrations script -i -p src/Core360.Infrastructure -o ../docs/sql/initial_schema.sql` (`backend/`) | Regenerate the idempotent SQL schema script |
+| `dart run build_runner build --delete-conflicting-outputs` (`mobile/`) | Generate Drift database code |
+| `flutter analyze` (`mobile/`) | Static analysis (`flutter_lints`) |
+| `flutter test` (`mobile/`) | Run mobile tests |
+| `./gradlew :app:testDebugUnitTest` (`mobile/android/`) | Kotlin unit tests (signal processing, payment parsers) |
+| `flutter build apk --release` / `flutter build appbundle --release` (`mobile/`) | Build Android release artefacts |
+| `deploy/backup.sh` | Back up the database and uploaded files from the Compose stack |
+
+## Deployment
+
+### Backend (Linux + Docker)
+
+```bash
+cp deploy/.env.example deploy/.env      # set POSTGRES_PASSWORD and JWT_SIGNING_KEY
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+```
+
+- The API listens only on `127.0.0.1:8080`. Put Caddy or Nginx with TLS in front of it (for example `api.yourdomain.com`). Outside Development the API enables HSTS and HTTPS redirection and honours `X-Forwarded-*` headers.
+- Liveness check: `GET /health`. Probe it from the reverse proxy or an uptime monitor, because the runtime image ships without curl or wget.
+- PostgreSQL data and uploaded files live in the `db-data` and `blobs` Docker volumes.
+- Schedule backups with cron, for example `15 2 * * * /opt/core360/deploy/backup.sh >> /var/log/core360-backup.log 2>&1`. Test restores regularly. The restore command is in the script header.
+
+### Android release build
+
+1. Create a keystore:
+   ```bash
+   keytool -genkey -v -keystore mobile/android/core360-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias core360
+   ```
+2. Copy `mobile/android/key.properties.example` to `mobile/android/key.properties` and fill it in. Both files are git-ignored.
+3. Build:
+   ```bash
+   cd mobile
+   flutter build apk --release --dart-define=API_BASE_URL=https://api.yourdomain.com
+   flutter build appbundle --release --dart-define=API_BASE_URL=https://api.yourdomain.com
+   ```
+   Outputs: `build/app/outputs/flutter-apk/app-release.apk` and `build/app/outputs/bundle/release/app-release.aab`.
+
+### CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `main` and on pull requests:
+
+- **backend:** restore, build and test (Release), apply migrations against a PostgreSQL 17 service, then build the Docker image
+- **mobile:** `pub get`, code generation, `flutter analyze`, `flutter test`, then a release APK build
+
+## Testing
+
+```bash
+cd backend && dotnet test                     # unit + integration tests (SQLite in-memory, no database needed)
+cd mobile  && flutter analyze && flutter test --timeout 60s
+cd mobile/android && ./gradlew :app:testDebugUnitTest   # Kotlin (JAVA_HOME = Android Studio JBR)
+```
+
+Last recorded run (2026-11-25): backend 69/69 passed (34 unit, 35 integration), mobile 74/74 passed with the analyzer clean, and Kotlin 20/20 passed. The app hasn't been run on a physical device or emulator yet, so passive signals, notification capture, geofencing and widgets haven't been verified on a phone. The Docker build hasn't been run locally. [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) has the verification log and the remaining work.
+
+## Contributing
+
+1. Read [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md). AGENTS.md covers the architecture rules, such as how to add an entity on both server and device.
+2. Create a feature branch from `main`.
+3. Follow the key design rules:
+   - Money is integer minor units (`*Minor`), never floating point. Transfers are never income or expense.
+   - Timestamps are stored in UTC and shown in the user's time zone (default `Asia/Kolkata`).
+   - Every record is user-owned, versioned and soft-deleted. Nothing is silently overwritten during sync.
+   - Business maths and automation hooks must stay equivalent on server and device, with identical test vectors.
+4. Before you open a pull request, make sure `dotnet test` passes, `flutter analyze` reports no issues and `flutter test` passes. Update [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) and [CHANGELOG.md](CHANGELOG.md).
+5. Never commit secrets: `.env`, `key.properties`, keystores or `appsettings.Local.json`. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+Add a license. The repository doesn't contain a LICENSE file yet. <!-- TODO: choose and add a LICENSE -->
+
+## Author / contact
+
+Developed by **saikishorr**. <!-- TODO: verify the display name and add a preferred contact link (GitHub profile, website) -->

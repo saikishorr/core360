@@ -1,0 +1,240 @@
+import 'dart:math' as math;
+
+import '../db/local_store.dart';
+import '../utils/formatters.dart';
+import '../utils/json.dart';
+
+/// Device-side mirrors of the server's domain calculators so every figure is available offline.
+/// Keep in sync with backend/src/Core360.Domain/Common/DomainServices.cs (covered by unit tests on both sides).
+/// How much must be put aside to reach a savings target before a date (the target date itself is excluded).
+/// Mirrors the server's SavingsPlanCalculator; amounts are rounded up so the target is never missed.
+final class SavingsPace {
+  const SavingsPace(this.daysLeft, this.perDayMinor, this.perWeekMinor, this.perMonthMinor);
+
+  final int daysLeft;
+  final int perDayMinor;
+  final int perWeekMinor;
+  final int perMonthMinor;
+
+  /// Null when nothing remains to be saved or no days are left.
+  static SavingsPace? of(int remainingMinor, DateTime today, DateTime targetDate) {
+    final days = DateTime.utc(targetDate.year, targetDate.month, targetDate.day).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+    if (remainingMinor <= 0 || days <= 0) return null;
+    int ceilDiv(int a, int b) => (a + b - 1) ~/ b;
+    return SavingsPace(days, ceilDiv(remainingMinor, days), math.min(remainingMinor, ceilDiv(remainingMinor * 7, days)), math.min(remainingMinor, ceilDiv(remainingMinor * 365, days * 12)));
+  }
+}
+
+abstract final class ShiftCalc {
+  /// UTC interval for a shift starting on local [date]. End <= start means the shift ends the next day.
+  static (DateTime, DateTime) interval(DateTime date, String startHms, String endHms) {
+    final s = _parse(startHms);
+    final e = _parse(endHms);
+    final crosses = e.$1 * 60 + e.$2 <= s.$1 * 60 + s.$2;
+    final endDate = crosses ? date.add(const Duration(days: 1)) : date;
+    return (
+      AppTime.toUtc(DateTime(date.year, date.month, date.day, s.$1, s.$2)),
+      AppTime.toUtc(DateTime(endDate.year, endDate.month, endDate.day, e.$1, e.$2)),
+    );
+  }
+
+  static int workedMinutes(Json shift) {
+    if (const {'leave', 'holiday', 'off', 'cancelled'}.contains(shift['status'])) return 0;
+    final start = shift.utc('startUtc');
+    final end = shift.utc('endUtc');
+    if (start == null || end == null) return 0;
+    return math.max(0, end.difference(start).inMinutes - shift.integer('breakMinutes') + shift.integer('overtimeMinutes'));
+  }
+
+  static (int, int) _parse(String hms) {
+    final p = hms.split(':');
+    return (int.parse(p[0]), int.parse(p[1]));
+  }
+}
+
+abstract final class FinanceCalc {
+  /// Signed effect of [tx] on [accountId]. Transfers move money between own accounts and never count as income/expense.
+  static int effectOn(Json tx, String accountId) {
+    if (tx.flag('isDeleted') || tx['status'] == 'expected') return 0;
+    final amount = tx.integer('amountMinor');
+    final from = tx['accountId'] == accountId;
+    return switch (tx['transactionType']) {
+      'income' when from => amount,
+      'expense' when from => -amount,
+      'adjustment' when from => amount,
+      'transfer' when from => -amount,
+      'transfer' when tx['toAccountId'] == accountId => amount,
+      _ => 0,
+    };
+  }
+
+  static int balance(Json account, Iterable<Json> txs) => account.integer('openingBalanceMinor') + txs.fold(0, (sum, t) => sum + effectOn(t, account.id));
+
+  static bool inMonth(Json tx, int year, int month) {
+    final at = tx.utc('occurredAtUtc');
+    if (at == null) return false;
+    final l = AppTime.local(at);
+    return l.year == year && l.month == month;
+  }
+
+  static MonthTotals month(Iterable<Json> txs, int year, int month) {
+    var income = 0;
+    var expense = 0;
+    final byCategory = <String?, int>{};
+    for (final t in txs) {
+      if (t['status'] == 'expected' || !inMonth(t, year, month)) continue;
+      final amount = t.integer('amountMinor');
+      if (t['transactionType'] == 'income') income += amount;
+      if (t['transactionType'] == 'expense') {
+        expense += amount;
+        byCategory.update(t['categoryId'] as String?, (v) => v + amount, ifAbsent: () => amount);
+      }
+    }
+    return MonthTotals(income, expense, byCategory);
+  }
+
+  /// Budget usage for a month; a month-specific budget overrides the recurring one for the same category.
+  static List<BudgetStatus> budgets(Iterable<Json> budgets, MonthTotals totals, DateTime month) {
+    final monthKey = AppTime.isoDate(DateTime(month.year, month.month));
+    final applicable = budgets.where((b) => b['isActive'] != false && (b['month'] == null || b['month'] == monthKey));
+    final byCategory = <String?, Json>{};
+    for (final b in applicable) {
+      final key = b['categoryId'] as String?;
+      if (!byCategory.containsKey(key) || b['month'] != null) byCategory[key] = b;
+    }
+    return byCategory.values.map((b) {
+      final cat = b['categoryId'] as String?;
+      final spent = cat == null ? totals.expense : totals.byCategory[cat] ?? 0;
+      return BudgetStatus(b, spent);
+    }).toList()
+      ..sort((a, b) => b.used.compareTo(a.used));
+  }
+
+  static int savingsProgress(String goalId, Iterable<Json> contributions) =>
+      contributions.where((c) => c['savingsGoalId'] == goalId).fold(0, (s, c) => s + c.integer('amountMinor'));
+
+  static int monthlyCost(Json sub) {
+    final a = sub.integer('amountMinor');
+    return switch (sub['billingCycle']) {
+      'weekly' => (a * 52 / 12).round(),
+      'quarterly' => (a / 3).round(),
+      'halfYearly' => (a / 6).round(),
+      'yearly' => (a / 12).round(),
+      _ => a,
+    };
+  }
+
+  /// Reducing-balance EMI in minor units.
+  static int emi(int principalMinor, int annualRateBps, int months) {
+    if (months <= 0) return 0;
+    if (annualRateBps == 0) return (principalMinor / months).ceil();
+    final r = annualRateBps / 10000 / 12;
+    final p = math.pow(1 + r, months);
+    return (principalMinor * r * p / (p - 1)).round();
+  }
+
+  static int loanOutstanding(Json loan, Iterable<Json> payments) {
+    final repaid = payments.where((p) => p['loanId'] == loan.id && p['status'] == 'paid').fold(0, (s, p) => s + p.integer('principalComponentMinor'));
+    return math.max(0, loan.integer('principalMinor') - repaid);
+  }
+}
+
+final class MonthTotals {
+  const MonthTotals(this.income, this.expense, this.byCategory);
+
+  final int income;
+  final int expense;
+  final Map<String?, int> byCategory;
+
+  int get savings => income - expense;
+
+  double get savingsRate => income == 0 ? 0 : savings / income;
+}
+
+final class BudgetStatus {
+  const BudgetStatus(this.budget, this.spent);
+
+  final Json budget;
+  final int spent;
+
+  int get limit => budget.integer('limitMinor');
+
+  int get remaining => limit - spent;
+
+  double get used => limit == 0 ? 0 : spent / limit;
+
+  bool get alert => used * 100 >= budget.integer('alertThresholdPercent', 80);
+
+  bool get exceeded => spent > limit;
+}
+
+abstract final class HabitCalc {
+  static bool isScheduled(Json habit, DateTime day) {
+    final mask = habit.integer('daysOfWeekMask');
+    if (mask == 0) return true;
+    return mask & (1 << (day.weekday - 1)) != 0; // Monday = bit 0
+  }
+
+  static int countOn(Iterable<Json> logs, DateTime day) {
+    final key = AppTime.isoDate(day);
+    return logs.where((l) => l['date'] == key).fold(0, (s, l) => s + l.integer('count', 1));
+  }
+
+  static int streak(Json habit, Iterable<Json> logs, DateTime today) {
+    final target = habit.integer('targetCount', 1);
+    final start = habit.date('startDate') ?? DateTime(2000);
+    bool met(DateTime d) => countOn(logs, d) >= target;
+    var day = AppTime.dateOnly(today);
+    if (!met(day)) day = day.subtract(const Duration(days: 1));
+    var streak = 0;
+    while (!day.isBefore(start)) {
+      if (!isScheduled(habit, day)) {
+        day = day.subtract(const Duration(days: 1));
+        continue;
+      }
+      if (!met(day)) break;
+      streak++;
+      day = day.subtract(const Duration(days: 1));
+    }
+    return streak;
+  }
+
+  /// Share of scheduled days in the last [days] on which the target was met.
+  static double consistency(Json habit, Iterable<Json> logs, DateTime today, {int days = 30}) {
+    var scheduled = 0;
+    var done = 0;
+    for (var i = 0; i < days; i++) {
+      final d = AppTime.dateOnly(today).subtract(Duration(days: i));
+      if (!isScheduled(habit, d)) continue;
+      scheduled++;
+      if (countOn(logs, d) >= habit.integer('targetCount', 1)) done++;
+    }
+    return scheduled == 0 ? 0 : done / scheduled;
+  }
+}
+
+abstract final class TaskCalc {
+  static bool isOpen(Json t) => t['status'] != 'done' && t['status'] != 'archived';
+
+  static const _priorityRank = {'urgent': 4, 'high': 3, 'medium': 2, 'low': 1, 'none': 0};
+
+  static int priorityRank(Json t) => _priorityRank[t['priority']] ?? 0;
+
+  /// Open tasks first by priority, then by due date.
+  static int compare(Json a, Json b) {
+    final p = priorityRank(b).compareTo(priorityRank(a));
+    if (p != 0) return p;
+    final da = a.utc('dueAtUtc');
+    final db = b.utc('dueAtUtc');
+    if (da == null && db == null) return a.str('title').compareTo(b.str('title'));
+    if (da == null) return 1;
+    if (db == null) return -1;
+    return da.compareTo(db);
+  }
+
+  static double progress(Iterable<Json> items) {
+    final list = items.toList();
+    if (list.isEmpty) return 0;
+    return list.where((t) => t['status'] == 'done' || t['isDone'] == true || t['isCompleted'] == true).length / list.length;
+  }
+}

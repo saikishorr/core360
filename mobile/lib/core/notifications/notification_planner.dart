@@ -1,0 +1,247 @@
+import '../db/local_store.dart';
+import '../domain/calculators.dart';
+import '../entities/entity_types.dart';
+import '../utils/formatters.dart';
+import '../utils/json.dart';
+
+enum NotifyCategory {
+  taskDeadline('Task deadlines'),
+  meeting('Meetings & events'),
+  shift('Office shifts'),
+  billPayment('Bill payments'),
+  budget('Budget alerts'),
+  emi('EMI payments'),
+  subscription('Subscription renewals'),
+  jobFollowUp('Job follow-ups'),
+  interview('Interviews'),
+  study('Study reminders'),
+  goalDeadline('Goal deadlines'),
+  habit('Habit reminders'),
+  certification('Certification renewals'),
+  general('General reminders'),
+  routine('Shift routine reminders'),
+  energy('Energy check-in prompts (shift start, mid-shift, end)'),
+  closeOut('Shift close-out reminder');
+
+  /// Categories that stay off until the user switches them on.
+  static const optInOnly = {energy, closeOut};
+
+  const NotifyCategory(this.label);
+
+  final String label;
+
+  static NotifyCategory parse(String? s) => values.asNameMap()[s] ?? general;
+}
+
+final class NotificationPrefs {
+  const NotificationPrefs({
+    this.disabled = const {},
+    this.enabledOptIn = const {},
+    this.quietStartMinutes,
+    this.quietEndMinutes,
+    this.taskLeadMinutes = 30,
+    this.shiftLeadMinutes = 60,
+    this.offDayCloseOutMinutes = 21 * 60,
+  });
+
+  final Set<NotifyCategory> disabled;
+
+  /// Opt-in categories ([NotifyCategory.optInOnly]) the user switched on.
+  final Set<NotifyCategory> enabledOptIn;
+
+  /// Local time (minutes after midnight) of the close-out reminder on days without a shift.
+  final int offDayCloseOutMinutes;
+
+  bool isEnabled(NotifyCategory c) => NotifyCategory.optInOnly.contains(c) ? enabledOptIn.contains(c) : !disabled.contains(c);
+  final int? quietStartMinutes;
+  final int? quietEndMinutes;
+  final int taskLeadMinutes;
+  final int shiftLeadMinutes;
+
+  Json toJson() => {
+        'disabled': disabled.map((c) => c.name).toList(),
+        'optIn': enabledOptIn.map((c) => c.name).toList(),
+        'offDayCloseOut': offDayCloseOutMinutes,
+        'quietStart': quietStartMinutes,
+        'quietEnd': quietEndMinutes,
+        'taskLead': taskLeadMinutes,
+        'shiftLead': shiftLeadMinutes,
+      };
+
+  factory NotificationPrefs.fromJson(Json j) => NotificationPrefs(
+        disabled: ((j['disabled'] as List?) ?? const []).map((e) => NotifyCategory.parse(e as String)).toSet(),
+        enabledOptIn: ((j['optIn'] as List?) ?? const []).map((e) => NotifyCategory.parse(e as String)).where(NotifyCategory.optInOnly.contains).toSet(),
+        offDayCloseOutMinutes: j['offDayCloseOut'] as int? ?? 21 * 60,
+        quietStartMinutes: j['quietStart'] as int?,
+        quietEndMinutes: j['quietEnd'] as int?,
+        taskLeadMinutes: j['taskLead'] as int? ?? 30,
+        shiftLeadMinutes: j['shiftLead'] as int? ?? 60,
+      );
+
+  NotificationPrefs copyWith({
+    Set<NotifyCategory>? disabled,
+    Set<NotifyCategory>? enabledOptIn,
+    int? quietStartMinutes,
+    int? quietEndMinutes,
+    int? offDayCloseOutMinutes,
+    bool clearQuiet = false,
+  }) =>
+      NotificationPrefs(
+        disabled: disabled ?? this.disabled,
+        enabledOptIn: enabledOptIn ?? this.enabledOptIn,
+        offDayCloseOutMinutes: offDayCloseOutMinutes ?? this.offDayCloseOutMinutes,
+        quietStartMinutes: clearQuiet ? null : quietStartMinutes ?? this.quietStartMinutes,
+        quietEndMinutes: clearQuiet ? null : quietEndMinutes ?? this.quietEndMinutes,
+        taskLeadMinutes: taskLeadMinutes,
+        shiftLeadMinutes: shiftLeadMinutes,
+      );
+
+  /// True when [localMinuteOfDay] falls inside quiet hours (which may wrap midnight).
+  bool isQuiet(int localMinuteOfDay) {
+    final s = quietStartMinutes;
+    final e = quietEndMinutes;
+    if (s == null || e == null || s == e) return false;
+    return s < e ? localMinuteOfDay >= s && localMinuteOfDay < e : localMinuteOfDay >= s || localMinuteOfDay < e;
+  }
+}
+
+final class PlannedNotification {
+  const PlannedNotification({required this.key, required this.title, required this.body, required this.whenUtc, required this.category, this.route});
+
+  /// Stable identity (entity + purpose) so rescheduling never duplicates notifications.
+  final String key;
+  final String title;
+  final String body;
+  final DateTime whenUtc;
+  final NotifyCategory category;
+
+  /// In-app route opened when the notification is tapped (e.g. /checkin).
+  final String? route;
+
+  int get id => key.hashCode & 0x7fffffff;
+}
+
+/// Pure function from local data to the notifications that should be scheduled in the next [horizon].
+/// Respects disabled categories and defers anything inside quiet hours to the end of the quiet period.
+List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, NotificationPrefs prefs, DateTime nowUtc, {Duration horizon = const Duration(days: 7)}) {
+  final end = nowUtc.add(horizon);
+  final out = <PlannedNotification>[];
+
+  void add(String key, String title, String body, DateTime? when, NotifyCategory category, {String? route}) {
+    if (when == null || !prefs.isEnabled(category)) return;
+    var at = when.toUtc();
+    if (!at.isAfter(nowUtc) || at.isAfter(end)) return;
+    final local = AppTime.local(at);
+    if (prefs.isQuiet(local.hour * 60 + local.minute)) {
+      final endMin = prefs.quietEndMinutes!;
+      var target = DateTime(local.year, local.month, local.day, endMin ~/ 60, endMin % 60);
+      if (!target.isAfter(local)) target = target.add(const Duration(days: 1));
+      at = AppTime.toUtc(target);
+    }
+    out.add(PlannedNotification(key: key, title: title, body: body, whenUtc: at, category: category, route: route));
+  }
+
+  DateTime? atLocal(DateTime? date, int hour) => date == null ? null : AppTime.toUtc(DateTime(date.year, date.month, date.day, hour));
+
+  for (final t in data[EntityType.taskItem] ?? const <Json>[]) {
+    if (!TaskCalc.isOpen(t)) continue;
+    add('task-reminder-${t.id}', t.str('title'), 'Task reminder', t.utc('reminderAtUtc'), NotifyCategory.taskDeadline);
+    final due = t.utc('dueAtUtc');
+    add('task-due-${t.id}', 'Due soon: ${t.str('title')}', 'Due ${due == null ? '' : DateFmt.relative(due)}', due?.subtract(Duration(minutes: prefs.taskLeadMinutes)), NotifyCategory.taskDeadline);
+  }
+  for (final r in data[EntityType.reminder] ?? const <Json>[]) {
+    if (r.flag('isCompleted')) continue;
+    add('reminder-${r.id}', r.str('title'), r.str('notes', 'Reminder'), r.utc('snoozedUntilUtc') ?? r.utc('remindAtUtc'), NotifyCategory.parse(r['category'] as String?));
+  }
+  for (final e in data[EntityType.calendarEvent] ?? const <Json>[]) {
+    final start = e.utc('startUtc');
+    final lead = e.intOrNull('reminderMinutesBefore');
+    if (start == null || lead == null) continue;
+    add('event-${e.id}', e.str('title'), 'Starts ${DateFmt.relative(start)}${e.strOrNull('location') == null ? '' : ' · ${e.str('location')}'}',
+        start.subtract(Duration(minutes: lead)),
+        e['routineItemId'] != null ? NotifyCategory.routine : e['eventType'] == 'interview' ? NotifyCategory.interview : NotifyCategory.meeting);
+  }
+  for (final s in data[EntityType.workShift] ?? const <Json>[]) {
+    if (s['status'] != 'scheduled') continue;
+    final start = s.utc('startUtc');
+    if (start == null) continue;
+    add('shift-${s.id}', 'Shift starts at ${DateFmt.time(AppTime.local(start))}', 'Time to get ready for work', start.subtract(Duration(minutes: prefs.shiftLeadMinutes)), NotifyCategory.shift);
+    final endUtc = s.utc('endUtc');
+    if (endUtc != null && endUtc.difference(start).inHours >= 6) {
+      add('shift-break-${s.id}', 'Take a break', 'You are halfway through your shift', start.add(endUtc.difference(start) ~/ 2), NotifyCategory.shift);
+    }
+    if (endUtc != null) {
+      // Opt-in two-tap energy prompts: tap the notification, tap a level.
+      String r(String ctx) => '/checkin?ctx=$ctx&shift=${s.id}';
+      final mid = start.add(endUtc.difference(start) ~/ 2).add(const Duration(minutes: 5));
+      add('energy-start-${s.id}', 'Energy check-in', 'Shift starting – how is your energy?', start.add(const Duration(minutes: 15)), NotifyCategory.energy, route: r('shiftStart'));
+      add('energy-mid-${s.id}', 'Energy check-in', 'Halfway through – how is your energy?', mid, NotifyCategory.energy, route: r('midShift'));
+      add('energy-end-${s.id}', 'Energy check-in', 'Shift ending – how is your energy?', endUtc.subtract(const Duration(minutes: 10)), NotifyCategory.energy, route: r('shiftEnd'));
+    }
+  }
+  final closedOut = {for (final c in data[EntityType.dayCloseOut] ?? const <Json>[]) c['date']};
+  final shiftDays = <String>{};
+  for (final s in data[EntityType.workShift] ?? const <Json>[]) {
+    if (s['status'] != 'scheduled' && s['status'] != 'worked') continue;
+    shiftDays.add(s.str('shiftDate'));
+    if (closedOut.contains(s['shiftDate'])) continue;
+    add('closeout-${s.id}', 'Close out your shift', 'Expenses, plan check and energy – about 30 seconds', s.utc('endUtc')?.add(const Duration(minutes: 20)), NotifyCategory.closeOut,
+        route: '/closeout?date=${s['shiftDate']}');
+  }
+  for (var d = 0; d < 7; d++) {
+    final day = AppTime.today().add(Duration(days: d));
+    final iso = AppTime.isoDate(day);
+    if (shiftDays.contains(iso) || closedOut.contains(iso)) continue;
+    final m = prefs.offDayCloseOutMinutes;
+    add('closeout-$iso', 'Close out your day', 'Expenses, plan check and energy – about 30 seconds', AppTime.toUtc(DateTime(day.year, day.month, day.day, m ~/ 60, m % 60)), NotifyCategory.closeOut,
+        route: '/closeout?date=$iso');
+  }
+  for (final i in data[EntityType.interview] ?? const <Json>[]) {
+    if (i['outcome'] != 'pending') continue;
+    final at = i.utc('scheduledAtUtc');
+    add('interview-day-${i.id}', 'Interview tomorrow: ${i.str('roundName')}', 'Review your preparation notes', at?.subtract(const Duration(days: 1)), NotifyCategory.interview);
+    add('interview-hour-${i.id}', 'Interview in 1 hour: ${i.str('roundName')}', i.strOrNull('meetingLink') ?? 'Good luck!', at?.subtract(const Duration(hours: 1)), NotifyCategory.interview);
+  }
+  for (final a in data[EntityType.jobApplication] ?? const <Json>[]) {
+    add('followup-${a.id}', 'Follow up: ${a.str('jobTitle')}', 'Check in with the recruiter', a.utc('followUpAtUtc'), NotifyCategory.jobFollowUp);
+  }
+  for (final s in data[EntityType.subscription] ?? const <Json>[]) {
+    if (s['status'] != 'active') continue;
+    final renewal = s.date('nextRenewalDate');
+    final before = renewal?.subtract(Duration(days: s.integer('reminderDaysBefore', 3)));
+    add('sub-${s.id}-${s['nextRenewalDate']}', '${s.str('name')} renews ${renewal == null ? '' : DateFmt.shortDate(renewal)}', MoneyFmt.format(s.integer('amountMinor')), atLocal(before, 9), NotifyCategory.subscription);
+  }
+  for (final l in data[EntityType.loan] ?? const <Json>[]) {
+    final day = l.intOrNull('emiDayOfMonth');
+    if (l['status'] != 'active' || day == null) continue;
+    final local = AppTime.local(nowUtc);
+    for (final monthOffset in [0, 1]) {
+      final m = DateTime(local.year, local.month + monthOffset);
+      final lastDay = DateTime(m.year, m.month + 1, 0).day;
+      final due = DateTime(m.year, m.month, day > lastDay ? lastDay : day);
+      add('emi-${l.id}-${AppTime.isoDate(due)}', 'EMI due: ${l.str('name')}', MoneyFmt.format(l.integer('emiAmountMinor')), atLocal(due.subtract(const Duration(days: 1)), 9), NotifyCategory.emi);
+    }
+  }
+  for (final c in data[EntityType.certification] ?? const <Json>[]) {
+    final exp = c.date('expiresOn');
+    add('cert-${c.id}-${c['expiresOn']}', 'Renew ${c.str('name')}', 'Expires ${exp == null ? '' : DateFmt.date(exp)}', atLocal(exp?.subtract(Duration(days: c.integer('reminderDaysBefore', 30))), 10), NotifyCategory.certification);
+  }
+  for (final g in data[EntityType.goal] ?? const <Json>[]) {
+    if (g['status'] == 'completed' || g['status'] == 'abandoned') continue;
+    add('goal-${g.id}', 'Goal deadline in 3 days', g.str('title'), atLocal(g.date('targetDate')?.subtract(const Duration(days: 3)), 9), NotifyCategory.goalDeadline);
+  }
+  final todayLocal = AppTime.today();
+  for (final h in data[EntityType.habit] ?? const <Json>[]) {
+    final time = h.strOrNull('reminderTime');
+    if (h.flag('isArchived') || time == null) continue;
+    final p = time.split(':');
+    for (var d = 0; d < 7; d++) {
+      final day = todayLocal.add(Duration(days: d));
+      if (!HabitCalc.isScheduled(h, day)) continue;
+      add('habit-${h.id}-${AppTime.isoDate(day)}', h.str('name'), 'Keep your streak going', AppTime.toUtc(DateTime(day.year, day.month, day.day, int.parse(p[0]), int.parse(p[1]))), NotifyCategory.habit);
+    }
+  }
+
+  out.sort((a, b) => a.whenUtc.compareTo(b.whenUtc));
+  return out.take(60).toList(); // stay well under OS limits for pending alarms
+}

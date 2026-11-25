@@ -1,0 +1,127 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+part 'app_database.g.dart';
+
+/// Every synchronisable record, stored as JSON alongside indexed columns for filtering, sorting and search.
+/// This mirrors the server's generic entity pipeline and keeps the schema stable as entities evolve.
+@TableIndex(name: 'idx_records_type_sort', columns: {#entityType, #isDeleted, #sortKey})
+@TableIndex(name: 'idx_records_dirty', columns: {#dirty})
+class Records extends Table {
+  TextColumn get entityType => text()();
+
+  TextColumn get id => text()();
+
+  /// Full record as JSON (camelCase, server format).
+  TextColumn get data => text()();
+
+  /// Last version acknowledged by the server; 0 = never synchronised.
+  IntColumn get version => integer().withDefault(const Constant(0))();
+
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
+  /// True while local changes are waiting in the outbox.
+  BoolColumn get dirty => boolean().withDefault(const Constant(false))();
+
+  /// Sortable string derived from the type's sort field (ISO dates sort lexicographically).
+  TextColumn get sortKey => text().nullable()();
+
+  /// Lower-cased concatenation of searchable text.
+  TextColumn get searchText => text().withDefault(const Constant(''))();
+
+  /// Optional parent/foreign id used for fast child lookups (e.g. taskId, accountId, goalId).
+  TextColumn get parentId => text().nullable()();
+
+  IntColumn get updatedAtMs => integer()();
+
+  @override
+  Set<Column> get primaryKey => {entityType, id};
+}
+
+enum OutboxStatus { pending, rejected, conflict }
+
+/// Pending offline mutations, pushed in order of [seq].
+class Outbox extends Table {
+  IntColumn get seq => integer().autoIncrement()();
+
+  TextColumn get mutationId => text()();
+
+  TextColumn get entityType => text()();
+
+  TextColumn get entityId => text()();
+
+  /// "upsert" or "delete"
+  TextColumn get operation => text()();
+
+  IntColumn get baseVersion => integer().nullable()();
+
+  TextColumn get payload => text().nullable()();
+
+  IntColumn get createdAtMs => integer()();
+
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+
+  TextColumn get status => textEnum<OutboxStatus>().withDefault(Constant(OutboxStatus.pending.name))();
+
+  TextColumn get lastError => text().nullable()();
+
+  /// Server copy returned with a conflict, for side-by-side resolution.
+  TextColumn get serverPayload => text().nullable()();
+
+  IntColumn get serverVersion => integer().nullable()();
+}
+
+/// Small key/value store: sync cursor, dashboard layout, search history, settings.
+class KeyValues extends Table {
+  TextColumn get key => text()();
+
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+@DriftDatabase(tables: [Records, Outbox, KeyValues])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.e);
+
+  /// Opens the on-device database encrypted with SQLite3MultipleCiphers using [hexKey].
+  factory AppDatabase.encrypted(String hexKey) => AppDatabase(
+        driftDatabase(
+          name: 'core360',
+          native: DriftNativeOptions(
+            setup: (db) {
+              db.execute("PRAGMA hexkey = '$hexKey';");
+              db.execute('PRAGMA foreign_keys = ON;');
+            },
+          ),
+        ),
+      );
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        beforeOpen: (details) async {
+          // Fails fast if the key is wrong (encrypted file cannot be read).
+          await customSelect('SELECT count(*) FROM sqlite_master').get();
+        },
+      );
+
+  Future<String?> getValue(String key) async =>
+      (await (select(keyValues)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
+
+  Future<void> setValue(String key, String value) =>
+      into(keyValues).insertOnConflictUpdate(KeyValuesCompanion.insert(key: key, value: value));
+
+  Future<void> removeValue(String key) => (delete(keyValues)..where((t) => t.key.equals(key))).go();
+
+  /// Wipes all local data (sign-out / account deletion).
+  Future<void> wipe() => transaction(() async {
+        await delete(records).go();
+        await delete(outbox).go();
+        await delete(keyValues).go();
+      });
+}

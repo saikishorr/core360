@@ -1,0 +1,97 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Core360 design tokens. See DESIGN_SYSTEM.md for usage rules.
+abstract final class AppColors {
+  // Brand
+  static const navy = Color(0xFF0B1B3F); // primary – deep navy
+  static const navyLight = Color(0xFF1E3A8A);
+  static const lifeBlue = Color(0xFF2563EB); // LifeOS – electric blue
+  static const financeGreen = Color(0xFF059669); // FinTrack – emerald
+  static const careerPurple = Color(0xFF7C3AED); // CareerOS – royal purple
+
+  // Dark-mode tints of module accents (higher luminance for contrast on dark surfaces)
+  static const lifeBlueDark = Color(0xFF60A5FA);
+  static const financeGreenDark = Color(0xFF34D399);
+  static const careerPurpleDark = Color(0xFFA78BFA);
+
+  // Semantic
+  static const success = Color(0xFF16A34A);
+  static const warning = Color(0xFFD97706);
+  static const danger = Color(0xFFDC2626);
+  static const info = Color(0xFF0284C7);
+
+  // Neutrals (light)
+  static const bgLight = Color(0xFFF6F7FB);
+  static const surfaceLight = Color(0xFFFFFFFF);
+  static const borderLight = Color(0xFFE3E7EF);
+  static const textLight = Color(0xFF0F172A);
+  static const mutedLight = Color(0xFF5B6476);
+
+  // Neutrals (dark)
+  static const bgDark = Color(0xFF0A0F1C);
+  static const surfaceDark = Color(0xFF121A2B);
+  static const borderDark = Color(0xFF243049);
+  static const textDark = Color(0xFFE7ECF5);
+  static const mutedDark = Color(0xFF9AA6BD);
+}
+
+abstract final class Spacing {
+  static const xxs = 2.0;
+  static const xs = 4.0;
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 24.0;
+  static const xxl = 32.0;
+  static const page = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
+}
+
+abstract final class Radii {
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 24.0;
+  static const card = BorderRadius.all(Radius.circular(lg));
+  static const chip = BorderRadius.all(Radius.circular(sm));
+}
+
+abstract final class Motion {
+  static const fast = Duration(milliseconds: 150);
+  static const normal = Duration(milliseconds: 250);
+  static const curve = Curves.easeOutCubic;
+}
+
+/// The three product modules, each with its own accent colour.
+enum AppModule {
+  life('LifeOS', Icons.self_improvement_rounded),
+  finance('FinTrack', Icons.account_balance_wallet_rounded),
+  career('CareerOS', Icons.work_rounded),
+  platform('Core360', Icons.hub_rounded);
+
+  const AppModule(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+
+  Color accent(Brightness b) => switch (this) {
+        AppModule.life => b == Brightness.dark ? AppColors.lifeBlueDark : AppColors.lifeBlue,
+        AppModule.finance => b == Brightness.dark ? AppColors.financeGreenDark : AppColors.financeGreen,
+        AppModule.career => b == Brightness.dark ? AppColors.careerPurpleDark : AppColors.careerPurple,
+        AppModule.platform => b == Brightness.dark ? const Color(0xFF93C5FD) : AppColors.navyLight,
+      };
+
+  static AppModule fromName(String? module) => switch (module) {
+        'life' => AppModule.life,
+        'finance' => AppModule.finance,
+        'career' => AppModule.career,
+        _ => AppModule.platform,
+      };
+}
+
+extension ModuleColors on BuildContext {
+  Color accentOf(AppModule module) => module.accent(Theme.of(this).brightness);
+
+  Color get mutedText => Theme.of(this).brightness == Brightness.dark ? AppColors.mutedDark : AppColors.mutedLight;
+
+  Color get borderColor => Theme.of(this).brightness == Brightness.dark ? AppColors.borderDark : AppColors.borderLight;
+}

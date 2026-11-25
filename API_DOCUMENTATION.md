@@ -1,0 +1,119 @@
+# Core360 – API Documentation (v1)
+
+Base path `/api/v1`. Interactive OpenAPI/Swagger UI at `/swagger` when `Swagger__Enabled=true` (default in Development). Health check: `GET /health`.
+
+## Conventions
+
+* **Auth:** `Authorization: Bearer <accessToken>` (JWT, 15 min). Refresh tokens rotate on every use (30 days).
+* **Envelope:** every response is
+  ```json
+  { "success": true, "data": { … }, "error": null, "meta": { … } }
+  { "success": false, "data": null, "error": { "code": "validation_failed", "message": "…", "details": { "amountMinor": ["Amount must be greater than zero."] }, "current": null }, "meta": { "traceId": "…" } }
+  ```
+  Error codes: `validation_failed` (400), `bad_request` (400), `unauthorized` (401), `forbidden` (403), `not_found` (404), `conflict` (409, `current` = server copy), `feature_disabled` (501), `server_error` (500). Rate limiting returns 429.
+* **JSON:** camelCase properties, camelCase enum strings (`"transactionType": "expense"`), timestamps ISO-8601 UTC (`2026-03-10T16:30:00.000Z`), dates `yyyy-MM-dd`, times `HH:mm:ss`.
+* **Money:** integers in minor units (`125050` = ₹1,250.50).
+* **Rate limits (per minute):** auth endpoints 10/IP, heavy endpoints (search, export, insights) 30/user, global 600/user. Configurable under `RateLimits`.
+
+## Authentication – `/api/v1/auth`
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| POST | `/register` | `{ email, password, displayName, timeZone?, deviceName?, seedDefaults? }` | Password ≥ 8 chars with letters and digits. Seeds 20 categories + Cash account unless `seedDefaults=false` (used when a local-only profile is being uploaded). Returns `AuthResponse`. |
+| POST | `/login` | `{ email, password, deviceName? }` | Generic error on failure; 5 failures → 15 min lockout. |
+| POST | `/refresh` | `{ refreshToken }` | Rotates. Re-using a rotated token revokes the whole token family. |
+| POST | `/logout` 🔒 | `{ refreshToken }` | Revokes the token family. |
+| POST | `/change-password` 🔒 | `{ currentPassword, newPassword }` | Revokes all refresh tokens. |
+| GET | `/me` 🔒 | – | Current user. |
+| POST | `/forgot-password` | – | Returns 501 until an email provider is configured. |
+
+`AuthResponse = { accessToken, accessTokenExpiresAtUtc, refreshToken, refreshTokenExpiresAtUtc, user: { id, email, displayName, timeZone, currency, emailVerified, createdAtUtc } }`
+
+## Account – `/api/v1/account` 🔒
+
+| Method | Path | Notes |
+|---|---|---|
+| PUT | `/profile` | `{ displayName?, timeZone? (IANA), currency? ("INR") }` |
+| GET / PUT | `/preferences` | `{ theme, dashboardLayoutJson, notificationSettingsJson, quietHoursStart, quietHoursEnd, weekStartsOn, intelligenceEnabled, version }` – PUT requires the current `version` (409 otherwise). |
+| GET | `/export` | Streams `core360-export-YYYYMMDD.json` with every record you own. |
+| POST | `/delete` | `{ password }` – permanently deletes the account and all data. |
+
+## Generic resources 🔒
+
+`GET /api/v1/resources` (public) lists every resource with its entity type, module and searchable fields.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/{resource}?page=1&pageSize=50&q=&updatedSince=&includeDeleted=false&sortBy=&desc=true` | Paged list; `meta = { page, pageSize, totalCount, totalPages }`; max page size 200. |
+| GET | `/{resource}/{id}` | 404 for missing, deleted or other users' records. |
+| POST | `/{resource}` | Create. Optional client `id` (GUID). Optional `Idempotency-Key` header. 201. |
+| PUT | `/{resource}/{id}` | Full update; body must include the current `version`. 409 + server copy on mismatch. |
+| DELETE | `/{resource}/{id}?version=` | Soft delete. |
+
+| Module | Resources |
+|---|---|
+| LifeOS | `tasks`, `task-checklist-items`, `task-dependencies`, `events`, `reminders`, `shift-templates`, `shifts`, `routine-templates`, `routine-items`, `routine-logs`, `close-outs`, `leaves`, `holidays`, `habits`, `habit-logs`, `health-records`, `energy-check-ins`, `goals`, `goal-milestones`, `notes` |
+| FinTrack | `accounts`, `categories`, `transactions`, `recurring-transactions`, `budgets`, `savings-goals`, `savings-contributions`, `investments`, `loans`, `loan-payments`, `subscriptions`, `transaction-drafts` |
+| CareerOS | `companies`, `job-applications`, `application-stage-changes`, `interviews`, `skills`, `skill-logs`, `roadmaps`, `roadmap-topics`, `study-sessions`, `projects`, `project-milestones`, `project-releases`, `work-journal`, `employments`, `salary-records`, `certifications` |
+| Platform | `documents`, `notifications`, `insights` (server-generated: clients may only change `status`), `signal-days` |
+
+Field names match the entities in `backend/src/Core360.Domain` (camelCase). Example – record an expense:
+
+```http
+POST /api/v1/transactions
+{ "transactionType": "expense", "amountMinor": 45075, "accountId": "…", "categoryId": "…", "occurredAtUtc": "2026-03-10T07:15:00Z", "merchant": "Cafe", "paymentMethod": "upi" }
+```
+
+Validation highlights: transfers need a different `toAccountId` in the same currency and no category; income/expense categories must match the kind; amounts > 0 (adjustments ≠ 0); a `sourceType/sourceId` pair can back only one live transaction; every referenced id must be one of **your** live records; shifts ≤ 24 h with end after start; task dependencies cannot form cycles; RRULE subset `FREQ, INTERVAL, BYDAY, BYMONTHDAY, COUNT, UNTIL`.
+
+Server-side automation for REST clients: creating an interview creates a preparation task + reminder and moves the application to *Interview scheduled*; every application stage change is recorded in `application-stage-changes`; creating, moving, cancelling or **deleting** a shift regenerates that day's routine blocks (see below).
+
+### Shift-worker resources (v0.3)
+
+| Resource | Key fields | Rules |
+|---|---|---|
+| `routine-templates` | `name`, `appliesTo` (`shiftDay`/`offDay`), `shiftTemplateId?`, `isActive`, `minSleepMinutes` (60–960, default 420), `recoveryBufferMinutes` (0–480, default 120) | Off-day templates cannot be tied to a shift template. A shift-day template without `shiftTemplateId` is the default for every shift. |
+| `routine-items` | `routineTemplateId`, `title`, `kind` (`sleep`/`meal`/`study`/`workout`/`custom`), `anchor` (`shiftStart`/`shiftEnd`/`dayStart`), `offsetMinutes` (±1440), `durationMinutes` (5–960), `reminderMinutesBefore?` | Off-day items use `dayStart` (offset = minutes after local midnight); shift-day items use the shift start/end. |
+| `events` (generated blocks) | `routineItemId`, `routineShiftId`, `routineDate`, `routineKind`, `isUserEdited` | Ids are UUIDv5 of `core360:routine:{shiftId}:{itemId}` (off days: `core360:routine:{yyyy-MM-dd}:{itemId}`). A REST edit of start/end/title/reminder sets `isUserEdited`; edited blocks are never regenerated. |
+| `routine-logs` | `date` (routine date), `calendarEventId`, `kind`, `title`, `status` (`done`/`partial`/`skipped`), `plannedMinutes`, `actualMinutes?` | Skipped items have no actual time. |
+| `close-outs` | `date`, `workShiftId?`, `completedAtUtc`, `expensesLogged`, `draftsConfirmed` | One per day. Only created when the user finishes a close-out. |
+| `energy-check-ins` | `atUtc`, `level` (1–5), `context` (`manual`/`shiftStart`/`midShift`/`shiftEnd`/`closeOut`), `workShiftId?`, `note?` | Not in the future. |
+| `health-records` (additions) | `source` (`manual`/`routine`/`phoneSignals`/`paymentNotification`), `interruptions?` (sleep only) | |
+| `goals` (additions) | `targetMetric` (`weight`), `targetValue` (kg) | A weight target needs a positive value. |
+| `signal-days` | `date` (unique), `isApproximate`, `screenOnMinutes`, `unlockCount`, `longestFree{Start,End}Utc`, `longestFreeMinutes`, `firstUnlockAfterFreeUtc`, `sleepEstimate{Start,End}Utc`, `wakeUnlockUtc`, `lateNightScreenMinutes`, `distractionMinutes`, `studyAppMinutes`, `distractionDuringStudyMinutes`, `studyAppDuringStudyMinutes`, `doomscrollSessions`, `steps`, `longestStillOnShiftMinutes`, `workplace{Arrival,Departure}Utc`, `notificationsByHour` (24 comma-separated counts) | Daily aggregates only; plausibility ranges validated. Sent only when the user enables "Sync signal data". |
+| `transaction-drafts` | `status` (`pending`/`confirmed`/`dismissed`), `direction` (`debit`/`credit`), `kind` (`payment`/`foodDelivery`/`income`/`refund`), `amountMinor`, `merchant?`, `occurredAtUtc`, `sourceApp?`, `dedupeKey` (unique), `transactionId?` | Never counted in balances or reports. Confirming = create a transaction with `sourceType: "TransactionDraft"`, `sourceId: <draftId>` (unique → posted once) and set `status: confirmed` + `transactionId`. Confirmed/dismissed drafts cannot be reopened. |
+
+## Document files – `/api/v1/documents/{id}/content` 🔒
+
+| Method | Notes |
+|---|---|
+| PUT | `multipart/form-data` with field `file`. The document record must exist (create it via `POST /api/v1/documents` or sync). Max 25 MB; allowed types: PDF, JPEG/PNG/WEBP/HEIC, TXT/CSV, DOC/DOCX, XLS/XLSX, PPTX, ZIP. Sets `storageKey`, `sha256`, `sizeBytes`, `contentType`, bumps `version`. Replacing deletes the old blob. |
+| GET | Streams the file (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`). 404 if none uploaded or not yours. |
+
+`storageKey`, `sha256` and `sizeBytes` are server-managed: values sent by clients through the generic endpoints or sync are ignored. Versions: create a new document with `previousVersionId` pointing at the older one.
+
+## Sync – `/api/v1/sync` 🔒
+
+**Push** `POST /push` (≤ 500 mutations, 5 MB):
+```json
+{ "deviceId": "android-1", "mutations": [
+  { "mutationId": "uuid", "entityType": "TaskItem", "entityId": "uuid", "operation": "upsert", "baseVersion": null, "payload": { "title": "Offline task" } },
+  { "mutationId": "uuid", "entityType": "Transaction", "entityId": "uuid", "operation": "delete", "baseVersion": 3, "payload": null } ] }
+```
+Response: `{ results: [{ mutationId, entityType, entityId, status: "applied|duplicate|conflict|rejected", version, serverRecord, message, errors }], cursor }`. Mutations are applied in order, each atomically. Retrying the same `mutationId` returns `duplicate`. Sync pushes skip server-side automation hooks because the client performs them locally.
+
+**Pull** `GET /pull?cursor=0&limit=500` (≤ 1000): `{ changes: [{ entityType, entityId, version, isDeleted, record }], nextCursor, hasMore }` – latest state per record, parents first.
+
+## Read models 🔒
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/dashboard` | Greeting, tasks (due/completed/overdue/priorities), upcoming events, current/next shift + weekly hours, month finance summary, net worth, savings goals, career pipeline, habits. |
+| GET | `/dashboard/adherence?from=&to=` | Plan adherence for a date range (default last 7 days, max 1 year): `plannedItems`, `completedPercent` (done = 1, partly = ½), `done`, `partial`, `skipped`, `studyPlannedMinutes`, `studyActualMinutes`, `mealsPlanned`, `mealsCompleted`, `days`, `daysWithSpending`, `closeOutStreak`, `spendingStreak`. |
+| GET | `/dashboard/recovery?days=7` | Upcoming short recovery windows: `previousShiftId`, `nextShiftId`, `previousEndUtc`, `nextStartUtc`, `gapMinutes`, `sleepOpportunityMinutes`, `minSleepMinutes` (needs a routine template). |
+| GET | `/finance/balances` | Derived balance per account. |
+| GET | `/finance/summary?year=&month=` | Income, expense, savings, savings rate, breakdown by category, budget status (spent/remaining/used %/alert/exceeded). Month boundaries in the user's time zone. |
+| GET | `/finance/cash-flow?months=6` | Monthly income/expense/net (1-36 months). |
+| GET | `/finance/net-worth` | Accounts + investments + receivables − liabilities. |
+| GET | `/search?q=&module=life&type=TaskItem&perType=5` | Grouped results across all entities (≥ 2 chars). |
+| POST | `/insights/refresh` | Runs the rule engine; returns open insights (idempotent, dismissed insights are not recreated). Shift-worker rules: `life.energy_sleep`, `life.energy_shift_change`, `life.late_screen_energy`, `life.routine_drift`, `career.study_distraction`, `career.study_below_plan`, `life.weight_flat`, `finance.food_pace`, `life.interruption_peaks`, `finance.subscription_candidate`. Their `suggestedActionJson` is `{ "type": "create", "entityType": "Reminder", "record": { … } }` – apply it (e.g. `POST /api/v1/reminders`) only after the user approves. |

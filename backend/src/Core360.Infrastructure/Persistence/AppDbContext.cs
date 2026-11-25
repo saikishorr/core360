@@ -1,0 +1,269 @@
+using System.Linq.Expressions;
+using Core360.Application.Common;
+using Core360.Application.Entities;
+using Core360.Domain.CareerOS;
+using Core360.Domain.Common;
+using Core360.Domain.FinTrack;
+using Core360.Domain.Identity;
+using Core360.Domain.LifeOS;
+using Core360.Domain.Platform;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace Core360.Infrastructure.Persistence;
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser currentUser) : DbContext(options), IAppDbContext
+{
+    /// <summary>Long-form text columns; everything else defaults to 500 characters.</summary>
+    private static readonly Dictionary<string, int> LongText = new()
+    {
+        ["Content"] = 200_000,
+        ["Description"] = 20_000,
+        ["JobDescription"] = 20_000,
+        ["Notes"] = 20_000,
+        ["PreparationNotes"] = 20_000,
+        ["Questions"] = 20_000,
+        ["Feedback"] = 20_000,
+        ["Details"] = 20_000,
+        ["Requirements"] = 20_000,
+        ["DevelopmentNotes"] = 20_000,
+        ["Resources"] = 20_000,
+        ["Explanation"] = 4_000,
+        ["Impact"] = 4_000,
+        ["RequiredSkills"] = 4_000,
+        ["Body"] = 4_000,
+        ["DashboardLayoutJson"] = 20_000,
+        ["NotificationSettingsJson"] = 20_000,
+        ["SuggestedActionJson"] = 4_000,
+        ["Tags"] = 1_000,
+        ["ApplicationUrl"] = 2_000,
+        ["CredentialUrl"] = 2_000,
+        ["RepositoryUrl"] = 2_000,
+        ["DeploymentUrl"] = 2_000,
+        ["MeetingLink"] = 2_000,
+        ["Url"] = 2_000,
+        ["Website"] = 2_000,
+    };
+
+    /// <summary>Evaluated per query, so every query is automatically scoped to the signed-in user.</summary>
+    private Guid? CurrentUserId => currentUser.UserId;
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<UserPreferences> UserPreferences => Set<UserPreferences>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    public DbSet<SyncChange> SyncChanges => Set<SyncChange>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder builder)
+    {
+        builder.Properties<string>().HaveMaxLength(500);
+        builder.Properties<DateTime>().HaveConversion<UtcConverter>();
+        builder.Properties<DateTime?>().HaveConversion<NullableUtcConverter>();
+        builder.Properties<decimal>().HavePrecision(18, 4);
+
+        // Enums are stored as strings: readable, and safe when values are inserted or reordered.
+        foreach (var enumType in typeof(Entity).Assembly.GetTypes().Where(t => t.IsEnum))
+        {
+            builder.Properties(enumType).HaveConversion<string>().HaveMaxLength(40);
+            builder.Properties(typeof(Nullable<>).MakeGenericType(enumType)).HaveConversion<string>().HaveMaxLength(40);
+        }
+    }
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        ConfigureIdentity(b);
+
+        foreach (var descriptor in EntityRegistry.All)
+        {
+            var entity = b.Entity(descriptor.ClrType);
+            entity.ToTable(Pluralize(ToSnake(descriptor.ClrType.Name)));
+            entity.HasKey(nameof(Entity.Id));
+            entity.Property(nameof(Entity.Id)).ValueGeneratedNever();
+            entity.Property(nameof(UserOwnedEntity.Version)).IsConcurrencyToken();
+            entity.HasOne(typeof(User)).WithMany().HasForeignKey(nameof(UserOwnedEntity.UserId)).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(nameof(UserOwnedEntity.UserId), nameof(UserOwnedEntity.UpdatedAtUtc));
+
+            foreach (var prop in descriptor.ClrType.GetProperties().Where(p => p.PropertyType == typeof(string)))
+            {
+                if (prop.Name == "Currency")
+                {
+                    entity.Property(prop.Name).HasMaxLength(3);
+                }
+                else if (prop.Name is "SourceType" or "LinkedEntityType")
+                {
+                    entity.Property(prop.Name).HasMaxLength(64);
+                }
+                else if (LongText.TryGetValue(prop.Name, out var len) || (prop.Name.EndsWith("Url", StringComparison.Ordinal) && (len = 2_000) > 0))
+                {
+                    entity.Property(prop.Name).HasMaxLength(len);
+                }
+            }
+
+            entity.HasQueryFilter(BuildUserFilter(descriptor.ClrType));
+        }
+
+        ConfigureRelationships(b);
+    }
+
+    private void ConfigureIdentity(ModelBuilder b)
+    {
+        b.Entity<User>(e =>
+        {
+            e.ToTable("users");
+            e.HasIndex(u => u.NormalizedEmail).IsUnique();
+            e.Property(u => u.Email).HasMaxLength(254);
+            e.Property(u => u.NormalizedEmail).HasMaxLength(254);
+            e.Property(u => u.TimeZone).HasMaxLength(64);
+            e.Property(u => u.Currency).HasMaxLength(3);
+            e.HasOne(u => u.Preferences).WithOne().HasForeignKey<UserPreferences>(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<UserPreferences>(e =>
+        {
+            e.ToTable("user_preferences");
+            e.HasIndex(p => p.UserId).IsUnique();
+            e.Property(p => p.DashboardLayoutJson).HasMaxLength(20_000);
+            e.Property(p => p.NotificationSettingsJson).HasMaxLength(20_000);
+        });
+        b.Entity<RefreshToken>(e =>
+        {
+            e.ToTable("refresh_tokens");
+            e.HasIndex(t => t.TokenHash).IsUnique();
+            e.HasIndex(t => new { t.UserId, t.FamilyId });
+            e.HasOne<User>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<AuditLog>(e =>
+        {
+            e.ToTable("audit_logs");
+            e.HasIndex(a => new { a.UserId, a.OccurredAtUtc });
+            e.Property(a => a.Details).HasMaxLength(2_000);
+            e.Property(a => a.IpAddress).HasMaxLength(64);
+        });
+        b.Entity<SyncChange>(e =>
+        {
+            e.ToTable("sync_changes");
+            e.HasKey(c => c.Sequence);
+            e.Property(c => c.Sequence).ValueGeneratedOnAdd();
+            e.HasIndex(c => new { c.UserId, c.Sequence });
+            e.HasIndex(c => new { c.UserId, c.ClientMutationId }).IsUnique().HasFilter("\"ClientMutationId\" IS NOT NULL");
+            e.Property(c => c.EntityType).HasMaxLength(64);
+            e.HasOne<User>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    /// <summary>Intra-user foreign keys. NoAction keeps soft-deleted parents from cascading; account deletion removes rows explicitly.</summary>
+    private static void ConfigureRelationships(ModelBuilder b)
+    {
+        Fk<TaskItem, TaskItem>(b, t => t.ParentTaskId);
+        Fk<TaskItem, Goal>(b, t => t.GoalId);
+        Fk<TaskItem, Project>(b, t => t.ProjectId);
+        Fk<TaskItem, JobApplication>(b, t => t.JobApplicationId);
+        Fk<TaskItem, Interview>(b, t => t.InterviewId);
+        Fk<TaskChecklistItem, TaskItem>(b, t => t.TaskId);
+        Fk<TaskDependency, TaskItem>(b, t => t.TaskId);
+        Fk<TaskDependency, TaskItem>(b, t => t.DependsOnTaskId);
+        Fk<CalendarEvent, TaskItem>(b, e => e.TaskId);
+        Fk<WorkShift, ShiftTemplate>(b, s => s.ShiftTemplateId);
+        Fk<RoutineTemplate, ShiftTemplate>(b, t => t.ShiftTemplateId);
+        Fk<RoutineItem, RoutineTemplate>(b, i => i.RoutineTemplateId);
+        Fk<HabitLog, Habit>(b, l => l.HabitId);
+        Fk<GoalMilestone, Goal>(b, m => m.GoalId);
+        Fk<Document, Document>(b, d => d.PreviousVersionId);
+
+        Fk<FinancialCategory, FinancialCategory>(b, c => c.ParentCategoryId);
+        Fk<Transaction, FinancialAccount>(b, t => t.AccountId);
+        Fk<Transaction, FinancialAccount>(b, t => t.ToAccountId);
+        Fk<Transaction, FinancialCategory>(b, t => t.CategoryId);
+        Fk<Transaction, RecurringTransaction>(b, t => t.RecurringTransactionId);
+        Fk<RecurringTransaction, FinancialAccount>(b, t => t.AccountId);
+        Fk<RecurringTransaction, FinancialAccount>(b, t => t.ToAccountId);
+        Fk<RecurringTransaction, FinancialCategory>(b, t => t.CategoryId);
+        Fk<Budget, FinancialCategory>(b, x => x.CategoryId);
+        Fk<SavingsGoal, FinancialAccount>(b, x => x.LinkedAccountId);
+        Fk<SavingsContribution, SavingsGoal>(b, x => x.SavingsGoalId);
+        Fk<SavingsContribution, Transaction>(b, x => x.TransactionId);
+        Fk<Investment, FinancialAccount>(b, x => x.AccountId);
+        Fk<Loan, FinancialAccount>(b, x => x.AccountId);
+        Fk<LoanPayment, Loan>(b, x => x.LoanId);
+        Fk<LoanPayment, Transaction>(b, x => x.TransactionId);
+        Fk<Subscription, FinancialAccount>(b, x => x.AccountId);
+        Fk<Subscription, FinancialCategory>(b, x => x.CategoryId);
+
+        Fk<JobApplication, Company>(b, x => x.CompanyId);
+        Fk<JobApplication, Document>(b, x => x.ResumeDocumentId);
+        Fk<ApplicationStageChange, JobApplication>(b, x => x.JobApplicationId);
+        Fk<Interview, JobApplication>(b, x => x.JobApplicationId);
+        Fk<SkillProgressLog, Skill>(b, x => x.SkillId);
+        Fk<LearningRoadmap, Skill>(b, x => x.SkillId);
+        Fk<LearningRoadmap, Goal>(b, x => x.GoalId);
+        Fk<RoadmapTopic, LearningRoadmap>(b, x => x.RoadmapId);
+        Fk<RoadmapTopic, RoadmapTopic>(b, x => x.ParentTopicId);
+        Fk<StudySession, LearningRoadmap>(b, x => x.RoadmapId);
+        Fk<StudySession, RoadmapTopic>(b, x => x.TopicId);
+        Fk<StudySession, Skill>(b, x => x.SkillId);
+        Fk<ProjectMilestone, Project>(b, x => x.ProjectId);
+        Fk<ProjectRelease, Project>(b, x => x.ProjectId);
+        Fk<WorkJournalEntry, Employment>(b, x => x.EmploymentId);
+        Fk<WorkJournalEntry, Project>(b, x => x.ProjectId);
+        Fk<Employment, Company>(b, x => x.CompanyId);
+        Fk<SalaryRecord, Employment>(b, x => x.EmploymentId);
+        Fk<Certification, Document>(b, x => x.DocumentId);
+        Fk<Certification, Skill>(b, x => x.SkillId);
+
+        // Query-shaped indexes.
+        b.Entity<Transaction>().HasIndex(t => new { t.UserId, t.OccurredAtUtc });
+        b.Entity<Transaction>().HasIndex(t => new { t.UserId, t.SourceType, t.SourceId }).IsUnique().HasFilter("\"SourceId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
+        b.Entity<TaskItem>().HasIndex(t => new { t.UserId, t.Status, t.DueAtUtc });
+        b.Entity<CalendarEvent>().HasIndex(e => new { e.UserId, e.StartUtc });
+        b.Entity<CalendarEvent>().HasIndex(e => new { e.UserId, e.RoutineShiftId });
+        b.Entity<CalendarEvent>().HasIndex(e => new { e.UserId, e.RoutineDate });
+        b.Entity<WorkShift>().HasIndex(s => new { s.UserId, s.ShiftDate });
+        b.Entity<HabitLog>().HasIndex(l => new { l.HabitId, l.Date });
+        b.Entity<EnergyCheckIn>().HasIndex(x => new { x.UserId, x.AtUtc });
+        b.Entity<RoutineLog>().HasIndex(x => new { x.UserId, x.Date });
+        b.Entity<DayCloseOut>().HasIndex(x => new { x.UserId, x.Date });
+        b.Entity<TransactionDraft>().HasIndex(x => new { x.UserId, x.Status, x.OccurredAtUtc });
+        b.Entity<SignalDay>().HasIndex(x => new { x.UserId, x.Date }).IsUnique().HasFilter("\"IsDeleted\" = FALSE");
+        b.Entity<JobApplication>().HasIndex(a => new { a.UserId, a.Stage });
+        b.Entity<Interview>().HasIndex(i => new { i.UserId, i.ScheduledAtUtc });
+        b.Entity<Insight>().HasIndex(i => new { i.UserId, i.DedupeKey }).IsUnique();
+        b.Entity<Notification>().HasIndex(n => new { n.UserId, n.ScheduledAtUtc });
+    }
+
+    private static void Fk<TDependent, TPrincipal>(ModelBuilder b, Expression<Func<TDependent, Guid?>> fk)
+        where TDependent : class where TPrincipal : class =>
+        b.Entity<TDependent>().HasOne<TPrincipal>().WithMany().HasForeignKey(((MemberExpression)fk.Body).Member.Name).OnDelete(DeleteBehavior.NoAction).IsRequired(false);
+
+    private static void Fk<TDependent, TPrincipal>(ModelBuilder b, Expression<Func<TDependent, Guid>> fk)
+        where TDependent : class where TPrincipal : class =>
+        b.Entity<TDependent>().HasOne<TPrincipal>().WithMany().HasForeignKey(((MemberExpression)fk.Body).Member.Name).OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+    private LambdaExpression BuildUserFilter(Type type)
+    {
+        // e => e.UserId == this.CurrentUserId
+        var parameter = Expression.Parameter(type, "e");
+        var userId = Expression.Convert(Expression.Property(parameter, nameof(UserOwnedEntity.UserId)), typeof(Guid?));
+        var current = Expression.Property(Expression.Constant(this), nameof(CurrentUserId));
+        return Expression.Lambda(Expression.Equal(userId, current), parameter);
+    }
+
+    private static string Pluralize(string name) =>
+        name.EndsWith('y') && !name.EndsWith("ay", StringComparison.Ordinal) && !name.EndsWith("ey", StringComparison.Ordinal) ? name[..^1] + "ies"
+        : name.EndsWith('s') ? name + "es"
+        : name + "s";
+
+    private static string ToSnake(string name) =>
+        string.Concat(name.Select((c, i) => i > 0 && char.IsUpper(c) ? "_" + char.ToLowerInvariant(c) : char.ToLowerInvariant(c).ToString()));
+
+    private sealed class UtcConverter() : ValueConverter<DateTime, DateTime>(
+        v => v.Kind == DateTimeKind.Utc ? v : v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : DateTime.SpecifyKind(v, DateTimeKind.Utc),
+        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    private sealed class NullableUtcConverter() : ValueConverter<DateTime?, DateTime?>(
+        v => v == null ? v : v.Value.Kind == DateTimeKind.Utc ? v : v.Value.Kind == DateTimeKind.Local ? v.Value.ToUniversalTime() : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc),
+        v => v == null ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc));
+}

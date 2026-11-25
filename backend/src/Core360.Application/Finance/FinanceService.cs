@@ -1,0 +1,176 @@
+using Core360.Application.Common;
+using Core360.Domain.Common;
+using Core360.Domain.FinTrack;
+using Microsoft.EntityFrameworkCore;
+
+namespace Core360.Application.Finance;
+
+public sealed record AccountBalanceDto(Guid AccountId, string Name, AccountType AccountType, string Currency, long BalanceMinor, bool IncludeInNetWorth);
+
+public sealed record CategoryTotalDto(Guid? CategoryId, string Name, string? ColorHex, long AmountMinor, double Share);
+
+public sealed record BudgetStatusDto(Guid BudgetId, string Name, Guid? CategoryId, long LimitMinor, long SpentMinor, long RemainingMinor, double UsedPercent, bool AlertReached, bool Exceeded);
+
+public sealed record MonthSummaryDto(
+    int Year,
+    int Month,
+    long IncomeMinor,
+    long ExpenseMinor,
+    long SavingsMinor,
+    double SavingsRate,
+    IReadOnlyList<CategoryTotalDto> ExpenseByCategory,
+    IReadOnlyList<CategoryTotalDto> IncomeByCategory,
+    IReadOnlyList<BudgetStatusDto> Budgets);
+
+public sealed record NetWorthDto(long AccountsMinor, long InvestmentsMinor, long LiabilitiesMinor, long ReceivablesMinor, long NetWorthMinor);
+
+public sealed record CashFlowPointDto(int Year, int Month, long IncomeMinor, long ExpenseMinor, long NetMinor);
+
+/// <summary>
+/// Financial read models. Reports count only Income and Expense transactions; transfers and adjustments are
+/// excluded so that moving money between own accounts never inflates income or spending.
+/// </summary>
+public sealed class FinanceService(IAppDbContext db, ICurrentUser currentUser)
+{
+    public async Task<IReadOnlyList<AccountBalanceDto>> GetBalancesAsync(CancellationToken ct)
+    {
+        var accounts = await db.Set<FinancialAccount>().AsNoTracking().Where(a => !a.IsDeleted).OrderBy(a => a.SortOrder).ThenBy(a => a.Name).ToListAsync(ct);
+        var txs = db.Set<Transaction>().AsNoTracking().Where(t => !t.IsDeleted && t.Status != TransactionStatus.Expected);
+
+        // Aggregate in SQL: credits and debits per account.
+        var outgoing = await txs.GroupBy(t => new { t.AccountId, t.TransactionType })
+            .Select(g => new { g.Key.AccountId, g.Key.TransactionType, Sum = g.Sum(t => t.AmountMinor) }).ToListAsync(ct);
+        var incoming = await txs.Where(t => t.TransactionType == TransactionType.Transfer && t.ToAccountId != null)
+            .GroupBy(t => t.ToAccountId!.Value).Select(g => new { AccountId = g.Key, Sum = g.Sum(t => t.AmountMinor) }).ToListAsync(ct);
+
+        return accounts.Select(a =>
+        {
+            var balance = a.OpeningBalanceMinor;
+            foreach (var row in outgoing.Where(o => o.AccountId == a.Id))
+            {
+                balance += row.TransactionType switch
+                {
+                    TransactionType.Income or TransactionType.Adjustment => row.Sum,
+                    TransactionType.Expense or TransactionType.Transfer => -row.Sum,
+                    _ => 0,
+                };
+            }
+
+            balance += incoming.Where(i => i.AccountId == a.Id).Sum(i => i.Sum);
+            return new AccountBalanceDto(a.Id, a.Name, a.AccountType, a.Currency, balance, a.IncludeInNetWorth);
+        }).ToList();
+    }
+
+    public async Task<MonthSummaryDto> GetMonthSummaryAsync(int year, int month, CancellationToken ct)
+    {
+        if (month is < 1 or > 12 || year is < 2000 or > 2100)
+        {
+            throw ValidationAppException.Single("month", "Invalid month.");
+        }
+
+        var (fromUtc, toUtc) = await MonthRangeUtcAsync(year, month, ct);
+        var rows = await db.Set<Transaction>().AsNoTracking()
+            .Where(t => !t.IsDeleted && t.Status != TransactionStatus.Expected && t.OccurredAtUtc >= fromUtc && t.OccurredAtUtc < toUtc
+                && (t.TransactionType == TransactionType.Income || t.TransactionType == TransactionType.Expense))
+            .GroupBy(t => new { t.TransactionType, t.CategoryId })
+            .Select(g => new { g.Key.TransactionType, g.Key.CategoryId, Sum = g.Sum(t => t.AmountMinor) })
+            .ToListAsync(ct);
+
+        var categories = await db.Set<FinancialCategory>().AsNoTracking().ToDictionaryAsync(c => c.Id, ct);
+        var income = rows.Where(r => r.TransactionType == TransactionType.Income).Sum(r => r.Sum);
+        var expense = rows.Where(r => r.TransactionType == TransactionType.Expense).Sum(r => r.Sum);
+
+        List<CategoryTotalDto> Breakdown(TransactionType type, long total) => rows.Where(r => r.TransactionType == type)
+            .Select(r => r.CategoryId is { } id && categories.TryGetValue(id, out var c)
+                ? new CategoryTotalDto(id, c.Name, c.ColorHex, r.Sum, Share(r.Sum, total))
+                : new CategoryTotalDto(null, "Uncategorised", null, r.Sum, Share(r.Sum, total)))
+            .OrderByDescending(c => c.AmountMinor).ToList();
+
+        var expenseByCategory = Breakdown(TransactionType.Expense, expense);
+        var budgets = await GetBudgetStatusAsync(year, month, expenseByCategory, expense, ct);
+        var savings = income - expense;
+        return new MonthSummaryDto(year, month, income, expense, savings, income == 0 ? 0 : Math.Round(savings / (double)income, 4),
+            expenseByCategory, Breakdown(TransactionType.Income, income), budgets);
+    }
+
+    public async Task<IReadOnlyList<CashFlowPointDto>> GetCashFlowAsync(int months, CancellationToken ct)
+    {
+        months = Math.Clamp(months, 1, 36);
+        var zone = await ZoneAsync(ct);
+        var now = TimeZoneHelper.UtcToLocal(DateTime.UtcNow, zone);
+        var start = new DateOnly(now.Year, now.Month, 1).AddMonths(-(months - 1));
+        var fromUtc = TimeZoneHelper.LocalToUtc(start, TimeOnly.MinValue, zone);
+
+        var txs = await db.Set<Transaction>().AsNoTracking()
+            .Where(t => !t.IsDeleted && t.Status != TransactionStatus.Expected && t.OccurredAtUtc >= fromUtc
+                && (t.TransactionType == TransactionType.Income || t.TransactionType == TransactionType.Expense))
+            .Select(t => new { t.OccurredAtUtc, t.TransactionType, t.AmountMinor })
+            .ToListAsync(ct);
+
+        return Enumerable.Range(0, months).Select(i =>
+        {
+            var m = start.AddMonths(i);
+            var inMonth = txs.Where(t => TimeZoneHelper.LocalDate(t.OccurredAtUtc, zone) is var d && d.Year == m.Year && d.Month == m.Month).ToList();
+            var inc = inMonth.Where(t => t.TransactionType == TransactionType.Income).Sum(t => t.AmountMinor);
+            var exp = inMonth.Where(t => t.TransactionType == TransactionType.Expense).Sum(t => t.AmountMinor);
+            return new CashFlowPointDto(m.Year, m.Month, inc, exp, inc - exp);
+        }).ToList();
+    }
+
+    public async Task<NetWorthDto> GetNetWorthAsync(CancellationToken ct)
+    {
+        var balances = await GetBalancesAsync(ct);
+        var accounts = balances.Where(b => b.IncludeInNetWorth).Sum(b => b.BalanceMinor);
+        var investments = await db.Set<Investment>().AsNoTracking().Where(i => !i.IsDeleted && !i.IsClosed).SumAsync(i => i.CurrentValueMinor, ct);
+        var outstanding = await OutstandingByDirectionAsync(ct);
+        var liabilities = outstanding.GetValueOrDefault(LoanDirection.Borrowed);
+        var receivables = outstanding.GetValueOrDefault(LoanDirection.Lent);
+        return new NetWorthDto(accounts, investments, liabilities, receivables, accounts + investments + receivables - liabilities);
+    }
+
+    /// <summary>Outstanding loan principal = principal minus principal components of paid instalments.</summary>
+    public async Task<Dictionary<LoanDirection, long>> OutstandingByDirectionAsync(CancellationToken ct)
+    {
+        var loans = await db.Set<Loan>().AsNoTracking().Where(l => !l.IsDeleted && l.Status == LoanStatus.Active)
+            .Select(l => new { l.Id, l.Direction, l.PrincipalMinor }).ToListAsync(ct);
+        var ids = loans.Select(l => l.Id).ToList();
+        var repaid = await db.Set<LoanPayment>().AsNoTracking()
+            .Where(p => !p.IsDeleted && p.Status == LoanPaymentStatus.Paid && ids.Contains(p.LoanId))
+            .GroupBy(p => p.LoanId).Select(g => new { LoanId = g.Key, Sum = g.Sum(p => p.PrincipalComponentMinor) }).ToListAsync(ct);
+        return loans.GroupBy(l => l.Direction).ToDictionary(g => g.Key,
+            g => g.Sum(l => Math.Max(0, l.PrincipalMinor - (repaid.FirstOrDefault(r => r.LoanId == l.Id)?.Sum ?? 0))));
+    }
+
+    private async Task<IReadOnlyList<BudgetStatusDto>> GetBudgetStatusAsync(int year, int month, List<CategoryTotalDto> byCategory, long totalExpense, CancellationToken ct)
+    {
+        var monthStart = new DateOnly(year, month, 1);
+        var budgets = await db.Set<Budget>().AsNoTracking()
+            .Where(b => !b.IsDeleted && b.IsActive && (b.Month == null || b.Month == monthStart)).ToListAsync(ct);
+
+        // A month-specific budget overrides the recurring one for the same category.
+        var effective = budgets.GroupBy(b => b.CategoryId).Select(g => g.OrderByDescending(b => b.Month.HasValue).First());
+
+        return effective.Select(b =>
+        {
+            var spent = b.CategoryId is null ? totalExpense : byCategory.Where(c => c.CategoryId == b.CategoryId).Sum(c => c.AmountMinor);
+            var used = Math.Round(spent * 100d / b.LimitMinor, 1);
+            return new BudgetStatusDto(b.Id, b.Name, b.CategoryId, b.LimitMinor, spent, b.LimitMinor - spent, used, used >= b.AlertThresholdPercent, spent > b.LimitMinor);
+        }).OrderByDescending(b => b.UsedPercent).ToList();
+    }
+
+    public async Task<(DateTime FromUtc, DateTime ToUtc)> MonthRangeUtcAsync(int year, int month, CancellationToken ct)
+    {
+        var zone = await ZoneAsync(ct);
+        var first = new DateOnly(year, month, 1);
+        return (TimeZoneHelper.LocalToUtc(first, TimeOnly.MinValue, zone), TimeZoneHelper.LocalToUtc(first.AddMonths(1), TimeOnly.MinValue, zone));
+    }
+
+    private async Task<TimeZoneInfo> ZoneAsync(CancellationToken ct)
+    {
+        var userId = currentUser.RequireUserId();
+        var tz = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.TimeZone).FirstOrDefaultAsync(ct);
+        return TimeZoneHelper.Resolve(tz);
+    }
+
+    private static double Share(long part, long total) => total == 0 ? 0 : Math.Round(part / (double)total, 4);
+}

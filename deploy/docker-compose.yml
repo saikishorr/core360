@@ -1,0 +1,50 @@
+# Production-style stack: PostgreSQL + Core360 API behind your TLS-terminating reverse proxy (Caddy/Nginx).
+# Usage:
+#   cp deploy/.env.example deploy/.env   # then edit every secret
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-core360}
+      POSTGRES_USER: ${POSTGRES_USER:-core360}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [internal]
+
+  api:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Core360: Host=db;Port=5432;Database=${POSTGRES_DB:-core360};Username=${POSTGRES_USER:-core360};Password=${POSTGRES_PASSWORD}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
+      Jwt__Issuer: ${JWT_ISSUER:-core360}
+      Jwt__Audience: ${JWT_AUDIENCE:-core360-clients}
+      Database__MigrateOnStartup: ${MIGRATE_ON_STARTUP:-true}
+      Swagger__Enabled: ${SWAGGER_ENABLED:-false}
+      Storage__Root: /app/data/blobs
+    volumes:
+      - blobs:/app/data/blobs
+    ports:
+      - "127.0.0.1:8080:8080" # only reachable by the local reverse proxy
+    # Liveness endpoint: GET /health (probe it from the reverse proxy / uptime monitor;
+    # the slim ASP.NET runtime image intentionally ships without curl/wget).
+    networks: [internal]
+
+volumes:
+  db-data:
+  blobs:
+
+networks:
+  internal:

@@ -1,0 +1,150 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/db/local_store.dart';
+import '../../core/entities/entity_types.dart';
+import '../../core/providers.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/widgets/widgets.dart';
+import '../common/entity_list_screen.dart';
+
+/// Where a search result (or any record) opens.
+void openRecord(BuildContext context, EntityType type, Json r) {
+  final id = r['id'] as String;
+  final route = switch (type) {
+    EntityType.taskItem => '/life/tasks/$id',
+    EntityType.goal => '/life/goals/$id',
+    EntityType.jobApplication => '/career/applications/$id',
+    EntityType.learningRoadmap => '/career/roadmaps/$id',
+    EntityType.project => '/career/projects/$id',
+    EntityType.financialAccount => '/finance/accounts/$id',
+    _ => null,
+  };
+  if (route != null) {
+    context.push(route);
+  } else {
+    openEditor(context, type, id: id);
+  }
+}
+
+class SearchScreen extends ConsumerStatefulWidget {
+  const SearchScreen({super.key});
+
+  @override
+  ConsumerState<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends ConsumerState<SearchScreen> {
+  static const _historyKey = 'search.history';
+  final _controller = TextEditingController();
+  List<SearchResult> _results = const [];
+  List<String> _history = const [];
+  AppModule? _module;
+  bool _searched = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadHistory() async {
+    final raw = await ref.read(databaseProvider).getValue(_historyKey);
+    if (raw != null && mounted) setState(() => _history = (jsonDecode(raw) as List).cast<String>());
+  }
+
+  Future<void> _search(String term, {bool remember = false}) async {
+    final results = await ref.read(localStoreProvider).search(term, modules: _module == null ? null : {_module!});
+    if (!mounted) return;
+    setState(() {
+      _results = results;
+      _searched = term.trim().length >= 2;
+    });
+    if (remember && term.trim().length >= 2) {
+      final next = [term.trim(), ..._history.where((h) => h != term.trim())].take(10).toList();
+      setState(() => _history = next);
+      await ref.read(databaseProvider).setValue(_historyKey, jsonEncode(next));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final grouped = <EntityType, List<SearchResult>>{};
+    for (final r in _results) {
+      (grouped[r.type] ??= []).add(r);
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: TextField(
+          controller: _controller,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          decoration: const InputDecoration(hintText: 'Search tasks, notes, money, jobs, skills…', border: InputBorder.none, filled: false),
+          onChanged: _search,
+          onSubmitted: (v) => _search(v, remember: true),
+        ),
+        actions: [if (_controller.text.isNotEmpty) IconButton(tooltip: 'Clear', icon: const Icon(Icons.close), onPressed: () => setState(() {
+              _controller.clear();
+              _results = const [];
+              _searched = false;
+            }))],
+      ),
+      body: ListView(padding: Spacing.page, children: [
+        Wrap(spacing: 8, children: [
+          ChoiceChip(label: const Text('All'), selected: _module == null, onSelected: (_) => setState(() => _module = null)),
+          for (final m in const [AppModule.life, AppModule.finance, AppModule.career])
+            ChoiceChip(
+              label: Text(m.label),
+              selected: _module == m,
+              onSelected: (_) {
+                setState(() => _module = m);
+                _search(_controller.text);
+              },
+            ),
+        ]),
+        if (!_searched && _history.isNotEmpty) ...[
+          SectionHeader('Recent searches', action: 'Clear', onAction: () async {
+            setState(() => _history = const []);
+            await ref.read(databaseProvider).removeValue(_historyKey);
+          }),
+          for (final h in _history)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.history),
+              title: Text(h),
+              onTap: () {
+                _controller.text = h;
+                _search(h);
+              },
+            ),
+        ],
+        if (_searched && _results.isEmpty) const SizedBox(height: 300, child: EmptyState(icon: Icons.search_off, title: 'No results', message: 'Search works offline across all your data.')),
+        for (final entry in grouped.entries) ...[
+          SectionHeader('${entry.key.label}s', icon: entry.key.module.icon),
+          for (final r in entry.value)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: RecordTile(
+                accent: context.accentOf(entry.key.module),
+                title: r.title,
+                subtitle: r.snippet,
+                onTap: () {
+                  _search(_controller.text, remember: true);
+                  openRecord(context, r.type, r.record);
+                },
+              ),
+            ),
+        ],
+      ]),
+    );
+  }
+}

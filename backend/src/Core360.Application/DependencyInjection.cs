@@ -1,0 +1,53 @@
+using Core360.Application.Account;
+using Core360.Application.Auth;
+using Core360.Application.Common;
+using Core360.Application.Dashboard;
+using Core360.Application.Documents;
+using Core360.Application.Entities;
+using Core360.Application.Finance;
+using Core360.Application.Intelligence;
+using Core360.Application.Search;
+using Core360.Application.Sync;
+using Core360.Application.Validation;
+using Core360.Domain.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Core360.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.AddScoped<IAuditLogger, AuditLogger>();
+        services.AddScoped<AuthService>();
+        services.AddScoped<AccountService>();
+        services.AddScoped<EntityWriteService>();
+        services.AddScoped<EntityQueryService>();
+        services.AddScoped<SyncService>();
+        services.AddScoped<FinanceService>();
+        services.AddScoped<DashboardService>();
+        services.AddScoped<ShiftWorkService>();
+        services.AddScoped<SearchService>();
+        services.AddScoped<IntelligenceEngine>();
+        services.AddScoped<DocumentService>();
+
+        // Register every validator and hook implementation in this assembly against each interface it implements.
+        var openTypes = new[] { typeof(IEntityValidator<>), typeof(IEntityWriteHook<>), typeof(IInsightRule) };
+        foreach (var type in typeof(DependencyInjection).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false }))
+        {
+            foreach (var iface in type.GetInterfaces())
+            {
+                var match = iface.IsGenericType ? openTypes.Contains(iface.GetGenericTypeDefinition()) : openTypes.Contains(iface);
+                if (match)
+                {
+                    services.AddScoped(iface, type);
+                }
+            }
+        }
+
+        return services;
+    }
+}

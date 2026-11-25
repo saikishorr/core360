@@ -1,0 +1,118 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:home_widget/home_widget.dart';
+
+import '../../core/domain/calculators.dart';
+import '../../core/domain/shiftwork_summary.dart';
+import '../../core/domain/snapshot.dart';
+import '../../core/entities/entity_types.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/utils/json.dart';
+import '../quick_add/quick_add_sheet.dart';
+import '../recovery/recovery_screens.dart';
+
+/// Text shown by the Android home-screen widgets (TodayWidgetProvider / StreakWidgetProvider in HomeWidgets.kt).
+abstract final class HomeWidgetSummary {
+  static Map<String, String> compute(DataSnapshot s, DateTime today, {DateTime? now}) {
+    final out = <String, String>{};
+
+    final habit = RecoveryCalc.habit(s);
+    if (habit == null) {
+      out['streak_days'] = '–';
+      out['streak_caption'] = 'start recovery';
+      out['streak_line'] = 'Recovery: tap SOS any time you need it';
+    } else {
+      final streak = RecoveryCalc.currentStreak(s, habit, today);
+      final checked = RecoveryCalc.checkedInToday(s, habit, today);
+      out['streak_days'] = '$streak';
+      out['streak_caption'] = streak == 1 ? 'clean day' : 'clean days';
+      out['streak_line'] = 'Clean streak: $streak day${streak == 1 ? '' : 's'}${checked ? ' · checked in' : ' · check in tonight'}';
+    }
+
+    final dueToday = s[EntityType.taskItem].where((t) {
+      if (!TaskCalc.isOpen(t)) return false;
+      final due = AppTime.parseUtc(t['dueAtUtc']);
+      return due != null && !AppTime.dateOnly(AppTime.local(due)).isAfter(today);
+    }).toList()
+      ..sort(TaskCalc.compare);
+    out['tasks_line'] = dueToday.isEmpty ? 'No tasks due today' : '${dueToday.length} task${dueToday.length == 1 ? '' : 's'} due · ${dueToday.first.str('title')}';
+
+    final contributions = s[EntityType.savingsContribution];
+    final goals = s[EntityType.savingsGoal].where((g) => g['status'] == 'active' && g.date('targetDate') != null).toList()
+      ..sort((a, b) => a.date('targetDate')!.compareTo(b.date('targetDate')!));
+    String? savings;
+    for (final g in goals) {
+      final saved = FinanceCalc.savingsProgress(g.id, contributions);
+      final pace = SavingsPace.of(g.integer('targetAmountMinor') - saved, today, g.date('targetDate')!);
+      if (pace == null) continue;
+      savings = 'Save ${MoneyFmt.format(pace.perDayMinor)}/day · ${g.str('name')}';
+      break;
+    }
+    out['savings_line'] = savings ?? 'No savings goal with a target date';
+
+    final month = FinanceCalc.month(s[EntityType.transaction], today.year, today.month);
+    final overall = s[EntityType.budget].where((b) => b['isActive'] != false && b['categoryId'] == null).firstOrNull;
+    out['money_line'] = 'Spent this month ${MoneyFmt.format(month.expense)}${overall == null ? '' : ' of ${MoneyFmt.format(overall.integer('limitMinor'))}'}';
+
+    // Shift-worker lines; empty (hidden on the widget) until the feature is in use.
+    final sw = ShiftWorkSummary(s, (now ?? AppTime.now()).toUtc());
+    out['signals_line'] = sw.phoneFreeLine;
+    out['drafts_line'] = sw.draftsLine;
+
+    out['updated_line'] = 'Updated ${DateFmt.time(now ?? AppTime.now())}';
+    return out;
+  }
+}
+
+/// Pushes the summary to the home-screen widgets whenever local data changes (Android only).
+final homeWidgetSyncProvider = Provider<void>((ref) {
+  if (!Platform.isAndroid) return;
+  Timer? debounce;
+  ref.onDispose(() => debounce?.cancel());
+  ref.listen(snapshotProvider, (_, next) {
+    final s = next.value;
+    if (s == null) return;
+    debounce?.cancel();
+    debounce = Timer(const Duration(seconds: 1), () => unawaited(_push(s)));
+  }, fireImmediately: true);
+});
+
+Future<void> _push(DataSnapshot s) async {
+  try {
+    final values = HomeWidgetSummary.compute(s, AppTime.today());
+    for (final e in values.entries) {
+      await HomeWidget.saveWidgetData<String>(e.key, e.value);
+    }
+    await HomeWidget.updateWidget(qualifiedAndroidName: 'com.core360.core360.TodayWidgetProvider');
+    await HomeWidget.updateWidget(qualifiedAndroidName: 'com.core360.core360.StreakWidgetProvider');
+  } catch (_) {
+    // Widgets are optional; never let them break the app.
+  }
+}
+
+/// Opens the screen a widget button points to (core360://recovery/sos, core360://quickadd, …).
+void handleWidgetLaunch(GoRouter router, Uri? uri) {
+  if (uri == null || uri.scheme != 'core360') return;
+  final target = '/${uri.host}${uri.path}';
+  switch (target) {
+    case '/recovery' || '/recovery/sos' || '/checkin' || '/life/sleep' || '/closeout' || '/finance/drafts':
+      router.go('/home');
+      router.push(target);
+    case '/quickadd':
+      router.go('/home');
+      final context = router.routerDelegate.navigatorKey.currentContext;
+      if (context != null) unawaited(showQuickAdd(context, 0));
+    default:
+      router.go('/home');
+  }
+}
+
+/// Listens for widget taps (cold start and while running).
+void listenForWidgetLaunches(GoRouter router) {
+  if (!Platform.isAndroid) return;
+  unawaited(HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) => handleWidgetLaunch(router, uri)).catchError((_) {}));
+  HomeWidget.widgetClicked.listen((uri) => handleWidgetLaunch(router, uri), onError: (_) {});
+}

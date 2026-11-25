@@ -1,0 +1,36 @@
+# Secrets and local configuration
+.env
+*.env
+!*.env.example
+deploy/.env
+**/appsettings.Local.json
+**/secrets.json
+mobile/android/key.properties
+mobile/android/app/*.jks
+mobile/android/app/*.keystore
+mobile/android/*.jks
+mobile/android/*.keystore
+
+# .NET
+backend/**/bin/
+backend/**/obj/
+backend/**/TestResults/
+*.user
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/coverage/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/ios/Pods/
+mobile/ios/Flutter/Generated.xcconfig
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+dist/

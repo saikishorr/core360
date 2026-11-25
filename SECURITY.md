@@ -1,0 +1,57 @@
+# Core360 – Security
+
+## Reporting
+This is a personal project. Report vulnerabilities privately to the repository owner; do not open public issues containing exploit details.
+
+## Controls in place
+
+| Area | Implementation |
+|---|---|
+| Password storage | ASP.NET Core Identity `PasswordHasher` (PBKDF2-HMAC-SHA512, 100k iterations, per-user salt); automatic rehash when parameters change. |
+| Password policy | ≥ 8 characters, letters and digits, ≤ 128. |
+| Brute force | 5 failed logins → 15 min lockout; per-IP rate limit 10/min on auth endpoints; uniform "Invalid email or password" message and dummy hashing for unknown emails. |
+| Tokens | JWT access tokens (HS256, 15 min, issuer/audience/lifetime validated, 30 s skew). Opaque 384-bit refresh tokens, **stored only as SHA-256 hashes**, rotated on every use; reuse of a rotated token revokes the whole family; logout and password change revoke tokens. |
+| Secrets | No secrets in source. `Jwt:SigningKey` (≥ 32 bytes) and the connection string come from environment variables / user secrets; the API refuses to start without a valid key. Templates: `deploy/.env.example`, `mobile/android/key.properties.example`. |
+| Transport | HTTPS redirection + HSTS outside Development; the app rejects non-HTTPS server URLs except localhost/LAN dev hosts; Android `usesCleartextTraffic=false`. Run the API behind a TLS-terminating proxy (forwarded headers enabled). |
+| Authorization & isolation | All endpoints except register/login/refresh/resources/health require auth. EF global query filter `UserId == currentUser` on every user-owned table; writes re-check ownership ignoring filters (ids belonging to another user are rejected); every foreign key must reference the caller's own live record. Covered by integration tests. |
+| Input validation | Server-side validation for every entity (lengths, ranges, formats, cross-field and money rules), JSON payload type checks, request size limit on sync (5 MB), page size limits. EF parameterised queries only. CSV export neutralises formula injection. |
+| Concurrency & integrity | Version concurrency tokens, idempotent mutation ids, unique indexes (`sync_changes` mutation id, transaction source), atomic SaveChanges / account-deletion transaction. Financial records are never silently overwritten. |
+| Logging | Structured JSON logs. Unhandled errors log method, path and trace id only – never bodies, tokens, amounts or credentials. EF SQL command logging is off by default. |
+| Audit | `audit_logs`: register, login, failed login, lockout, refresh-token reuse, logout, password change, export, account deletion (anonymised). |
+| Account rights | Full JSON export (`GET /account/export`) and permanent deletion (`POST /account/delete`, password required). |
+| Device data | Database encrypted with SQLite3MultipleCiphers using a random 256-bit key in Android Keystore (flutter_secure_storage); tokens in secure storage; Android backups disabled (`allowBackup=false`); sign-out wipes local data and credentials. |
+| App lock | Optional 4-digit PIN (salted, 20k-iteration SHA-256, constant-time compare, escalating cool-down after 5 failures), optional biometrics (`local_auth`, biometric-only), auto-lock after configurable inactivity, lock on cold start. |
+| Integrations | All future integrations (GitHub, calendars, Gmail, Drive, statement import, OCR, AI) are disabled until explicitly configured; no automatic access to accounts, emails or documents. |
+| Documents | Files stored under `{Storage:Root}/{userId}/{random}`; keys never derive from user input and every read checks the key's owner; storage fields are server-managed (clients cannot point a record at another blob); 25 MB limit; MIME allow-list (no HTML/executables); downloads use `nosniff`; account deletion removes the user's files. On the device files live in app-private storage and are deleted on sign-out. Device JSON backups are **not encrypted** – store them safely. |
+| Containers | API runs as the non-root `app` user; Postgres is only on an internal network; API port bound to 127.0.0.1 for the reverse proxy. |
+
+## Passive signals and notification capture (Android, opt-in)
+
+Every signal is **off by default**, has its own switch and an explanation screen (what is read, what is kept, what never leaves the phone, battery use) shown before any permission is requested. With every switch off the app requests no new permission and schedules no background work.
+
+| Signal | Permission | Read | Kept | Never stored |
+|---|---|---|---|---|
+| Screen & app usage | `PACKAGE_USAGE_STATS` (granted by the user in system settings) | Screen on/off, keyguard unlock, foreground time of the user's chosen distraction/study apps | Daily totals (`signal_days`) | Raw event log, other apps' usage, URLs |
+| Steps | `ACTIVITY_RECOGNITION` (API 29+) | One step-counter reading per job run | Steps per day, longest still stretch on shift | Continuous sensor data |
+| Workplace | `ACCESS_FINE_LOCATION` + `ACCESS_BACKGROUND_LOCATION` | Enter/exit of one 150 m geofence | First arrival / last departure time per day | Any location; the geofence centre stays in app-private storage on the phone and is never synced or exported |
+| Payment capture | Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`, enabled by the user) | Title/text of notifications from the editable allow-list of payment/bank/UPI/food apps, parsed in memory | Amount, direction, merchant, time, source app as a **draft** | Notification text (discarded right after parsing) |
+| Interruptions | Notification access | That a notification arrived | Count per local hour | App, sender or content |
+
+* **Battery:** no foreground service, no polling, no persistent screen receivers. Data is read when the app opens and by one native WorkManager job every 4 h (battery not low, no network). Each run processes only events after a stored checkpoint.
+* **Sync:** aggregates and drafts are device-only unless the user turns on *Sync signal data*; turning it off stops further uploads. *Delete all signal data* removes the daily totals locally (and on the server if they were synced), the Kotlin-side state, counts, queued drafts and the workplace.
+* **Drafts** never change balances or reports; a draft becomes a transaction only after explicit confirmation (close-out, drafts list or the notification's *Add* action), and the `(SourceType, SourceId)` unique index prevents double posting.
+* Payment notifications from apps that are not on the allow-list are not read. Notification capture does not read OTPs into drafts (OTP/request/offer/failed messages are rejected by the parser).
+
+## Known gaps / roadmap
+* Email verification and password recovery need an email provider (endpoint returns 501 until then).
+* Access tokens stay valid up to 15 minutes after password change (refresh tokens are revoked immediately). Security-stamp validation per request can be added if needed.
+* Firebase Cloud Messaging is not wired (requires your Firebase project files); reminders use on-device notifications.
+* A formal penetration test / dependency audit is part of Phase 8.
+
+## Operational checklist
+1. Generate a random signing key: `openssl rand -base64 48` → `JWT_SIGNING_KEY`.
+2. Use a strong, unique `POSTGRES_PASSWORD`; never expose port 5432 publicly.
+3. Terminate TLS (Let's Encrypt via Caddy/Nginx) in front of `127.0.0.1:8080`.
+4. Keep `SWAGGER_ENABLED=false` in production.
+5. Schedule `deploy/backup.sh` and test restores regularly; store backups encrypted off-site.
+6. Keep the Android release keystore and `key.properties` out of Git and backed up securely.

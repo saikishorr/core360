@@ -1,0 +1,78 @@
+import '../theme/tokens.dart';
+
+/// Mirror of the server's EntityRegistry. The [name] is the sync entity type.
+/// [sortField] feeds an indexed sort column; [searchFields] feed the local full-text column.
+enum EntityType {
+  document('Document', AppModule.platform, 'Document', ['title', 'fileName', 'tags', 'notes'], 'updatedAtUtc'),
+  notification('Notification', AppModule.platform, 'Notification', ['title', 'body'], 'scheduledAtUtc'),
+  insight('Insight', AppModule.platform, 'Insight', ['title', 'explanation'], 'createdAtUtc'),
+  signalDay('SignalDay', AppModule.platform, 'Signal day', [], 'date'),
+
+  goal('Goal', AppModule.life, 'Goal', ['title', 'description'], 'targetDate'),
+  goalMilestone('GoalMilestone', AppModule.life, 'Milestone', ['title'], 'dueDate'),
+  shiftTemplate('ShiftTemplate', AppModule.life, 'Shift template', ['name'], 'startTime'),
+  workShift('WorkShift', AppModule.life, 'Shift', ['notes'], 'startUtc'),
+  routineTemplate('RoutineTemplate', AppModule.life, 'Routine', ['name', 'notes'], 'name'),
+  routineItem('RoutineItem', AppModule.life, 'Routine item', ['title'], 'sortOrder'),
+  routineLog('RoutineLog', AppModule.life, 'Routine log', ['title', 'notes'], 'date'),
+  dayCloseOut('DayCloseOut', AppModule.life, 'Close-out', ['notes'], 'date'),
+  leaveRecord('LeaveRecord', AppModule.life, 'Leave', ['reason'], 'startDate'),
+  holiday('Holiday', AppModule.life, 'Holiday', ['name'], 'date'),
+  habit('Habit', AppModule.life, 'Habit', ['name', 'description'], 'name'),
+  habitLog('HabitLog', AppModule.life, 'Habit log', ['note'], 'date'),
+  healthRecord('HealthRecord', AppModule.life, 'Health record', ['notes'], 'date'),
+  energyCheckIn('EnergyCheckIn', AppModule.life, 'Energy check-in', ['note'], 'atUtc'),
+  note('Note', AppModule.life, 'Note', ['title', 'content', 'tags', 'category'], 'entryDate'),
+
+  company('Company', AppModule.career, 'Company', ['name', 'industry', 'location'], 'name'),
+  employment('Employment', AppModule.career, 'Employment', ['companyName', 'role'], 'startDate'),
+  salaryRecord('SalaryRecord', AppModule.career, 'Salary record', ['title', 'notes'], 'effectiveDate'),
+  jobApplication('JobApplication', AppModule.career, 'Job application', ['jobTitle', 'location', 'requiredSkills', 'notes', 'recruiterName'], 'updatedAtUtc'),
+  applicationStageChange('ApplicationStageChange', AppModule.career, 'Stage change', [], 'changedAtUtc'),
+  interview('Interview', AppModule.career, 'Interview', ['roundName', 'preparationNotes', 'questions', 'feedback'], 'scheduledAtUtc'),
+  skill('Skill', AppModule.career, 'Skill', ['name', 'notes'], 'name'),
+  skillProgressLog('SkillProgressLog', AppModule.career, 'Skill log', ['note'], 'date'),
+  learningRoadmap('LearningRoadmap', AppModule.career, 'Roadmap', ['title', 'description'], 'targetDate'),
+  roadmapTopic('RoadmapTopic', AppModule.career, 'Topic', ['title', 'notes'], 'sortOrder'),
+  studySession('StudySession', AppModule.career, 'Study session', ['notes'], 'startUtc'),
+  project('Project', AppModule.career, 'Project', ['name', 'description', 'techStack'], 'updatedAtUtc'),
+  projectMilestone('ProjectMilestone', AppModule.career, 'Project milestone', ['title'], 'dueDate'),
+  projectRelease('ProjectRelease', AppModule.career, 'Release', ['versionName', 'notes'], 'releasedOn'),
+  workJournalEntry('WorkJournalEntry', AppModule.career, 'Work journal', ['title', 'details', 'tags'], 'date'),
+  certification('Certification', AppModule.career, 'Certification', ['name', 'issuingOrganization'], 'expiresOn'),
+
+  taskItem('TaskItem', AppModule.life, 'Task', ['title', 'description', 'tags', 'category'], 'dueAtUtc'),
+  taskChecklistItem('TaskChecklistItem', AppModule.life, 'Checklist item', ['text'], 'sortOrder'),
+  taskDependency('TaskDependency', AppModule.life, 'Dependency', [], 'createdAtUtc'),
+  calendarEvent('CalendarEvent', AppModule.life, 'Event', ['title', 'description', 'location'], 'startUtc'),
+  reminder('Reminder', AppModule.life, 'Reminder', ['title', 'notes'], 'remindAtUtc'),
+
+  financialAccount('FinancialAccount', AppModule.finance, 'Account', ['name', 'institution'], 'sortOrder'),
+  financialCategory('FinancialCategory', AppModule.finance, 'Category', ['name'], 'name'),
+  recurringTransaction('RecurringTransaction', AppModule.finance, 'Recurring transaction', ['name', 'merchant'], 'nextDueDate'),
+  transaction('Transaction', AppModule.finance, 'Transaction', ['merchant', 'notes', 'tags'], 'occurredAtUtc'),
+  budget('Budget', AppModule.finance, 'Budget', ['name'], 'name'),
+  savingsGoal('SavingsGoal', AppModule.finance, 'Savings goal', ['name', 'description'], 'targetDate'),
+  savingsContribution('SavingsContribution', AppModule.finance, 'Contribution', ['notes'], 'date'),
+  investment('Investment', AppModule.finance, 'Investment', ['name', 'institution', 'notes'], 'name'),
+  loan('Loan', AppModule.finance, 'Loan', ['name', 'counterparty', 'notes'], 'startDate'),
+  loanPayment('LoanPayment', AppModule.finance, 'Loan payment', ['notes'], 'dueDate'),
+  subscription('Subscription', AppModule.finance, 'Subscription', ['name', 'notes'], 'nextRenewalDate'),
+  transactionDraft('TransactionDraft', AppModule.finance, 'Payment draft', ['merchant'], 'occurredAtUtc');
+
+  const EntityType(this.typeName, this.module, this.label, this.searchFields, this.sortField);
+
+  /// Sync entity type name (matches the server CLR type name).
+  final String typeName;
+  final AppModule module;
+  final String label;
+  final List<String> searchFields;
+  final String sortField;
+
+  /// Financial records always require explicit user resolution on conflict.
+  bool get isFinancial => module == AppModule.finance;
+
+  static final Map<String, EntityType> _byName = {for (final t in values) t.typeName: t};
+
+  static EntityType? fromName(String name) => _byName[name];
+}

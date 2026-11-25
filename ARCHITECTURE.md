@@ -1,0 +1,116 @@
+# Core360 – System Architecture
+
+Core360 is a personal ERP made of three connected modules – **LifeOS**, **FinTrack** and **CareerOS** – plus shared platform services (dashboard, intelligence engine, search, notifications, reports, sync, security).
+
+```
+┌──────────────────────── Flutter app (Android first, iOS-ready) ────────────────────────┐
+│ features/  dashboard · life · finance · career · search · insights · reports · settings │
+│   │  Riverpod providers (state)          GoRouter (navigation, auth/lock guards)        │
+│ core/                                                                                    │
+│   forms/      schema-driven editor used by every entity                                 │
+│   domain/     calculators (money, shifts, habits, EMI), insights engine, snapshots      │
+│   db/         Drift + SQLite3MultipleCiphers (encrypted)  ─ LocalStore + Outbox         │
+│   sync/       SyncEngine: push outbox → pull changes → conflict queue                    │
+│   network/    Dio ApiClient (JWT, single-flight refresh)                                 │
+│   security/   PIN / biometric app lock, secure storage (Keystore)                        │
+│   notifications/ planner (pure) + local notification scheduler                          │
+└───────────────────────────────────────────┬────────────────────────────────────────────┘
+                                            │ HTTPS · JSON · /api/v1
+┌───────────────────────── ASP.NET Core 9 modular monolith ─────────────────────────────┐
+│ Core360.Api            controllers, JWT auth, rate limiting, exception envelope, Swagger │
+│ Core360.Application    EntityWriteService · SyncService · Auth · Finance · Dashboard ·  │
+│                        Search · IntelligenceEngine · validators & cross-module hooks     │
+│ Core360.Domain         entities (LifeOS / FinTrack / CareerOS / Platform), calculators   │
+│ Core360.Infrastructure EF Core (PostgreSQL), JWT, migrations                             │
+└───────────────────────────────────────────┬────────────────────────────────────────────┘
+                                            │
+                                  PostgreSQL (50 tables)
+```
+
+## Key decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Backend shape | Modular monolith, 4 projects (Domain → Application → Infrastructure → Api) | Clear layers without microservice overhead (spec §3). |
+| Entity pipeline | **One generic write path** (`EntityWriteService`) for all 45 user-owned entities, driven by `EntityRegistry` | Validation, ownership checks, versioning, soft delete and change feed are implemented once and apply to REST and sync alike. Entity-specific rules live in `IEntityValidator<T>` / `IEntityWriteHook<T>`. |
+| Ids | Client-generated GUIDs | Records can be created offline without collisions (spec §13). |
+| Money | `long` minor units (paise) everywhere – C#, SQL `bigint`, Dart `int` | No floating point in financial maths (spec §6.10). |
+| Time | UTC in storage (`timestamptz`), `DateOnly` for calendar dates, `TimeOnly` for wall-clock shift times; presentation in the user's IANA zone (default `Asia/Kolkata`) | Correct overnight shifts and month boundaries. |
+| Enums | Stored as strings | Readable data, safe to add values. Never compare enum order in SQL. |
+| Mobile storage | Generic `records` table (JSON + indexed sort/search/parent columns) instead of 45 typed tables | Mirrors the server registry, schema stays stable as entities evolve, sync is generic. Volumes for a personal ERP are small. |
+| Local encryption | SQLite3MultipleCiphers via `sqlite3` build hooks, random 256-bit key in Android Keystore | Encryption of sensitive local data (spec §14). |
+| Business logic on device | Dart mirrors of the C# calculators (`core/domain/calculators.dart`), covered by tests on both sides with identical expected values | Dashboards, balances, budgets and insights work fully offline. |
+| Intelligence | Deterministic rules on both server (`Application/Intelligence`) and device (`core/domain/insights.dart`). Every insight carries an explanation; suggested actions need user approval | Spec §8. AI can be added behind `IInsightRule` later. |
+
+## Write pipeline (server)
+
+`POST/PUT/DELETE /api/v1/{resource}` and `POST /api/v1/sync/push` both call `EntityWriteService.ExecuteAsync`:
+
+1. **Idempotency** – a `mutationId` already present in `sync_changes` returns `duplicate`.
+2. **Isolation** – the record is looked up ignoring query filters; an id owned by another user is rejected.
+3. **Optimistic concurrency** – updates must carry the current `version`; mismatch → `conflict` with the server copy. Nothing is silently overwritten.
+4. **Normalisation** – trim strings, lower-case tags.
+5. **Generic validation** – required names, max lengths from the EF model, colour/URL formats, and **every foreign key must reference a live record of the same user**.
+6. **Entity validators** – e.g. transfers need two distinct same-currency accounts and no category; budgets are expense-only; dependency cycles are rejected.
+7. **Hooks** – cross-module side effects, e.g. application stage history, interview → LifeOS preparation task + reminder.
+8. **Version++, timestamps, append to `sync_changes`** (server-assigned monotonic sequence), single `SaveChanges` transaction.
+
+All queries are additionally scoped by a global EF query filter `UserId == currentUser`.
+
+## Synchronisation protocol
+
+* **Push** `POST /api/v1/sync/push` – ordered list of `{mutationId, entityType, entityId, operation, baseVersion, payload}`. Each result is `applied | duplicate | conflict | rejected`.
+* **Pull** `GET /api/v1/sync/pull?cursor=N` – latest state of every record changed after cursor `N` (server sequence, not device clock), parents before children, paginated with `hasMore`.
+* **Device** – `LocalStore.save` writes the record and an outbox mutation in one transaction (coalescing un-sent edits). `SyncEngine` pushes, then pulls; pulled rows never overwrite records with pending local edits. Conflicts and rejections stay in the outbox for the user (*Settings → Sync*: field-level diff, keep mine / keep server / discard). Failures back off exponentially (5 s → 5 min). Sync runs on launch, resume, 2 s after edits and every 5 min in the foreground.
+* **Duplicate prevention** – GUID ids, idempotent mutation ids, deterministic UUIDv5 ids for generated records (recurring postings, salary → income) and a unique `(UserId, SourceType, SourceId)` index on transactions.
+
+## Cross-module links
+
+| Trigger | Effect |
+|---|---|
+| Interview scheduled (CareerOS) | Prep task (LifeOS, `kind=interviewPrep`) + reminder; application moves to *Interview scheduled*; insight with shift-free days and study-session suggestion |
+| Job application stage change | `ApplicationStageChange` row → conversion analytics |
+| Salary payout / bonus (CareerOS) | One-tap income transaction in FinTrack, linked by `SourceType=SalaryRecord` (cannot be duplicated) |
+| Salary income recorded | Savings allocation insight with approve-to-create contribution |
+| Budget threshold | Insight listing contributing categories |
+| Shift timing change / night shift | Sleep & study adjustment insight |
+| Shift created / moved / cancelled / deleted (LifeOS) | Routine blocks (sleep, meals, study, workout) regenerated for that shift and the off-day routine for affected dates; user-edited blocks untouched (server `RoutineShiftHook` ⇔ device `reconcileRoutineForShift`) |
+| Close-out | Routine logs (planned vs actual), quick expenses, energy check-in, draft confirmation → plan adherence on dashboard and reviews |
+| Payment notification (opt-in) | Draft → on confirmation one transaction (+ meal log for food orders, payday checklist task for salary) |
+| Passive signals (opt-in) | Sleep log pre-fill, sleep disruptions, study-time suggestions, shift actual times/overtime, signal-based insights |
+| Project deadline / learning delay / certification expiry / subscription renewal / goal deadline | Insights + local notifications |
+
+## Passive Signals module (Android)
+
+```
+Kotlin (android/app/src/main/kotlin/com/core360/core360/signals)
+  SignalMath.kt      pure streaming processor (JVM unit tests)     PaymentParser.kt  pure parser + DraftDedupe (JVM unit tests)
+  SignalsEngine.kt   UsageStats reader, step sensor, geofence,       PaymentNotificationListener.kt  allow-list capture,
+                     native WorkManager job (4 h, battery not low)   interruption counts, Add/Ignore actions (DraftQueue)
+  SignalStore.kt     app-private SharedPreferences (aggregates only)
+  SignalsChannel.kt  MethodChannel core360/signals ── status · configure · setPlan · refresh · getDays · takeDrafts · countUnlocks · deleteAll …
+Flutter
+  core/platform/signals.dart   settings, permissions, import on app open (SignalDay / TransactionDraft via LocalStore, device-only by default)
+  core/domain/signals_model.dart · drafts.dart · insight_math.dart · shift_insights.dart
+```
+
+## Folder structure
+
+```
+backend/
+  src/Core360.Domain/          Common · Identity · LifeOS · FinTrack · CareerOS · Platform
+  src/Core360.Application/     Auth · Account · Entities · Sync · Validation · Finance · Dashboard · Search · Intelligence
+  src/Core360.Infrastructure/  Persistence (DbContext, Migrations) · Security (JWT)
+  src/Core360.Api/             Controllers · Infrastructure (middleware, current user) · Program.cs
+  tests/Core360.UnitTests/         domain calculators
+  tests/Core360.IntegrationTests/  full HTTP pipeline on SQLite in-memory
+mobile/lib/
+  core/   config · theme · utils · entities · db · network · auth · sync · security · domain · forms · notifications · router · widgets
+  features/ auth · shell · dashboard · quick_add · life · finance · career · search · insights · reports · settings · forms · common
+deploy/   docker-compose.yml · .env.example · backup.sh
+docs/sql/ initial_schema.sql (generated, idempotent)
+```
+
+## Future integrations (prepared, disabled)
+
+`Project.ExternalRepoRef` (GitHub), `ILinkable` on events/documents (calendar/Drive), `Document.StorageKey` (blob/cloud backup), `IInsightRule` (AI assistant), `Transaction.SourceType/SourceId` (statement import, OCR receipts). None are active until explicitly configured – no automatic access to accounts, email or documents.

@@ -1,0 +1,114 @@
+# Core360 – Development Progress
+
+Last updated: 2026-11-25. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+## Verification log – shift-worker features (2026-11-25)
+
+| Check | Result |
+|---|---|
+| `dotnet test` | ✅ 69/69 (34 unit incl. shared vectors for routines, weight trend, adherence, insight maths; 35 integration incl. routine regeneration on create/move/delete, energy sync, close-out/adherence endpoint, signal days, drafts, shift-worker insights) |
+| EF migrations `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts` | ✅ generated; `docs/sql/initial_schema.sql` regenerated (57 tables). ✅ applied to local PostgreSQL 18; smoke test (routine generation, adherence, insights, account deletion) with 0 server errors |
+| `flutter analyze` | ✅ No issues |
+| `flutter test` | ✅ 74/74 (routine + reconciliation, wellbeing, close-out incl. widget test, signals model + device-only storage, drafts, shift-work insights, dashboard summary/widget lines) |
+| Kotlin unit tests (`./gradlew :app:testDebugUnitTest`) | ✅ 20/20 – signal processing (midnight crossing, missing events, API 24–27 fallback, incremental runs, doomscroll, steps/reboot, geofence, notification counts) and payment parsing/de-duplication with real Indian UPI/bank samples |
+| `flutter build apk --debug` | ✅ built (new manifest entries, Kotlin module, play-services-location, work-runtime) |
+| `flutter build apk --release --split-per-abi` (R8) | ✅ built (arm64-v8a, armeabi-v7a, x86_64) with R8 – debug-signed until a release keystore exists |
+| On-device behaviour (usage access, notification listener, geofence, step sensor, WorkManager job, widgets, notification actions) | ⬜ needs a physical Android phone – see "Shift-worker features: device checks" below |
+
+## Verification log (2026-11-24)
+
+| Check | Result |
+|---|---|
+| `dotnet build` (backend, .NET 9) | ✅ 0 warnings, 0 errors |
+| `dotnet test` | ✅ 46/46 passed (20 unit, 26 integration through the full HTTP pipeline on SQLite in-memory) |
+| EF Core migration `InitialSchema` | ✅ generated; idempotent SQL script `docs/sql/initial_schema.sql` (51 tables, 112 indexes) |
+| Apply migration to PostgreSQL | ✅ applied to local PostgreSQL 18 (database `core360`, dedicated `core360` role; connection string in .NET user-secrets) |
+| End-to-end smoke test (API + PostgreSQL) | ✅ register, accounts/transfers/balances, budgets, overnight shift, interview hook, dashboard, sync idempotency + conflict, insights, search, Swagger, user isolation, account deletion – 0 warnings in server log |
+| `flutter analyze` (Flutter 3.50.1 / Dart 3.14) | ✅ No issues |
+| `flutter test` | ✅ 35/35 passed (domain maths incl. savings pace, local store, sync engine incl. conflicts, cross-module hooks, recurring tasks, notifications planner, insights, CSV/Excel/PDF exports, backup restore, starter import, recovery streak, home-widget summary, widgets) |
+| `flutter build apk` (debug, release per-ABI + universal) and `flutter build appbundle` | ✅ built – min SDK 24 (Android 7.0), target 36, ABIs arm64-v8a / armeabi-v7a / x86_64. Release builds are signed with the debug key until a release keystore is created. Copies in `dist/` |
+| Run app on emulator/device | ⬜ emulator needs the Android Emulator Hypervisor Driver (admin install); no USB device available |
+| `docker build` / compose | ⬜ not run – Docker is not installed on this machine |
+| GitHub Actions CI | 🟡 workflow written (`.github/workflows/ci.yml`), not yet executed (repository not pushed) |
+
+## Phase status
+
+### Phase 1 – Core foundation ✅ (device run pending)
+- ✅ Flutter project (Riverpod 3, GoRouter 18, Drift 2.35, Dio, secure storage, local_auth, fl_chart, local notifications)
+- ✅ ASP.NET Core Web API (modular monolith: Domain / Application / Infrastructure / Api), Swagger, health check, rate limiting, central exception handling, consistent envelope, structured JSON logging, API versioning (`/api/v1`)
+- ✅ PostgreSQL (EF Core 9 + Npgsql) and encrypted SQLite (Drift + SQLite3MultipleCiphers) configuration
+- ✅ Database architecture for all modules (45 synchronisable entities + identity/platform tables)
+- ✅ Auth: register, login, lockout, JWT, refresh rotation with reuse detection, logout, change password, account deletion, data export, audit log
+- ✅ Offline storage foundation: LocalStore + outbox + sync engine + conflict resolution UI
+- ✅ Design system (tokens, light/dark themes, component library)
+- ✅ Navigation (5-destination bottom bar, Quick Add, secondary navigation, auth/lock guards)
+- ✅ User settings (profile, theme, app lock PIN/biometric/auto-lock, notification preferences, server URL, sync, sign-out)
+- ✅ Unified dashboard (13 widgets, reorder/hide, quick actions, recommendations)
+
+### Phase 2 – LifeOS MVP ✅ (🟡 device)
+Tasks (subtasks, checklist, dependencies with cycle check, priorities, categories, tags, due dates, recurrence rule, reminders, list/Kanban/2-week calendar views, done/archived), daily planner (hour blocks, time blocking, free time), shifts (templates, overnight handling, bulk rota scheduling, overtime, leave, holidays, weekly hours, break reminders), calendar (month grid + agenda across tasks/shifts/events/interviews/renewals/leave/holidays), reminders (snooze), goals + milestones + linked tasks, notes & journal (Markdown text, categories, tags, favourites, mood, search).
+- ✅ Recurring tasks: completing a repeating task creates the next occurrence (device for offline/sync clients, server hook for REST clients).
+- ✅ Attachments on tasks and job applications (file picker → encrypted-app storage → upload after sync). Notes/transactions attachments: UI not yet added.
+- 🟠 Rich text: Markdown is stored; rendering is plain text for now.
+
+### Phase 3 – FinTrack MVP ✅ (🟡 device)
+Accounts (cash, bank, credit card, wallet, investment, custom; opening balance; derived balances; archive), income/expense/transfer/adjustment with validation, expected payments, categories (20 defaults), recurring transactions with deterministic auto-posting, budgets (overall/category, monthly/recurring, alert threshold, history), savings goals + contributions, financial dashboard (income/expense/savings rate, month-over-month, category donut, 6-month cash flow, net worth), CSV export.
+
+### Phase 4 – CareerOS MVP ✅ (🟡 device)
+Job applications (all fields, 9 stages, Kanban/list, stage history), interviews (rounds, prep notes, questions, feedback, outcome; auto prep task + reminder + stage move, on device and server), skills (proficiency/target, gap analysis, categories), learning roadmaps (topics, sub-topics, hours, deadlines, assessments, study sessions, progress), projects (features/tasks/bugs, milestones, releases, notes, URLs), work journal (+ monthly/quarterly/annual achievement summaries), employment & salary history (linked to FinTrack once, without duplicates), certifications, companies.
+
+### Phase 5 – Advanced features 🟠
+- ✅ Habits (streaks, consistency, weekly chart, reminders) & health tracking (sleep, water, weight, workouts, meals, steps, mood)
+- ✅ Investments (manual valuations, returns), loans & EMI (EMI calculator, principal/interest split, outstanding, history, reminders), subscriptions (monthly/annual commitment, renewal reminders)
+- ✅ Certifications with renewal reminders; global offline search with filters, categorised results and history; reports (day/week/month/quarter/year review)
+- ✅ Resume & document management: categories, version history (new version → chain), upload/download API with per-user blob store, size/type limits, hash; device storage + share/open
+- ✅ Exports: CSV, Excel (review + transactions + budgets), PDF review, JSON (server export and device backup), all shareable
+
+### Recovery, Focus Shield, widgets, starter import (2026-11-24) 🟡 device
+- ✅ Recovery screen (streak, check-in, SOS, journal, checklist) – tested logic; UI not yet seen on a device
+- 🟡 Focus Shield VpnService DNS filter – compiles into the APK; needs on-device verification (blocking, Always-on, revoke notification)
+- 🟡 Home-screen widgets (Today, Clean streak) – summary logic tested; rendering needs a device
+- ✅ Starter-file import (template bundled; shared from Settings) + ChatGPT prompt (`docs/templates/CHATGPT_STARTER_PROMPT.md`)
+
+### Phase 6 – Sync & integrations 🟠
+- ✅ Cross-device sync, record versioning, soft-delete sync, duplicate prevention, conflict detection & user resolution, retries with backoff, status indicator
+- 🟡 Background sync: foreground triggers + WorkManager periodic task (15 min, network required) – needs on-device verification
+- ✅ Backups: `deploy/backup.sh` (database + uploaded files, retention, integrity check), server JSON export, device JSON backup and restore (adds missing records, never overwrites)
+- ⬜ GitHub, Google/Outlook calendar, Gmail, Drive integrations (extension points only)
+
+### Phase 7 – Personal Intelligence Engine 🟠
+- ✅ Deterministic, explainable rules on server and device: budget alerts with contributing categories, salary allocation, subscription impact, certification expiry, interview prep with shift-free days, project deadlines, learning delays, shift-change routine, goal deadlines, overdue tasks, salary-goal path; approve-to-apply actions; dismissals
+- ✅ Weekly/monthly personal review (achievements, pending responsibilities, areas needing attention)
+- ⬜ Optional AI assistant
+
+### Phase 8 – Production readiness 🟠
+- ✅ Security controls documented in SECURITY.md; Docker/compose/env templates; Android release signing config (key.properties), minify/shrink
+- ⬜ Run CI, security audit, performance profiling, accessibility audit on device, Android release build, backup/restore drill
+- ⬜ Firebase Cloud Messaging (needs your Firebase project)
+
+### Shift-worker features (2026-11-25) ✅ (🟡 device)
+- ✅ Shift-anchored routines (templates, items, regeneration on shift create/edit/bulk/cancel/delete, edited blocks preserved, off-day routine, recovery warnings on planner/routines/dashboard, `GET /dashboard/recovery`)
+- ✅ Energy check-ins (screen, widget deep link, opt-in prompts at shift start/mid/end), sleep log with pre-fill, weight goal card (`WeightTrend` on both sides)
+- ✅ Close-out screen, routine logs, adherence (dashboard, reviews, `GET /dashboard/adherence`), opt-in close-out reminder, widget "Close out today"
+- 🟡 Passive Signals (Kotlin processor unit-tested; UsageStats, step sensor, geofence and native WorkManager job compile into the APK but are unverified on a phone)
+- 🟡 Payment capture (parser/dedupe unit-tested; NotificationListenerService and Add/Ignore actions unverified on a phone)
+- ✅ 10 explainable insights on device and server with approve-to-apply actions
+- ✅ Dashboard cards + widget lines (hidden until each feature has data)
+
+#### Shift-worker features: device checks
+1. Usage access: enable Screen & app usage, use the phone across midnight, reopen the app next morning → Settings → Passive signals → View signal data shows a phone-free stretch and a sleep estimate; the sleep log pre-fills it. On Android 7–8.1 days are marked approximate.
+2. WorkManager: `adb shell dumpsys jobscheduler | grep core360` shows the periodic `core360.signals` job only while a periodic signal is on.
+3. Notification access: send a UPI payment → one draft (even if the bank, UPI app and merchant all notify); Add/Ignore on the notification is applied the next time the app opens.
+4. Geofence: set the workplace, allow "all the time" location, arrive/leave → close-out shows arrival/departure and overtime.
+5. Steps: with physical-activity permission, steps appear per day after a job run.
+6. Widgets: Today widget shows Close out / Energy buttons and, when in use, the phone-free and drafts lines.
+7. Energy/close-out notifications: enable the opt-in categories; tapping a prompt opens the check-in / close-out screen (also from a cold start).
+
+## Known issues / remaining work (prioritised)
+0. Shift-worker features: run the device checks above; commute time is not derived (a single workplace geofence cannot tell when you leave home) – consider a home geofence or manual commute field.
+1. Verify on a device: install the emulator hypervisor driver (admin) or sideload `dist/Core360-0.3.0-universal.apk` – check Focus Shield blocking, Always-on VPN, widgets; create the release keystore.
+2. Verify document upload, sharing and WorkManager on a device.
+3. FCM push (needs a Firebase project).
+4. Email provider for verification and password recovery.
+5. Integrations (GitHub first), optional AI assistant.
+6. Attachments on notes and transaction receipts (reuse `AttachmentsSection`).

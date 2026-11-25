@@ -1,0 +1,682 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/db/local_store.dart';
+import '../../core/domain/calculators.dart';
+import '../../core/entities/entity_types.dart';
+import '../../core/forms/form_engine.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/utils/json.dart';
+
+// Enum values match the server's camelCase JSON enum names.
+const priorities = ['none', 'low', 'medium', 'high', 'urgent'];
+const taskStatuses = ['todo', 'inProgress', 'blocked', 'done', 'archived'];
+const recurrencePresets = {'FREQ=DAILY': 'Every day', 'FREQ=WEEKLY': 'Every week', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR': 'Every weekday', 'FREQ=MONTHLY': 'Every month', 'FREQ=YEARLY': 'Every year'};
+const applicationStages = ['saved', 'applied', 'shortlisted', 'interviewScheduled', 'interviewCompleted', 'offerReceived', 'accepted', 'rejected', 'withdrawn'];
+
+String _today() => AppTime.isoDate(AppTime.today());
+
+String _nowUtc() => AppTime.isoUtc(AppTime.nowUtc());
+
+/// Converts a percentage helper field into integer basis points (7.25% -> 725) without float drift.
+Json _pctToBps(Json d, String pctKey, String bpsKey) {
+  final pct = d.remove(pctKey);
+  if (pct is num) d[bpsKey] = (pct * 100).round();
+  return d;
+}
+
+Json _bpsToPct(Json d, String bpsKey, String pctKey) {
+  final bps = d[bpsKey];
+  if (bps is num) d[pctKey] = bps / 100;
+  return d;
+}
+
+String _hm(DateTime utc) {
+  final l = AppTime.local(utc);
+  return AppTime.isoTime(l.hour, l.minute);
+}
+
+/// Editor definitions for every user-editable entity.
+final Map<EntityType, FormDefinition> entityForms = {
+  // ------------------------------------------------------------------ LifeOS
+  EntityType.taskItem: FormDefinition(
+    title: 'task',
+    defaults: () => {'status': 'todo', 'priority': 'medium', 'kind': 'task', 'sortOrder': 0},
+    fields: [
+      const TextSpec('title', 'Title', required: true, maxLength: 200),
+      const TextSpec('description', 'Description', lines: 4),
+      const EnumSpec('priority', 'Priority', priorities),
+      const EnumSpec('status', 'Status', taskStatuses),
+      const DateTimeSpec('dueAtUtc', 'Due'),
+      const DateTimeSpec('reminderAtUtc', 'Remind me at'),
+      const IntSpec('estimatedMinutes', 'Estimate', min: 0, max: 100000, suffix: 'min'),
+      const EnumSpec('recurrenceRule', 'Repeat', ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', 'FREQ=MONTHLY', 'FREQ=YEARLY'], required: false, labels: recurrencePresets),
+      const TextSpec('category', 'Category', hint: 'e.g. Home, Office, Health'),
+      const TextSpec('tags', 'Tags', hint: 'comma separated'),
+      const EnumSpec('kind', 'Type', ['task', 'feature', 'bug', 'chore', 'study', 'interviewPrep']),
+      RefSpec('parentTaskId', 'Parent task (makes this a subtask)', EntityType.taskItem, filter: (r, _) => TaskCalc.isOpen(r)),
+      const RefSpec('goalId', 'Goal', EntityType.goal),
+      const RefSpec('projectId', 'Project', EntityType.project),
+    ],
+  ),
+  EntityType.calendarEvent: FormDefinition(
+    title: 'event',
+    defaults: () {
+      final start = AppTime.nowUtc().add(const Duration(hours: 1));
+      return {'eventType': 'personal', 'startUtc': AppTime.isoUtc(start), 'endUtc': AppTime.isoUtc(start.add(const Duration(hours: 1))), 'reminderMinutesBefore': 15};
+    },
+    validate: (d) {
+      final s = d.utc('startUtc');
+      final e = d.utc('endUtc');
+      return s != null && e != null && e.isBefore(s) ? {'endUtc': 'End must be after start'} : {};
+    },
+    // A generated routine block that the user edits or deletes is never regenerated over.
+    beforeSave: (d) => d['routineItemId'] == null ? d : (d..['isUserEdited'] = true),
+    beforeDelete: (d) => d['routineItemId'] == null ? null : {...d, 'isUserEdited': true},
+    fields: const [
+      TextSpec('title', 'Title', required: true, maxLength: 200),
+      EnumSpec('eventType', 'Type', ['personal', 'appointment', 'meeting', 'interview', 'financialDeadline', 'timeBlock', 'study', 'holiday', 'other']),
+      DateTimeSpec('startUtc', 'Starts', required: true),
+      DateTimeSpec('endUtc', 'Ends', required: true),
+      BoolSpec('allDay', 'All day'),
+      TextSpec('location', 'Location'),
+      IntSpec('reminderMinutesBefore', 'Reminder', min: 0, max: 40320, suffix: 'min before'),
+      EnumSpec('recurrenceRule', 'Repeat', ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', 'FREQ=MONTHLY', 'FREQ=YEARLY'], required: false, labels: recurrencePresets),
+      TextSpec('description', 'Notes', lines: 3),
+    ],
+  ),
+  EntityType.reminder: FormDefinition(
+    title: 'reminder',
+    defaults: () => {'category': 'general', 'remindAtUtc': AppTime.isoUtc(AppTime.nowUtc().add(const Duration(hours: 1))), 'isCompleted': false},
+    fields: const [
+      TextSpec('title', 'Remind me to', required: true, maxLength: 200),
+      DateTimeSpec('remindAtUtc', 'When', required: true),
+      EnumSpec('category', 'Category', ['general', 'taskDeadline', 'meeting', 'shift', 'billPayment', 'budget', 'emi', 'subscription', 'jobFollowUp', 'interview', 'study', 'goalDeadline', 'habit', 'certification']),
+      EnumSpec('recurrenceRule', 'Repeat', ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=MONTHLY', 'FREQ=YEARLY'], required: false, labels: recurrencePresets),
+      TextSpec('notes', 'Notes', lines: 3),
+    ],
+  ),
+  EntityType.shiftTemplate: FormDefinition(
+    title: 'shift template',
+    defaults: () => {'shiftType': 'regular', 'startTime': '09:00:00', 'endTime': '18:00:00', 'breakMinutes': 60, 'colorHex': '#2563EB'},
+    fields: const [
+      TextSpec('name', 'Name', required: true, hint: 'e.g. General, Night, Afternoon'),
+      EnumSpec('shiftType', 'Type', ['regular', 'rotational', 'night', 'split']),
+      TimeSpec('startTime', 'Start time', required: true),
+      TimeSpec('endTime', 'End time', required: true, helper: 'An end time earlier than the start means the shift ends the next day'),
+      IntSpec('breakMinutes', 'Break', min: 0, max: 600, suffix: 'min'),
+    ],
+  ),
+  EntityType.routineTemplate: FormDefinition(
+    title: 'routine',
+    defaults: () => {'appliesTo': 'shiftDay', 'isActive': true, 'minSleepMinutes': 420, 'recoveryBufferMinutes': 120},
+    validate: (d) => d['appliesTo'] == 'offDay' && d['shiftTemplateId'] != null ? {'shiftTemplateId': 'Off-day routines are not tied to a shift template'} : {},
+    fields: [
+      const TextSpec('name', 'Name', required: true, hint: 'e.g. Night shift routine, Off day'),
+      const EnumSpec('appliesTo', 'Used on', ['shiftDay', 'offDay'], labels: {'shiftDay': 'Shift days', 'offDay': 'Off days'}),
+      RefSpec('shiftTemplateId', 'Only for shifts from template (optional)', EntityType.shiftTemplate, visibleWhen: (d) => d['appliesTo'] != 'offDay'),
+      const IntSpec('minSleepMinutes', 'Minimum sleep between shifts', min: 60, max: 960, suffix: 'min', helper: 'You get a warning when two shifts leave less time than this'),
+      const IntSpec('recoveryBufferMinutes', 'Time between shifts not available for sleep', min: 0, max: 480, suffix: 'min', helper: 'Commute, meals and winding down'),
+      const BoolSpec('isActive', 'Active'),
+      const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.routineItem: FormDefinition(
+    title: 'routine item',
+    defaults: () => {'kind': 'custom', 'anchor': 'shiftEnd', 'offsetMinutes': 0, 'durationMinutes': 30, 'isActive': true, 'sortOrder': 0},
+    prepare: (d) {
+      if (d['anchor'] == 'dayStart') {
+        final m = d.integer('offsetMinutes');
+        d['_time'] = AppTime.isoTime((m ~/ 60) % 24, m % 60);
+      }
+      return d;
+    },
+    beforeSave: (d) {
+      final t = d.remove('_time') as String?;
+      if (d['anchor'] == 'dayStart' && t != null) {
+        final p = t.split(':');
+        d['offsetMinutes'] = int.parse(p[0]) * 60 + int.parse(p[1]);
+      }
+      return d;
+    },
+    fields: [
+      const TextSpec('title', 'Title', required: true, maxLength: 200, hint: 'e.g. Sleep, Dinner, DSA practice'),
+      const RefSpec('routineTemplateId', 'Routine', EntityType.routineTemplate, required: true),
+      const EnumSpec('kind', 'Kind', ['sleep', 'meal', 'study', 'workout', 'custom']),
+      const EnumSpec('anchor', 'Starts relative to', ['shiftStart', 'shiftEnd', 'dayStart'],
+          labels: {'shiftStart': 'Shift start', 'shiftEnd': 'Shift end', 'dayStart': 'Time of day (off days)'}),
+      IntSpec('offsetMinutes', 'Offset', min: -1440, max: 1440, suffix: 'min', helper: 'Negative = before the anchor, e.g. -90 for 90 minutes before the shift', visibleWhen: (d) => d['anchor'] != 'dayStart'),
+      TimeSpec('_time', 'Starts at', visibleWhen: (d) => d['anchor'] == 'dayStart'),
+      const IntSpec('durationMinutes', 'Duration', min: 5, max: 960, suffix: 'min', required: true),
+      const IntSpec('reminderMinutesBefore', 'Reminder (optional)', min: 0, max: 1440, suffix: 'min before'),
+      const IntSpec('sortOrder', 'Order', min: 0, max: 1000),
+      const BoolSpec('isActive', 'Active'),
+    ],
+  ),
+  EntityType.workShift: FormDefinition(
+    title: 'shift',
+    defaults: () => {'shiftDate': _today(), 'shiftType': 'regular', 'status': 'scheduled', '_start': '09:00:00', '_end': '18:00:00', 'breakMinutes': 60, 'overtimeMinutes': 0},
+    prepare: (d) {
+      final s = d.utc('startUtc');
+      final e = d.utc('endUtc');
+      if (s != null) d['_start'] = _hm(s);
+      if (e != null) d['_end'] = _hm(e);
+      return d;
+    },
+    validate: (d) => d['_start'] == d['_end'] ? {'_end': 'Start and end cannot be the same'} : {},
+    beforeSave: (d) {
+      final (start, end) = ShiftCalc.interval(d.date('shiftDate')!, d['_start'] as String, d['_end'] as String);
+      d
+        ..['startUtc'] = AppTime.isoUtc(start)
+        ..['endUtc'] = AppTime.isoUtc(end)
+        ..remove('_start')
+        ..remove('_end');
+      return d;
+    },
+    fields: const [
+      DateSpec('shiftDate', 'Shift starts on', required: true),
+      RefSpec('shiftTemplateId', 'Template', EntityType.shiftTemplate),
+      TimeSpec('_start', 'Start time', required: true),
+      TimeSpec('_end', 'End time', required: true, helper: 'Overnight shifts end on the next day automatically'),
+      EnumSpec('shiftType', 'Type', ['regular', 'rotational', 'night', 'split']),
+      EnumSpec('status', 'Status', ['scheduled', 'worked', 'leave', 'holiday', 'off', 'cancelled']),
+      IntSpec('breakMinutes', 'Break', min: 0, max: 600, suffix: 'min'),
+      IntSpec('overtimeMinutes', 'Overtime', min: 0, max: 960, suffix: 'min'),
+      TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.leaveRecord: FormDefinition(
+    title: 'leave',
+    defaults: () => {'startDate': _today(), 'endDate': _today(), 'leaveType': 'casual', 'status': 'planned'},
+    validate: (d) => d.date('endDate')!.isBefore(d.date('startDate')!) ? {'endDate': 'End must be on or after start'} : {},
+    fields: const [
+      DateSpec('startDate', 'From', required: true),
+      DateSpec('endDate', 'To', required: true),
+      EnumSpec('leaveType', 'Type', ['casual', 'sick', 'earned', 'compOff', 'unpaid', 'other']),
+      EnumSpec('status', 'Status', ['planned', 'applied', 'approved', 'rejected', 'taken', 'cancelled']),
+      BoolSpec('halfDay', 'Half day'),
+      TextSpec('reason', 'Reason'),
+    ],
+  ),
+  EntityType.holiday: FormDefinition(
+    title: 'holiday',
+    defaults: () => {'date': _today()},
+    fields: const [TextSpec('name', 'Name', required: true), DateSpec('date', 'Date', required: true), BoolSpec('isOptional', 'Optional holiday')],
+  ),
+  EntityType.habit: FormDefinition(
+    title: 'habit',
+    defaults: () => {'frequency': 'daily', 'targetCount': 1, 'daysOfWeekMask': 0, 'startDate': _today(), 'isArchived': false},
+    fields: const [
+      TextSpec('name', 'Habit', required: true, hint: 'e.g. Drink 8 glasses of water'),
+      EnumSpec('frequency', 'Frequency', ['daily', 'weekly', 'monthly']),
+      IntSpec('targetCount', 'Times per period', min: 1, max: 100),
+      TimeSpec('reminderTime', 'Daily reminder'),
+      DateSpec('startDate', 'Start date', required: true),
+      TextSpec('description', 'Why this habit matters', lines: 2),
+      BoolSpec('isArchived', 'Archived'),
+    ],
+  ),
+  EntityType.healthRecord: FormDefinition(
+    title: 'health entry',
+    defaults: () => {'date': _today(), 'metric': 'water', 'unit': 'ml', 'source': 'manual'},
+    beforeSave: (d) => d
+      ..['unit'] = switch (d['metric']) {
+        'sleep' || 'workout' => 'min',
+        'water' => 'ml',
+        'weight' => 'kg',
+        'steps' => 'steps',
+        'meal' => 'kcal',
+        _ => 'score',
+      },
+    fields: const [
+      DateSpec('date', 'Date', required: true),
+      EnumSpec('metric', 'Metric', ['sleep', 'water', 'weight', 'workout', 'meal', 'steps', 'mood']),
+      DecimalSpec('value', 'Value', required: true, helper: 'Sleep/workout: minutes · Water: ml · Weight: kg · Meal: kcal · Mood: 1-5'),
+      TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.goal: FormDefinition(
+    title: 'goal',
+    defaults: () => {'horizon': 'shortTerm', 'area': 'life', 'status': 'notStarted'},
+    validate: (d) => d['targetMetric'] != null && ((d['targetValue'] as num?) ?? 0) <= 0 ? {'targetValue': 'Enter the target value'} : {},
+    fields: [
+      TextSpec('title', 'Goal', required: true, maxLength: 200),
+      TextSpec('description', 'Description', lines: 3),
+      EnumSpec('area', 'Area', ['life', 'finance', 'career', 'health', 'learning']),
+      EnumSpec('horizon', 'Horizon', ['shortTerm', 'longTerm']),
+      EnumSpec('status', 'Status', ['notStarted', 'inProgress', 'onHold', 'completed', 'abandoned']),
+      DateSpec('targetDate', 'Target date'),
+      MoneySpec('targetAmountMinor', 'Target amount (optional, e.g. expected CTC)'),
+      EnumSpec('targetMetric', 'Health target (optional)', ['weight'], required: false, labels: {'weight': 'Body weight'}),
+      DecimalSpec('targetValue', 'Target value', suffix: 'kg', visibleWhen: (d) => d['targetMetric'] != null),
+    ],
+  ),
+  EntityType.goalMilestone: const FormDefinition(
+    title: 'milestone',
+    fields: [TextSpec('title', 'Milestone', required: true), RefSpec('goalId', 'Goal', EntityType.goal, required: true), DateSpec('dueDate', 'Due'), BoolSpec('isCompleted', 'Completed')],
+  ),
+  EntityType.note: FormDefinition(
+    title: 'note',
+    defaults: () => {'kind': 'note', 'entryDate': _today(), 'isFavorite': false, 'content': ''},
+    validate: (d) => (d.str('title').trim().isEmpty && d.str('content').trim().isEmpty) ? {'content': 'Write something first'} : {},
+    fields: [
+      const EnumSpec('kind', 'Type', ['note', 'journal']),
+      const TextSpec('title', 'Title', maxLength: 200),
+      const TextSpec('content', 'Content (Markdown supported)', lines: 12),
+      const DateSpec('entryDate', 'Date', required: true),
+      SliderSpec('mood', 'Mood (1-5)', min: 1, max: 5, visibleWhen: (d) => d['kind'] == 'journal'),
+      const TextSpec('category', 'Category'),
+      const TextSpec('tags', 'Tags', hint: 'comma separated'),
+      const BoolSpec('isFavorite', 'Favourite'),
+    ],
+  ),
+
+  EntityType.document: const FormDefinition(
+    title: 'document',
+    fields: [
+      TextSpec('title', 'Title', required: true),
+      EnumSpec('category', 'Category', ['resume', 'coverLetter', 'offerLetter', 'experienceLetter', 'certificate', 'receipt', 'payslip', 'identity', 'attachment', 'other']),
+      TextSpec('versionLabel', 'Version label', hint: 'v2, March 2026…'),
+      TextSpec('tags', 'Tags', hint: 'comma separated'),
+      TextSpec('notes', 'Notes', lines: 3),
+    ],
+  ),
+
+  // ------------------------------------------------------------------ FinTrack
+  EntityType.financialAccount: FormDefinition(
+    title: 'account',
+    defaults: () => {'accountType': 'bank', 'currency': 'INR', 'openingBalanceMinor': 0, 'openingDate': _today(), 'includeInNetWorth': true, 'isArchived': false, 'sortOrder': 10},
+    validate: (d) {
+      final l4 = d.strOrNull('accountNumberLast4');
+      return l4 != null && !RegExp(r'^\d{4}$').hasMatch(l4) ? {'accountNumberLast4': 'Enter exactly 4 digits'} : {};
+    },
+    fields: [
+      const TextSpec('name', 'Account name', required: true, hint: 'e.g. HDFC Savings'),
+      const EnumSpec('accountType', 'Type', ['cash', 'bank', 'creditCard', 'digitalWallet', 'investment', 'loan', 'custom']),
+      const MoneySpec('openingBalanceMinor', 'Opening balance', allowNegative: true, allowZero: true, helper: 'For credit cards enter the amount owed as a negative number'),
+      const DateSpec('openingDate', 'Opening date', required: true),
+      const TextSpec('institution', 'Bank / provider'),
+      const TextSpec('accountNumberLast4', 'Last 4 digits', keyboard: TextInputType.number, maxLength: 4, helper: 'Never store full account numbers'),
+      MoneySpec('creditLimitMinor', 'Credit limit', visibleWhen: (d) => d['accountType'] == 'creditCard'),
+      const BoolSpec('includeInNetWorth', 'Include in net worth'),
+      const BoolSpec('isArchived', 'Archived'),
+    ],
+  ),
+  EntityType.financialCategory: FormDefinition(
+    title: 'category',
+    defaults: () => {'kind': 'expense'},
+    fields: [
+      const TextSpec('name', 'Name', required: true),
+      const EnumSpec('kind', 'Kind', ['expense', 'income']),
+      RefSpec('parentCategoryId', 'Parent category', EntityType.financialCategory, filter: (r, f) => r['kind'] == f['kind'] && r['parentCategoryId'] == null),
+    ],
+  ),
+  EntityType.transaction: FormDefinition(
+    title: 'transaction',
+    defaults: () => {'transactionType': 'expense', 'status': 'cleared', 'currency': 'INR', 'occurredAtUtc': _nowUtc()},
+    validate: (d) {
+      final e = <String, String>{};
+      final type = d['transactionType'];
+      final amount = d.intOrNull('amountMinor');
+      if (amount == null || (type != 'adjustment' && amount <= 0)) e['amountMinor'] = 'Enter an amount greater than zero';
+      if (type == 'transfer') {
+        if (d['toAccountId'] == null) e['toAccountId'] = 'Choose the destination account';
+        if (d['toAccountId'] != null && d['toAccountId'] == d['accountId']) e['toAccountId'] = 'Choose a different account';
+      }
+      return e;
+    },
+    beforeSave: (d) {
+      final type = d['transactionType'];
+      if (type == 'transfer' || type == 'adjustment') d['categoryId'] = null;
+      if (type != 'transfer') d['toAccountId'] = null;
+      return d;
+    },
+    fields: [
+      const EnumSpec('transactionType', 'Type', ['expense', 'income', 'transfer', 'adjustment'], labels: {'adjustment': 'Balance adjustment'}),
+      const MoneySpec('amountMinor', 'Amount', required: true, allowNegative: true),
+      RefSpec('accountId', 'Account', EntityType.financialAccount, required: true, filter: (r, _) => r['isArchived'] != true),
+      RefSpec('toAccountId', 'To account', EntityType.financialAccount, visibleWhen: (d) => d['transactionType'] == 'transfer', filter: (r, f) => r['id'] != f['accountId'] && r['isArchived'] != true),
+      RefSpec('categoryId', 'Category', EntityType.financialCategory,
+          visibleWhen: (d) => d['transactionType'] == 'income' || d['transactionType'] == 'expense',
+          filter: (r, f) => r['kind'] == (f['transactionType'] == 'income' ? 'income' : 'expense') && r['isArchived'] != true),
+      const DateTimeSpec('occurredAtUtc', 'Date & time', required: true),
+      const TextSpec('merchant', 'Merchant / payee'),
+      const EnumSpec('paymentMethod', 'Payment method', ['upi', 'cash', 'debitCard', 'creditCard', 'netBanking', 'wallet', 'autoDebit', 'cheque', 'other'], required: false, labels: {'upi': 'UPI'}),
+      const EnumSpec('status', 'Status', ['cleared', 'pending', 'expected'], helper: 'Expected payments do not affect balances until cleared'),
+      const TextSpec('notes', 'Notes', lines: 2),
+      const TextSpec('tags', 'Tags', hint: 'comma separated'),
+    ],
+  ),
+  EntityType.recurringTransaction: FormDefinition(
+    title: 'recurring transaction',
+    defaults: () => {'transactionType': 'expense', 'currency': 'INR', 'frequency': 'monthly', 'interval': 1, 'startDate': _today(), 'nextDueDate': _today(), 'autoPost': false, 'isActive': true},
+    fields: [
+      const TextSpec('name', 'Name', required: true, hint: 'e.g. Salary, Rent'),
+      const EnumSpec('transactionType', 'Type', ['expense', 'income', 'transfer']),
+      const MoneySpec('amountMinor', 'Amount', required: true),
+      const RefSpec('accountId', 'Account', EntityType.financialAccount, required: true),
+      RefSpec('toAccountId', 'To account', EntityType.financialAccount, visibleWhen: (d) => d['transactionType'] == 'transfer'),
+      RefSpec('categoryId', 'Category', EntityType.financialCategory,
+          visibleWhen: (d) => d['transactionType'] != 'transfer', filter: (r, f) => r['kind'] == (f['transactionType'] == 'income' ? 'income' : 'expense')),
+      const EnumSpec('frequency', 'Repeats', ['daily', 'weekly', 'monthly', 'quarterly', 'yearly']),
+      const IntSpec('interval', 'Every', min: 1, max: 365, suffix: 'period(s)'),
+      const DateSpec('startDate', 'Start', required: true),
+      const DateSpec('nextDueDate', 'Next due', required: true),
+      const DateSpec('endDate', 'Ends'),
+      const BoolSpec('autoPost', 'Record automatically when due'),
+      const BoolSpec('isActive', 'Active'),
+    ],
+  ),
+  EntityType.budget: FormDefinition(
+    title: 'budget',
+    defaults: () => {'alertThresholdPercent': 80, 'isActive': true},
+    fields: [
+      const TextSpec('name', 'Name', required: true, hint: 'e.g. Monthly food'),
+      RefSpec('categoryId', 'Category (empty = all spending)', EntityType.financialCategory, filter: (r, _) => r['kind'] == 'expense'),
+      const MoneySpec('limitMinor', 'Monthly limit', required: true),
+      const SliderSpec('alertThresholdPercent', 'Alert at % used', min: 50, max: 100),
+      const DateSpec('month', 'Only for month (empty = every month)', helper: 'Pick any day; the first day of that month is used'),
+      const BoolSpec('isActive', 'Active'),
+    ],
+    beforeSave: _firstOfMonth,
+  ),
+  EntityType.savingsGoal: FormDefinition(
+    title: 'savings goal',
+    defaults: () => {'status': 'active'},
+    fields: const [
+      TextSpec('name', 'Goal', required: true, hint: 'e.g. Emergency fund'),
+      MoneySpec('targetAmountMinor', 'Target amount', required: true),
+      DateSpec('targetDate', 'Target date'),
+      RefSpec('linkedAccountId', 'Saved in account', EntityType.financialAccount),
+      EnumSpec('status', 'Status', ['active', 'achieved', 'paused', 'cancelled']),
+      TextSpec('description', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.savingsContribution: FormDefinition(
+    title: 'contribution',
+    defaults: () => {'date': _today()},
+    fields: const [
+      RefSpec('savingsGoalId', 'Goal', EntityType.savingsGoal, required: true),
+      MoneySpec('amountMinor', 'Amount (negative = withdrawal)', required: true, allowNegative: true),
+      DateSpec('date', 'Date', required: true),
+      TextSpec('notes', 'Notes'),
+    ],
+  ),
+  EntityType.investment: FormDefinition(
+    title: 'investment',
+    defaults: () => {'investmentType': 'mutualFund', 'startDate': _today(), 'investedAmountMinor': 0, 'currentValueMinor': 0, 'isClosed': false},
+    prepare: (d) => _bpsToPct(d, 'interestRateBps', '_rate'),
+    beforeSave: (d) => _pctToBps(d, '_rate', 'interestRateBps'),
+    fields: [
+      const TextSpec('name', 'Name', required: true),
+      const EnumSpec('investmentType', 'Type', ['mutualFund', 'sip', 'stock', 'fixedDeposit', 'recurringDeposit', 'gold', 'ppf', 'nps', 'bond', 'realEstate', 'other'], labels: {'sip': 'SIP', 'ppf': 'PPF', 'nps': 'NPS'}),
+      const TextSpec('institution', 'Platform / institution'),
+      const MoneySpec('investedAmountMinor', 'Invested amount', required: true, allowZero: true),
+      const MoneySpec('currentValueMinor', 'Current value', required: true, allowZero: true),
+      const DateSpec('valuationDate', 'Valued on'),
+      const DecimalSpec('units', 'Units'),
+      MoneySpec('sipAmountMinor', 'Monthly SIP amount', visibleWhen: (d) => d['investmentType'] == 'sip' || d['investmentType'] == 'mutualFund'),
+      DecimalSpec('_rate', 'Interest rate', suffix: '% p.a.', visibleWhen: (d) => const {'fixedDeposit', 'recurringDeposit', 'ppf', 'bond'}.contains(d['investmentType'])),
+      const DateSpec('startDate', 'Start date', required: true),
+      const DateSpec('maturityDate', 'Maturity date'),
+      const BoolSpec('isClosed', 'Closed / redeemed'),
+      const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.loan: FormDefinition(
+    title: 'loan',
+    defaults: () => {'direction': 'borrowed', 'loanKind': 'personalLoan', 'status': 'active', 'startDate': _today(), 'interestRateBps': 0},
+    prepare: (d) => _bpsToPct(d, 'interestRateBps', '_rate'),
+    beforeSave: (d) {
+      _pctToBps(d, '_rate', 'interestRateBps');
+      final tenure = d.intOrNull('tenureMonths');
+      if (d['emiAmountMinor'] == null && tenure != null && tenure > 0) {
+        d['emiAmountMinor'] = FinanceCalc.emi(d.integer('principalMinor'), d.integer('interestRateBps'), tenure);
+      }
+      return d;
+    },
+    fields: const [
+      TextSpec('name', 'Name', required: true, hint: 'e.g. Car loan, Lent to Ravi'),
+      EnumSpec('direction', 'Direction', ['borrowed', 'lent']),
+      EnumSpec('loanKind', 'Kind', ['homeLoan', 'vehicleLoan', 'personalLoan', 'educationLoan', 'creditCardEmi', 'informal', 'other']),
+      TextSpec('counterparty', 'Lender / borrower'),
+      MoneySpec('principalMinor', 'Principal', required: true),
+      DecimalSpec('_rate', 'Interest rate', suffix: '% p.a.'),
+      IntSpec('tenureMonths', 'Tenure', min: 1, max: 600, suffix: 'months'),
+      MoneySpec('emiAmountMinor', 'EMI (leave empty to calculate)'),
+      IntSpec('emiDayOfMonth', 'EMI day of month', min: 1, max: 31),
+      DateSpec('startDate', 'Start date', required: true),
+      RefSpec('accountId', 'Repayment account', EntityType.financialAccount),
+      EnumSpec('status', 'Status', ['active', 'closed', 'defaulted']),
+      TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.loanPayment: FormDefinition(
+    title: 'loan payment',
+    defaults: () => {'dueDate': _today(), 'status': 'paid', 'paidDate': _today(), 'principalComponentMinor': 0, 'interestComponentMinor': 0},
+    validate: (d) => d.integer('principalComponentMinor') + d.integer('interestComponentMinor') > d.integer('amountMinor')
+        ? {'principalComponentMinor': 'Principal + interest cannot exceed the payment'}
+        : {},
+    fields: const [
+      RefSpec('loanId', 'Loan', EntityType.loan, required: true),
+      MoneySpec('amountMinor', 'Amount', required: true),
+      MoneySpec('principalComponentMinor', 'Principal part', allowZero: true),
+      MoneySpec('interestComponentMinor', 'Interest part', allowZero: true),
+      DateSpec('dueDate', 'Due date', required: true),
+      EnumSpec('status', 'Status', ['paid', 'due', 'missed', 'skipped']),
+      DateSpec('paidDate', 'Paid on'),
+      TextSpec('notes', 'Notes'),
+    ],
+  ),
+  EntityType.subscription: FormDefinition(
+    title: 'subscription',
+    defaults: () => {'billingCycle': 'monthly', 'status': 'active', 'currency': 'INR', 'nextRenewalDate': _today(), 'reminderDaysBefore': 3},
+    fields: [
+      const TextSpec('name', 'Service', required: true, hint: 'e.g. Netflix, iCloud'),
+      const MoneySpec('amountMinor', 'Amount per cycle', required: true),
+      const EnumSpec('billingCycle', 'Billing cycle', ['monthly', 'quarterly', 'halfYearly', 'yearly', 'weekly']),
+      const DateSpec('nextRenewalDate', 'Next renewal', required: true),
+      const IntSpec('reminderDaysBefore', 'Remind me', min: 0, max: 60, suffix: 'days before'),
+      const RefSpec('accountId', 'Paid from', EntityType.financialAccount),
+      RefSpec('categoryId', 'Category', EntityType.financialCategory, filter: (r, _) => r['kind'] == 'expense'),
+      const EnumSpec('status', 'Status', ['active', 'paused', 'cancelled']),
+      const TextSpec('url', 'Manage URL', keyboard: TextInputType.url),
+      const TextSpec('notes', 'Notes'),
+    ],
+  ),
+
+  // ------------------------------------------------------------------ CareerOS
+  EntityType.company: const FormDefinition(
+    title: 'company',
+    fields: [TextSpec('name', 'Company', required: true), TextSpec('industry', 'Industry'), TextSpec('location', 'Location'), TextSpec('website', 'Website', keyboard: TextInputType.url), TextSpec('notes', 'Notes', lines: 3)],
+  ),
+  EntityType.jobApplication: FormDefinition(
+    title: 'application',
+    defaults: () => {'stage': 'saved', 'sortOrder': 0},
+    validate: (d) {
+      final email = d.strOrNull('recruiterEmail');
+      return email != null && !email.contains('@') ? {'recruiterEmail': 'Enter a valid email'} : {};
+    },
+    fields: const [
+      RefSpec('companyId', 'Company', EntityType.company, required: true),
+      TextSpec('jobTitle', 'Job title', required: true),
+      EnumSpec('stage', 'Stage', applicationStages),
+      TextSpec('location', 'Location'),
+      EnumSpec('workMode', 'Work mode', ['onsite', 'remote', 'hybrid'], required: false),
+      MoneySpec('expectedSalaryMinor', 'Expected salary (annual CTC)'),
+      TextSpec('requiredSkills', 'Required skills', hint: 'comma separated', lines: 2),
+      DateSpec('appliedOn', 'Applied on'),
+      TextSpec('applicationUrl', 'Job / application URL', keyboard: TextInputType.url),
+      TextSpec('source', 'Source', hint: 'LinkedIn, Naukri, referral…'),
+      TextSpec('recruiterName', 'Recruiter name'),
+      TextSpec('recruiterEmail', 'Recruiter email', keyboard: TextInputType.emailAddress),
+      TextSpec('recruiterPhone', 'Recruiter phone', keyboard: TextInputType.phone),
+      RefSpec('resumeDocumentId', 'Resume version', EntityType.document),
+      DateTimeSpec('followUpAtUtc', 'Follow up on'),
+      TextSpec('jobDescription', 'Job description', lines: 6),
+      TextSpec('notes', 'Notes', lines: 3),
+    ],
+  ),
+  EntityType.interview: FormDefinition(
+    title: 'interview',
+    defaults: () => {'roundType': 'technical', 'mode': 'online', 'outcome': 'pending', 'durationMinutes': 60, 'scheduledAtUtc': AppTime.isoUtc(AppTime.nowUtc().add(const Duration(days: 2)))},
+    fields: const [
+      RefSpec('jobApplicationId', 'Application', EntityType.jobApplication, required: true),
+      TextSpec('roundName', 'Round', required: true, hint: 'e.g. Technical round 1'),
+      EnumSpec('roundType', 'Type', ['screening', 'technical', 'coding', 'systemDesign', 'managerial', 'hr', 'assignment', 'other'], labels: {'hr': 'HR'}),
+      DateTimeSpec('scheduledAtUtc', 'When', required: true),
+      IntSpec('durationMinutes', 'Duration', min: 5, max: 600, suffix: 'min'),
+      EnumSpec('mode', 'Mode', ['online', 'onsite', 'phone']),
+      TextSpec('meetingLink', 'Meeting link', keyboard: TextInputType.url),
+      TextSpec('interviewers', 'Interviewers'),
+      TextSpec('preparationNotes', 'Preparation notes', lines: 4),
+      TextSpec('questions', 'Questions asked', lines: 4),
+      TextSpec('feedback', 'Feedback', lines: 3),
+      EnumSpec('outcome', 'Outcome', ['pending', 'passed', 'failed', 'cancelled', 'rescheduled']),
+    ],
+  ),
+  EntityType.skill: FormDefinition(
+    title: 'skill',
+    defaults: () => {'category': 'programmingLanguage', 'proficiency': 1, 'targetProficiency': 4},
+    fields: const [
+      TextSpec('name', 'Skill', required: true, hint: 'e.g. C#, Flutter, PostgreSQL'),
+      EnumSpec('category', 'Category', ['programmingLanguage', 'framework', 'database', 'cloud', 'devOps', 'systemDesign', 'dataStructuresAlgorithms', 'communication', 'professional', 'other'],
+          labels: {'devOps': 'DevOps', 'dataStructuresAlgorithms': 'Data structures & algorithms'}),
+      SliderSpec('proficiency', 'Current level (0-5)', min: 0, max: 5),
+      SliderSpec('targetProficiency', 'Target level (0-5)', min: 0, max: 5),
+      DateSpec('lastPracticedOn', 'Last practised'),
+      TextSpec('resources', 'Resources', lines: 3, hint: 'one per line'),
+      TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.learningRoadmap: FormDefinition(
+    title: 'roadmap',
+    defaults: () => {'kind': 'technology', 'status': 'notStarted', 'startDate': _today()},
+    fields: const [
+      TextSpec('title', 'Roadmap', required: true, hint: 'e.g. AWS Solutions Architect'),
+      EnumSpec('kind', 'Kind', ['technology', 'examination', 'certification', 'other']),
+      EnumSpec('status', 'Status', ['notStarted', 'inProgress', 'completed', 'onHold']),
+      DateSpec('startDate', 'Start'),
+      DateSpec('targetDate', 'Target date'),
+      RefSpec('skillId', 'Skill', EntityType.skill),
+      RefSpec('goalId', 'Goal', EntityType.goal),
+      TextSpec('description', 'Description', lines: 3),
+    ],
+  ),
+  EntityType.roadmapTopic: FormDefinition(
+    title: 'topic',
+    defaults: () => {'status': 'notStarted', 'estimatedHours': 2, 'sortOrder': 0},
+    fields: [
+      const RefSpec('roadmapId', 'Roadmap', EntityType.learningRoadmap, required: true),
+      const TextSpec('title', 'Topic', required: true),
+      RefSpec('parentTopicId', 'Parent topic', EntityType.roadmapTopic, filter: (r, f) => r['roadmapId'] == f['roadmapId']),
+      const DecimalSpec('estimatedHours', 'Estimated hours', suffix: 'h'),
+      const EnumSpec('status', 'Status', ['notStarted', 'inProgress', 'completed', 'onHold']),
+      const DateSpec('dueDate', 'Due'),
+      const IntSpec('assessmentScore', 'Self-assessment', min: 0, max: 100, suffix: '/100'),
+      const TextSpec('resources', 'Resources', lines: 3, hint: 'links, books, courses'),
+      const TextSpec('notes', 'Notes', lines: 3),
+    ],
+  ),
+  EntityType.studySession: FormDefinition(
+    title: 'study session',
+    defaults: () => {'startUtc': _nowUtc(), 'durationMinutes': 60},
+    fields: [
+      const DateTimeSpec('startUtc', 'Started', required: true),
+      const IntSpec('durationMinutes', 'Duration', required: true, min: 1, max: 1440, suffix: 'min'),
+      const RefSpec('roadmapId', 'Roadmap', EntityType.learningRoadmap),
+      RefSpec('topicId', 'Topic', EntityType.roadmapTopic, filter: (r, f) => f['roadmapId'] == null || r['roadmapId'] == f['roadmapId']),
+      const RefSpec('skillId', 'Skill', EntityType.skill),
+      const TextSpec('notes', 'What did you learn?', lines: 3),
+    ],
+  ),
+  EntityType.project: FormDefinition(
+    title: 'project',
+    defaults: () => {'status': 'planning', 'startDate': _today()},
+    fields: const [
+      TextSpec('name', 'Project', required: true),
+      TextSpec('description', 'Description', lines: 3),
+      EnumSpec('status', 'Status', ['idea', 'planning', 'active', 'onHold', 'completed', 'archived']),
+      TextSpec('techStack', 'Tech stack', hint: 'Flutter, ASP.NET Core, PostgreSQL'),
+      TextSpec('repositoryUrl', 'Repository URL', keyboard: TextInputType.url),
+      TextSpec('deploymentUrl', 'Deployment URL', keyboard: TextInputType.url),
+      DateSpec('startDate', 'Start'),
+      DateSpec('targetDate', 'Target date'),
+      TextSpec('requirements', 'Features & requirements', lines: 6),
+      TextSpec('developmentNotes', 'Development notes', lines: 6),
+    ],
+  ),
+  EntityType.projectMilestone: const FormDefinition(
+    title: 'milestone',
+    fields: [RefSpec('projectId', 'Project', EntityType.project, required: true), TextSpec('title', 'Milestone', required: true), DateSpec('dueDate', 'Due'), BoolSpec('isCompleted', 'Completed')],
+  ),
+  EntityType.projectRelease: FormDefinition(
+    title: 'release',
+    defaults: () => {'releasedOn': _today()},
+    fields: const [RefSpec('projectId', 'Project', EntityType.project, required: true), TextSpec('versionName', 'Version', required: true, hint: 'v1.2.0'), DateSpec('releasedOn', 'Released on', required: true), TextSpec('notes', 'Release notes', lines: 5)],
+  ),
+  EntityType.workJournalEntry: FormDefinition(
+    title: 'journal entry',
+    defaults: () => {'date': _today(), 'entryType': 'activity'},
+    fields: const [
+      DateSpec('date', 'Date', required: true),
+      EnumSpec('entryType', 'Type', ['activity', 'issueResolved', 'assignment', 'responsibility', 'achievement', 'learning', 'feedback']),
+      TextSpec('title', 'Summary', required: true, maxLength: 200),
+      TextSpec('details', 'Details', lines: 5),
+      TextSpec('impact', 'Impact / outcome', lines: 2),
+      RefSpec('projectId', 'Project', EntityType.project),
+      RefSpec('employmentId', 'Employment', EntityType.employment, display: _employmentLabel),
+      TextSpec('tags', 'Tags', hint: 'comma separated'),
+    ],
+  ),
+  EntityType.employment: FormDefinition(
+    title: 'employment',
+    defaults: () => {'employmentType': 'fullTime', 'startDate': _today(), 'isCurrent': true},
+    validate: (d) => d.flag('isCurrent') && d['endDate'] != null ? {'endDate': 'Current employment has no end date'} : {},
+    fields: [
+      const TextSpec('companyName', 'Company', required: true),
+      const TextSpec('role', 'Role', required: true),
+      const EnumSpec('employmentType', 'Type', ['fullTime', 'partTime', 'contract', 'internship', 'freelance']),
+      const DateSpec('startDate', 'Joined', required: true),
+      const BoolSpec('isCurrent', 'Current job'),
+      DateSpec('endDate', 'Left on', visibleWhen: (d) => !d.flag('isCurrent')),
+      const TextSpec('location', 'Location'),
+      const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.salaryRecord: FormDefinition(
+    title: 'salary record',
+    defaults: () => {'kind': 'revision', 'effectiveDate': _today(), 'currency': 'INR'},
+    fields: [
+      const RefSpec('employmentId', 'Employment', EntityType.employment, required: true, display: _employmentLabel),
+      const EnumSpec('kind', 'Kind', ['joining', 'revision', 'promotion', 'bonus', 'incentive', 'payout']),
+      const DateSpec('effectiveDate', 'Effective date', required: true),
+      const TextSpec('title', 'Designation'),
+      MoneySpec('annualCtcMinor', 'Annual CTC', visibleWhen: (d) => const {'joining', 'revision', 'promotion'}.contains(d['kind'])),
+      MoneySpec('monthlyNetMinor', 'Monthly in-hand', visibleWhen: (d) => const {'joining', 'revision', 'promotion'}.contains(d['kind'])),
+      MoneySpec('amountMinor', 'Amount', visibleWhen: (d) => const {'bonus', 'incentive', 'payout'}.contains(d['kind'])),
+      const TextSpec('notes', 'Notes'),
+    ],
+  ),
+  EntityType.certification: FormDefinition(
+    title: 'certification',
+    defaults: () => {'reminderDaysBefore': 30},
+    fields: const [
+      TextSpec('name', 'Certification', required: true),
+      TextSpec('issuingOrganization', 'Issued by', required: true),
+      TextSpec('credentialId', 'Credential ID'),
+      TextSpec('credentialUrl', 'Credential URL', keyboard: TextInputType.url),
+      DateSpec('issuedOn', 'Issued on'),
+      DateSpec('expiresOn', 'Expires on'),
+      IntSpec('reminderDaysBefore', 'Renewal reminder', min: 0, max: 365, suffix: 'days before'),
+      RefSpec('skillId', 'Related skill', EntityType.skill),
+    ],
+  ),
+};
+
+String _employmentLabel(Json r) => '${r.str('role')} · ${r.str('companyName')}';
+
+Json _firstOfMonth(Json d) {
+  final m = d.date('month');
+  if (m != null) d['month'] = AppTime.isoDate(DateTime(m.year, m.month));
+  return d;
+}

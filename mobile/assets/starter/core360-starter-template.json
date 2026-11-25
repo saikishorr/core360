@@ -1,0 +1,131 @@
+{
+  "format": "core360-starter",
+  "formatVersion": 1,
+  "_howTo": "Fill this in, then in Core360 open Settings > Import my starter file. Amounts are rupees as plain numbers (150000). Dates are YYYY-MM-DD. Entries with \"example\": true are ignored - replace them with your own or delete them. Importing the same file twice never creates duplicates. Never put passwords, full account numbers or card numbers here.",
+
+  "aboutMe": "Write a few lines about yourself: work, shift timings, what you want from the next 3 months.",
+
+  "habits": [
+    {
+      "_help": "frequency: daily | weekly | monthly. reminderTime: HH:mm (24h). isRecovery: true marks your recovery habit (powers the clean-day streak and the home-screen counter).",
+      "name": "Porn-free today",
+      "why": "I want my time, focus and self-respect back. Every clean day counts.",
+      "frequency": "daily",
+      "timesPerPeriod": 1,
+      "reminderTime": "22:00",
+      "startDate": "2026-11-24",
+      "isRecovery": true
+    },
+    { "example": true, "name": "Exercise 20 minutes", "why": "Energy and better sleep", "frequency": "daily", "timesPerPeriod": 1, "reminderTime": "07:00" },
+    { "example": true, "name": "Read 10 pages", "frequency": "daily", "reminderTime": "21:00" }
+  ],
+
+  "goals": [
+    {
+      "_help": "area: life | finance | career | health | learning. horizon: shortTerm | longTerm. status: notStarted | inProgress | onHold | completed.",
+      "title": "90 days porn-free",
+      "description": "One day at a time. Use the SOS button when an urge hits.",
+      "area": "health",
+      "horizon": "shortTerm",
+      "status": "inProgress",
+      "targetDate": "2027-02-22",
+      "milestones": [
+        { "title": "7 clean days", "dueDate": "2026-12-01" },
+        { "title": "30 clean days", "dueDate": "2026-12-24" },
+        { "title": "60 clean days", "dueDate": "2027-01-23" },
+        { "title": "90 clean days", "dueDate": "2027-02-22" }
+      ]
+    },
+    { "example": true, "title": "Switch to a better-paying job", "area": "career", "horizon": "shortTerm", "targetDate": "2027-06-30", "targetAmount": 1200000, "milestones": [{ "title": "Resume updated", "dueDate": "2026-12-15" }] },
+    { "example": true, "title": "Lose 5 kg", "area": "health", "horizon": "shortTerm", "targetDate": "2027-03-31" }
+  ],
+
+  "savingsGoals": [
+    {
+      "_help": "The app shows how much to save per day / week / month to hit the target before targetDate.",
+      "name": "Save 1,50,000 before 1 Feb 2027",
+      "targetAmount": 150000,
+      "targetDate": "2027-02-01",
+      "alreadySaved": 0,
+      "notes": "From 24 Nov 2026: about 2,174 per day, 15,218 per week or 66,124 per month."
+    },
+    { "example": true, "name": "Emergency fund", "targetAmount": 100000, "targetDate": "2027-12-31", "alreadySaved": 0 }
+  ],
+
+  "accounts": [
+    { "_help": "type: cash | bank | creditCard | digitalWallet | investment | custom. currentBalance today (credit card owed = negative).", "example": true, "name": "Savings account", "type": "bank", "bank": "Bank name", "currentBalance": 0 },
+    { "example": true, "name": "Cash", "type": "cash", "currentBalance": 0 }
+  ],
+
+  "budgets": [
+    { "_help": "monthlyLimit in rupees. category is optional (e.g. Food, Rent, Shopping); leave it out for a total spending budget.", "example": true, "name": "Total monthly spending", "monthlyLimit": 20000, "alertAtPercent": 80 },
+    { "example": true, "name": "Food", "category": "Food & Dining", "monthlyLimit": 6000 }
+  ],
+
+  "subscriptions": [
+    { "_help": "billingCycle: weekly | monthly | quarterly | halfYearly | yearly", "example": true, "name": "Mobile recharge", "amount": 299, "billingCycle": "monthly", "nextRenewalDate": "2026-12-10" }
+  ],
+
+  "loans": [
+    { "_help": "direction: borrowed | lent. kind: homeLoan | vehicleLoan | personalLoan | educationLoan | creditCardEmi | informal | other", "example": true, "name": "Personal loan", "direction": "borrowed", "kind": "personalLoan", "lenderOrBorrower": "Bank name", "principal": 100000, "interestRatePercent": 12.5, "tenureMonths": 24, "emiDayOfMonth": 5, "startDate": "2026-01-05" }
+  ],
+
+  "employment": [
+    { "_help": "type: fullTime | partTime | contract | internship | freelance. Leave endDate out for your current job.", "example": true, "company": "Current company", "role": "Your role", "type": "fullTime", "startDate": "2025-01-01", "location": "City", "annualCtc": 0, "monthlyInHand": 0 }
+  ],
+
+  "skills": [
+    { "_help": "category: programmingLanguage | framework | database | cloud | devOps | systemDesign | dataStructuresAlgorithms | communication | professional | other. Levels 0-5.", "example": true, "name": "Flutter", "category": "framework", "currentLevel": 2, "targetLevel": 4 },
+    { "example": true, "name": "SQL / PostgreSQL", "category": "database", "currentLevel": 2, "targetLevel": 4 }
+  ],
+
+  "learningRoadmaps": [
+    { "_help": "kind: technology | examination | certification | other", "example": true, "title": "Backend with ASP.NET Core", "kind": "technology", "targetDate": "2027-03-31", "topics": [{ "title": "C# basics", "estimatedHours": 10 }, { "title": "Web API + EF Core", "estimatedHours": 20 }] }
+  ],
+
+  "projects": [
+    {
+      "_help": "status: idea | planning | active | onHold | completed | archived",
+      "name": "Core360 - Personal ERP",
+      "description": "My personal app for life, money and career, with recovery support.",
+      "techStack": "Flutter, ASP.NET Core, PostgreSQL",
+      "status": "active",
+      "startDate": "2026-11-24",
+      "milestones": [
+        { "title": "App installed and used daily on my phone", "dueDate": "2026-12-01" },
+        { "title": "Server online with HTTPS (sync + account)", "dueDate": "2026-12-31" },
+        { "title": "Release keystore + Play Store listing", "dueDate": "2027-01-31" }
+      ]
+    }
+  ],
+
+  "jobApplications": [
+    { "_help": "stage: saved | applied | shortlisted | interviewScheduled | interviewCompleted | offerReceived | accepted | rejected | withdrawn. workMode: onsite | remote | hybrid", "example": true, "company": "Company name", "jobTitle": "Job title", "stage": "applied", "location": "City", "workMode": "hybrid", "expectedAnnualSalary": 800000, "appliedOn": "2026-11-20", "source": "LinkedIn" }
+  ],
+
+  "certifications": [
+    { "example": true, "name": "Certification name", "issuedBy": "Organisation", "issuedOn": "2026-01-01", "expiresOn": "2028-01-01" }
+  ],
+
+  "tasks": [
+    { "_help": "priority: none | low | medium | high | urgent. repeat (optional): daily | weekly | weekdays | monthly | yearly", "title": "Uninstall UltraSurf (and any other VPN / proxy app)", "priority": "urgent", "category": "Recovery", "dueDate": "2026-11-25" },
+    { "title": "Turn on Focus Shield and set it as Always-on VPN", "priority": "urgent", "category": "Recovery", "dueDate": "2026-11-25" },
+    { "title": "Log out of X and uninstall the X app from my phone", "priority": "high", "category": "Recovery", "dueDate": "2026-11-25" },
+    { "title": "Tell one trusted person about my 90-day goal", "priority": "high", "category": "Recovery", "dueDate": "2026-11-30" },
+    { "title": "Check savings: 46,000 saved?", "priority": "high", "category": "Savings", "dueDate": "2026-12-15" },
+    { "title": "Check savings: 83,000 saved?", "priority": "high", "category": "Savings", "dueDate": "2027-01-01" },
+    { "title": "Check savings: 1,13,000 saved?", "priority": "high", "category": "Savings", "dueDate": "2027-01-15" },
+    { "title": "Check savings: 1,50,000 reached?", "priority": "urgent", "category": "Savings", "dueDate": "2027-01-31" },
+    { "example": true, "title": "Pay credit card bill", "priority": "high", "repeat": "monthly", "dueDate": "2026-12-05" }
+  ],
+
+  "healthBaseline": [
+    { "_help": "metric: sleep (minutes) | water (ml) | weight (kg) | workout (minutes) | steps | mood (1-5). Today's starting values.", "example": true, "metric": "weight", "value": 70 },
+    { "example": true, "metric": "sleep", "value": 420 }
+  ],
+
+  "notes": [
+    { "title": "My reasons to quit porn", "category": "Recovery", "content": "1. \n2. \n3. \nRead this when an urge hits." },
+    { "example": true, "title": "Anything else", "content": "Free text", "category": "General" }
+  ]
+}

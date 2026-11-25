@@ -1,0 +1,116 @@
+using Core360.Api.Infrastructure;
+using Core360.Application.Common;
+using Core360.Application.Dashboard;
+using Core360.Application.Documents;
+using Core360.Application.Finance;
+using Core360.Application.Search;
+using Core360.Application.Sync;
+using Core360.Domain.Common;
+using Core360.Domain.Platform;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Core360.Application.Intelligence;
+
+namespace Core360.Api.Controllers;
+
+[Route("api/v1/sync")]
+[Authorize]
+public sealed class SyncController(SyncService sync) : ApiControllerBase
+{
+    /// <summary>Applies queued offline mutations in order. Each result is applied, duplicate, conflict or rejected.</summary>
+    [HttpPost("push")]
+    [RequestSizeLimit(5 * 1024 * 1024)]
+    public async Task<ActionResult<ApiResponse<SyncPushResponse>>> Push(SyncPushRequest request, CancellationToken ct) =>
+        Ok(await sync.PushAsync(request, ct));
+
+    /// <summary>Returns records changed after <paramref name="cursor"/>. Repeat with nextCursor while hasMore is true.</summary>
+    [HttpGet("pull")]
+    public async Task<ActionResult<ApiResponse<SyncPullResponse>>> Pull([FromQuery] long cursor = 0, [FromQuery] int limit = 500, CancellationToken ct = default) =>
+        Ok(await sync.PullAsync(cursor, limit, ct));
+}
+
+[Route("api/v1/dashboard")]
+[Authorize]
+public sealed class DashboardController(DashboardService dashboard, ShiftWorkService shiftWork) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<ApiResponse<DashboardDto>>> Get(CancellationToken ct) => Ok(await dashboard.GetAsync(ct));
+
+    /// <summary>Plan adherence (planned vs actual routine items, study, meals, spending days, streaks). Defaults to the last 7 days.</summary>
+    [HttpGet("adherence")]
+    public async Task<ActionResult<ApiResponse<AdherenceSummary>>> Adherence([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) =>
+        Ok(await shiftWork.GetAdherenceAsync(from, to, ct));
+
+    /// <summary>Upcoming short recovery windows between shifts (requires a routine template).</summary>
+    [HttpGet("recovery")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<RecoveryGapDto>>>> Recovery([FromQuery] int days = 7, CancellationToken ct = default) =>
+        Ok(await shiftWork.GetRecoveryGapsAsync(days, ct));
+}
+
+[Route("api/v1/finance")]
+[Authorize]
+public sealed class FinanceController(FinanceService finance) : ApiControllerBase
+{
+    [HttpGet("balances")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<AccountBalanceDto>>>> Balances(CancellationToken ct) => Ok(await finance.GetBalancesAsync(ct));
+
+    [HttpGet("summary")]
+    public async Task<ActionResult<ApiResponse<MonthSummaryDto>>> Summary([FromQuery] int? year, [FromQuery] int? month, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        return Ok(await finance.GetMonthSummaryAsync(year ?? now.Year, month ?? now.Month, ct));
+    }
+
+    [HttpGet("cash-flow")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<CashFlowPointDto>>>> CashFlow([FromQuery] int months = 6, CancellationToken ct = default) =>
+        Ok(await finance.GetCashFlowAsync(months, ct));
+
+    [HttpGet("net-worth")]
+    public async Task<ActionResult<ApiResponse<NetWorthDto>>> NetWorth(CancellationToken ct) => Ok(await finance.GetNetWorthAsync(ct));
+}
+
+[Route("api/v1/search")]
+[Authorize]
+public sealed class SearchController(SearchService search) : ApiControllerBase
+{
+    [HttpGet]
+    [EnableRateLimiting(RateLimitPolicies.Heavy)]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<SearchGroup>>>> Search(
+        [FromQuery] string q, [FromQuery] string[]? module, [FromQuery] string[]? type, [FromQuery] int perType = 5, CancellationToken ct = default) =>
+        Ok(await search.SearchAsync(q ?? string.Empty, module, type, perType, ct));
+}
+
+[Route("api/v1/documents")]
+[Authorize]
+public sealed class DocumentContentController(DocumentService documents) : ApiControllerBase
+{
+    /// <summary>Uploads (or replaces) the file of an existing document record. Multipart field name: "file".</summary>
+    [HttpPut("{id:guid}/content")]
+    [RequestSizeLimit(30 * 1024 * 1024)]
+    [EnableRateLimiting(RateLimitPolicies.Heavy)]
+    public async Task<ActionResult<ApiResponse<Document>>> Upload(Guid id, IFormFile file, CancellationToken ct)
+    {
+        await using var stream = file.OpenReadStream();
+        return Ok(await documents.UploadAsync(id, stream, file.ContentType ?? "application/octet-stream", ct));
+    }
+
+    /// <summary>Downloads the stored file as an attachment.</summary>
+    [HttpGet("{id:guid}/content")]
+    public async Task<IActionResult> Download(Guid id, CancellationToken ct)
+    {
+        var content = await documents.DownloadAsync(id, ct);
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(content.Stream, content.ContentType, content.FileName);
+    }
+}
+
+[Route("api/v1/insights")]
+[Authorize]
+public sealed class InsightsController(IntelligenceEngine engine) : ApiControllerBase
+{
+    /// <summary>Evaluates all intelligence rules and returns open insights. Accept/dismiss via PUT /api/v1/insights/{id}.</summary>
+    [HttpPost("refresh")]
+    [EnableRateLimiting(RateLimitPolicies.Heavy)]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<Insight>>>> Refresh(CancellationToken ct) => Ok(await engine.RunAsync(ct));
+}
