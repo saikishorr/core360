@@ -21,6 +21,7 @@ import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
 import '../quick_add/quick_add_sheet.dart';
+import '../shiftwork/forecast_screens.dart';
 import '../shiftwork/routine_screens.dart';
 import '../shiftwork/wellbeing_widgets.dart';
 import '../signals/drafts_screens.dart';
@@ -31,6 +32,7 @@ enum DashWidget {
   tasks('Tasks today', Icons.check_circle_outline),
   schedule('Schedule & shift', Icons.schedule_outlined),
   recovery('Recovery windows', Icons.bedtime_outlined),
+  forecast('Energy forecast', Icons.battery_charging_full_outlined),
   adherence('Plan adherence', Icons.checklist_rtl),
   sleep('Last night\'s sleep', Icons.bedtime_outlined),
   phoneFree('Phone-free stretch', Icons.phonelink_erase_outlined),
@@ -254,6 +256,8 @@ class DashboardScreen extends ConsumerWidget {
           const SizedBox(height: Spacing.xs),
           _Muted('7-day average ${(known.reduce((a, b) => a + b) / known.length).toStringAsFixed(1)}/5 · ${known.length} day(s) with check-ins'),
         ]));
+      case DashWidget.forecast:
+        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: ForecastCard(snapshot: s, nowUtc: nowUtc));
       case DashWidget.weightGoal:
         if (WeightTrend.activeGoal(s) == null) return const SizedBox.shrink();
         return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: WeightGoalCard(snapshot: s));

@@ -1,6 +1,17 @@
+import 'package:core360/core/db/app_database.dart';
+import 'package:core360/core/db/local_store.dart';
+import 'package:core360/core/domain/calculators.dart';
 import 'package:core360/core/domain/forecast.dart';
+import 'package:core360/core/domain/snapshot.dart';
+import 'package:core360/core/entities/entity_types.dart';
+import 'package:core360/core/notifications/notification_planner.dart';
+import 'package:core360/core/theme/app_theme.dart';
 import 'package:core360/core/utils/formatters.dart';
+import 'package:core360/core/widgets/widgets.dart';
+import 'package:core360/features/shiftwork/forecast_screens.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared vectors with backend/tests/Core360.UnitTests/ForecastTests.cs.
 void main() {
@@ -103,5 +114,49 @@ void main() {
     expect(r.level, ForecastLevel.medium);
     expect(r.reasons[1].text, '7-day sleep debt 2h 20m (3 of 7 days logged)');
     expect(r.reasons[3].text, '16h since your previous shift ended');
+  });
+
+  group('device', () {
+    final (start, end) = ShiftCalc.interval(DateTime(2030, 1, 10), '21:00:00', '05:00:00');
+    final shift = {'id': 'sh', 'shiftDate': '2030-01-10', 'status': 'scheduled', 'startUtc': AppTime.isoUtc(start), 'endUtc': AppTime.isoUtc(end)};
+    final sleepEnd = start.subtract(const Duration(hours: 11));
+    final shortSleep = {
+      'id': 'sl', 'date': AppTime.isoDate(AppTime.dateOnly(AppTime.local(sleepEnd))), 'metric': 'sleep', 'value': 240,
+      'startUtc': AppTime.isoUtc(sleepEnd.subtract(const Duration(hours: 4))), 'endUtc': AppTime.isoUtc(sleepEnd),
+    };
+    final data = {EntityType.workShift: [shift], EntityType.healthRecord: [shortSleep], EntityType.planningProfile: [{'id': 'pp', 'sleepTargetMinutes': 450}]};
+    final now = start.subtract(const Duration(hours: 3));
+
+    test('pre-shift forecast notification is opt-in, 90 minutes before, with the reasons', () {
+      expect(planNotifications(data, const NotificationPrefs(), now).where((n) => n.category == NotifyCategory.forecast), isEmpty);
+      final n = planNotifications(data, const NotificationPrefs(enabledOptIn: {NotifyCategory.forecast}), now).singleWhere((n) => n.category == NotifyCategory.forecast);
+      expect(n.whenUtc.isAtSameMomentAs(start.subtract(const Duration(minutes: 90))), isTrue);
+      expect(n.title, 'Energy forecast: low'); // 4h vs 7h 30m target (−2), 19h awake by shift end (−2)
+      expect(n.body, 'Last sleep 4h vs your 7h 30m target · About 19h awake by the end of the shift');
+      expect(n.route, '/forecast');
+      final far = planNotifications(data, const NotificationPrefs(enabledOptIn: {NotifyCategory.forecast}), start.subtract(const Duration(hours: 40)));
+      expect(far.where((n) => n.category == NotifyCategory.forecast), isEmpty); // recomputed closer to the shift
+    });
+
+    testWidgets('dashboard card shows the level and every reason, hidden without shifts', (tester) async {
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(body: ForecastCard(snapshot: DataSnapshot(data), nowUtc: now))));
+      expect(find.text('Low energy expected'), findsOneWidget);
+      expect(find.text('Last sleep 4h vs your 7h 30m target'), findsOneWidget);
+      expect(find.text('−2'), findsNWidgets(2));
+      expect(find.textContaining('Sleep debt 3h 30m'), findsOneWidget);
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(body: ForecastCard(snapshot: DataSnapshot({}), nowUtc: now))));
+      expect(find.byType(AppCard), findsNothing);
+    });
+
+    test('planning profile is stored and queued for sync like any record', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final store = LocalStore(db);
+      await store.save(EntityType.planningProfile, {'sleepTargetMinutes': 420, 'commuteMinutes': 50});
+      expect((await db.select(db.outbox).get()).map((o) => o.entityType), ['PlanningProfile']);
+      final all = await store.all(EntityType.planningProfile);
+      expect(Planning.sleepTarget(DataSnapshot({EntityType.planningProfile: all})), 420);
+      expect(Planning.sleepTarget(DataSnapshot({})), 480);
+      await db.close();
+    });
   });
 }

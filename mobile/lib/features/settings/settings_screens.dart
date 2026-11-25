@@ -13,6 +13,8 @@ import '../../app.dart';
 import '../../core/backup/backup_service.dart';
 import '../onboarding/starter_import.dart';
 import '../reports/report_exports.dart';
+import '../shiftwork/forecast_screens.dart';
+import '../../core/domain/snapshot.dart';
 import '../../core/config/app_config.dart';
 import '../../core/db/app_database.dart';
 import '../../core/network/api_client.dart';
@@ -112,6 +114,16 @@ class SettingsScreen extends ConsumerWidget {
         ),
         if (lock.pinEnabled) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline), title: const Text('Lock now'), onTap: ref.read(appLockProvider.notifier).lockNow),
         if (signedIn) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.password), title: const Text('Change password'), onTap: () => _changePassword(context, ref)),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.tune),
+          title: const Text('Planning settings'),
+          subtitle: const Text('Sleep target and commute (sleep debt, energy forecast, weekly capacity)'),
+          onTap: () async {
+            final s = await ref.read(snapshotProvider.future);
+            if (context.mounted) await openPlanningSettings(context, s);
+          },
+        ),
         const SectionHeader('Notifications'),
         ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.notifications_outlined), title: const Text('Notification preferences'), subtitle: const Text('Categories and quiet hours'), onTap: () => context.push('/settings/notifications')),
         ListTile(

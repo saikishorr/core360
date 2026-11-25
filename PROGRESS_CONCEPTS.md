@@ -1,6 +1,6 @@
 # Progress – Concepts (Batch A: sleep debt & forecast, capacity, revision, safe-to-spend · Batch B later)
 
-Next step: A1.4 – device: forecast dashboard card with reasoning, planning settings tile, opt-in pre-shift forecast notification, tests.
+Next step: A2.1 – server: Commitment entity, CommitmentId on StudySession/RoutineItem/TaskItem, CapacityCalculator + unit tests.
 
 Resume with: `continue — read PROGRESS_CONCEPTS.md and resume from "Next step".`
 Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per ticked sub-task.
@@ -20,7 +20,7 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 - [x] A1.1 Server: `PlanningProfile` entity + validator, `SleepDebt` + `EnergyForecast` maths, unit tests with shared vectors (midnight crossing, missing days, rule vectors)
 - [x] A1.2 Server: migration `PlanningAndForecast`, `GET /dashboard/energy-forecast`, integration tests, regenerate initial_schema.sql
 - [x] A1.3 Device: entity type + form, `core/domain/forecast.dart` (same vectors), tests
-- [ ] A1.4 Device: dashboard card with reasoning, settings for sleep target, opt-in pre-shift notification, widget/notification tests
+- [x] A1.4 Device: dashboard card with reasoning, settings for sleep target, opt-in pre-shift notification, widget/notification tests
 
 ### A2. Weekly capacity planner
 - [ ] A2.1 Server: `Commitment` entity, `CommitmentId` on StudySession/RoutineItem/TaskItem, `CapacityCalculator` + unit tests (capacity maths, overnight shifts across week boundary, overcommit threshold)
@@ -57,3 +57,4 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 - A1.1 ✅ `PlanningProfile` (Domain/LifeOS/PlanningEntities.cs, registry, PlanningRules.cs validator), `SleepDebt` + `EnergyForecast` (Domain/Common/ForecastServices.cs), ForecastTests (11 vectors). dotnet 45 unit / 35 integration pass.
 - A1.2 ✅ Migration `PlanningAndForecast`, `GET /dashboard/energy-forecast` (ShiftWorkService), PlanningApiTests (2), initial_schema.sql regenerated (58 tables). dotnet 45/37 pass.
 - A1.3 ✅ EntityType.planningProfile + form, core/domain/forecast.dart (Planning, SleepDebt, EnergyForecast), test/forecast_test.dart (6, same vectors). analyze clean.
+- A1.4 ✅ features/shiftwork/forecast_screens.dart (ForecastCard, /forecast screen with reasons + how it works), DashWidget.forecast, Settings → Planning settings, opt-in NotifyCategory.forecast (90 min before shifts in the next 36 h). flutter 83/83, analyze clean.

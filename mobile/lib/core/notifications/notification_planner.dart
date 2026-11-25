@@ -1,5 +1,6 @@
 import '../db/local_store.dart';
 import '../domain/calculators.dart';
+import '../domain/forecast.dart';
 import '../entities/entity_types.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
@@ -21,10 +22,11 @@ enum NotifyCategory {
   general('General reminders'),
   routine('Shift routine reminders'),
   energy('Energy check-in prompts (shift start, mid-shift, end)'),
-  closeOut('Shift close-out reminder');
+  closeOut('Shift close-out reminder'),
+  forecast('Pre-shift energy forecast');
 
   /// Categories that stay off until the user switches them on.
-  static const optInOnly = {energy, closeOut};
+  static const optInOnly = {energy, closeOut, forecast};
 
   const NotifyCategory(this.label);
 
@@ -176,6 +178,14 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
       final mid = start.add(endUtc.difference(start) ~/ 2).add(const Duration(minutes: 5));
       add('energy-start-${s.id}', 'Energy check-in', 'Shift starting – how is your energy?', start.add(const Duration(minutes: 15)), NotifyCategory.energy, route: r('shiftStart'));
       add('energy-mid-${s.id}', 'Energy check-in', 'Halfway through – how is your energy?', mid, NotifyCategory.energy, route: r('midShift'));
+      // Opt-in pre-shift forecast for shifts in the next 36 h (recomputed whenever data changes).
+      if (start.difference(nowUtc).inHours < 36) {
+        final f = EnergyForecast.forShift(s, data[EntityType.workShift] ?? const [], data[EntityType.healthRecord] ?? const [], data[EntityType.energyCheckIn] ?? const [],
+            (data[EntityType.planningProfile] ?? const <Json>[]).firstOrNull?.intOrNull('sleepTargetMinutes') ?? Planning.defaultSleepTarget, AppTime.dateOnly(AppTime.local(nowUtc)));
+        final why = f.reasons.where((x) => x.points != 0).map((x) => x.text).take(2).join(' · ');
+        add('forecast-${s.id}', 'Energy forecast: ${f.level.label.toLowerCase()}', why.isEmpty ? 'Tap to see why' : why, start.subtract(const Duration(minutes: 90)), NotifyCategory.forecast,
+            route: '/forecast');
+      }
       add('energy-end-${s.id}', 'Energy check-in', 'Shift ending – how is your energy?', endUtc.subtract(const Duration(minutes: 10)), NotifyCategory.energy, route: r('shiftEnd'));
     }
   }
