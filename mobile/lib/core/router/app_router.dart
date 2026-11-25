@@ -19,6 +19,7 @@ import '../../features/shell/app_shell.dart';
 import '../../features/shiftwork/closeout_screen.dart';
 import '../../features/shiftwork/routine_screens.dart';
 import '../../features/planning/capacity_screens.dart';
+import '../../features/revision/revision_screens.dart';
 import '../../features/shiftwork/forecast_screens.dart';
 import '../../features/shiftwork/wellbeing_widgets.dart';
 import '../db/local_store.dart';
@@ -86,6 +87,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...wellbeingRoutes,
       ...forecastRoutes,
       ...capacityRoutes,
+      ...revisionRoutes,
       ...closeOutRoutes,
       ...financeRoutes,
       ...careerRoutes,

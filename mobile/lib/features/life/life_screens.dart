@@ -17,6 +17,7 @@ import '../common/entity_list_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../documents/documents_screen.dart';
 import '../shell/app_shell.dart';
+import '../revision/revision_screens.dart';
 import '../shiftwork/routine_screens.dart';
 import '../shiftwork/wellbeing_widgets.dart';
 
@@ -493,6 +494,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       ),
       body: ListView(padding: Spacing.page, children: [
         if (gaps.isNotEmpty) RecoveryWarningCard(gaps: gaps),
+        if (s != null) DueReviewsCard(snapshot: s, day: _day),
         AppCard(
           child: Row(children: [
             Expanded(child: _kv(context, 'Scheduled', DateFmt.duration(busy))),

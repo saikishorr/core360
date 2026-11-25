@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/domain/revision.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/db/local_store.dart';
@@ -74,6 +76,7 @@ class CareerHubScreen extends ConsumerWidget {
       ('Skills', Icons.psychology_outlined, '/career/skills', '$gaps skill gap(s)'),
       ('Learning roadmaps', Icons.route_outlined, '/career/roadmaps', '${s?[EntityType.learningRoadmap].length ?? 0} roadmaps'),
       ('Study sessions', Icons.timer_outlined, '/career/study', 'Log learning time'),
+      ('Revision', Icons.style_outlined, '/career/revision', s == null ? 'Decks, exams, PYQs' : '${Revision.dueCount(s, AppTime.today())} due today'),
       ('Projects', Icons.code_rounded, '/career/projects', '${s?[EntityType.project].where((p) => p['status'] == 'active').length ?? 0} active'),
       ('Work journal', Icons.edit_note_rounded, '/career/journal', 'Achievements & reviews'),
       ('Employment & salary', Icons.badge_outlined, '/career/employment', current == null ? 'Add your job' : current.str('role')),

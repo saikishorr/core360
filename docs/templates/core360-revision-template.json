@@ -1,0 +1,36 @@
+{
+  "format": "core360-revision",
+  "_help": "Import in the app: Career → Revision → upload icon. Dates are YYYY-MM-DD. Entries with \"example\": true are skipped. Importing the same file twice adds nothing new.",
+  "exams": [
+    {
+      "example": true,
+      "name": "IBPS PO Prelims",
+      "examDate": "2026-10-04",
+      "maxScore": 100,
+      "targetScore": 70,
+      "syllabus": [
+        { "subject": "Quantitative aptitude", "topics": [ { "title": "Percentages", "marks": 5 }, { "title": "Data interpretation", "marks": 15 } ] },
+        { "subject": "Reasoning", "topics": [ { "title": "Puzzles", "marks": 20, "status": "inProgress" } ] }
+      ]
+    }
+  ],
+  "decks": [
+    {
+      "example": true,
+      "name": "Quant previous-year questions",
+      "mode": "exam",
+      "exam": "IBPS PO Prelims",
+      "cards": [
+        { "question": "What is 20% of 150?", "answer": "30", "topic": "Percentages", "source": "previousYear", "year": 2024 }
+      ]
+    },
+    {
+      "example": true,
+      "name": "System design interview",
+      "mode": "interview",
+      "cards": [
+        { "question": "State the CAP theorem.", "answer": "A distributed store can guarantee only two of consistency, availability and partition tolerance at once.", "tags": "distributed" }
+      ]
+    }
+  ]
+}
