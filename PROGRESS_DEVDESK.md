@@ -1,6 +1,6 @@
 # Progress – DevDesk (developer workspace, 4th Core360 module)
 
-Next step: P5.3 – offline/sync: one push of a device-created DevDesk batch applies in order without duplicates.
+Next step: P5.4 – accessibility: tap-target and label guideline tests on key DevDesk screens, fixes.
 
 Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
 Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
@@ -63,7 +63,7 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 ### Phase 5 – Production readiness
 - [x] P5.1 Security review: cross-user references on DevDesk records (regression tests), check-now behind the heavy rate limit, secrets never in exports/backups/logs (tests), findings in SECURITY.md
 - [x] P5.2 Performance: cap synced monitor results per endpoint (worst case 50k rows/week → bounded), honest uptime window on the device, snapshot cost noted
-- [ ] P5.3 Offline/sync: one sync push of a device-created DevDesk batch (project → task → bug → snippet/file/revision → client/invoice/line → payment + its transaction) applies in order without duplicates
+- [x] P5.3 Offline/sync: one sync push of a device-created DevDesk batch (project → task → bug → snippet/file/revision → client/invoice/line → payment + its transaction) applies in order without duplicates
 - [ ] P5.4 Accessibility: tap-target and label guideline tests on key DevDesk screens, fixes
 - [ ] P5.5 Docs (DEVELOPMENT_PROGRESS, README, ROADMAP, PROGRESS summary), full runs, final APK
 
@@ -97,3 +97,4 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - P4.2c ✅ Intelligence/DevDeskInsightRules.cs (8 rules: stale project, critical bugs, budget, renewals, task over estimate, backups, unreleased work, deadline on a shift day) + core/domain/dev_insights.dart (same thresholds + stale rule, approval-only actions: pause, plan fix, re-estimate, add backup schedule, plan release, move task), wired into computeInsights; approval dialog says create vs change; DevDeskInsightTests (integration, same scenario), dev_insights_test. dotnet 156+54, flutter 175/175. Phase 4 complete.
 - P5.1 ✅ Confirmed the writer's ownership check covers every DevDesk FK; DevDeskSecurityTests (cross-user references on 8 record types rejected, nothing leaked; exports never contain secret values even after attempts to store them); manual check-now now also under the Heavy rate-limit policy; SECURITY.md review table.
 - P5.2 ✅ MonitorService keeps at most 300 results per monitor (plus 7-day retention) with delete changes – worst case 7,500 synced rows instead of ~50k/week (MonitorRetentionTests); device shows the real uptime window ('since d/m' when < 7 days kept); devdesk_perf_test at worst-case personal scale (50 projects, 5k tasks, 2k bugs, 3k time entries, 7.5k checks): rules 804 → 96 ms after indexing tracked minutes per task (TimeTracking.minutesByTask/actualFrom, used by rules, analytics and the task board) and latest activity per project; whole pass ~0.9 s (analytics screen is on demand). dotnet 156+57, flutter 176/176.
+- P5.3 ✅ DevDeskSyncTests: a 13-mutation offline batch (project, environment, dev task, bug, snippet + file + device-made revision, client, account, invoice, line, payment + device-made income transaction with the deterministic id) applies in outbox order in one push; a retry with the same mutation ids is idempotent; the server hooks do not add a second transaction or revision; workflow stage kept; freelance summary correct; a fresh pull returns every type.
