@@ -8,6 +8,10 @@ namespace Core360.Application.Dashboard;
 
 public sealed record RecoveryGapDto(Guid PreviousShiftId, Guid NextShiftId, DateTime PreviousEndUtc, DateTime NextStartUtc, int GapMinutes, int SleepOpportunityMinutes, int MinSleepMinutes);
 
+public sealed record ShiftForecastDto(Guid ShiftId, DateTime StartUtc, DateTime EndUtc, ForecastLevel Level, int Score, IReadOnlyList<ForecastReason> Reasons);
+
+public sealed record EnergyForecastDto(SleepDebtResult SleepDebt, IReadOnlyList<ShiftForecastDto> Shifts);
+
 /// <summary>Read models for shift workers: plan adherence and short recovery windows (same maths as the device).</summary>
 public sealed class ShiftWorkService(IAppDbContext db, ICurrentUser currentUser, IClock clock)
 {
@@ -48,6 +52,33 @@ public sealed class ShiftWorkService(IAppDbContext db, ICurrentUser currentUser,
         var templates = await db.Set<RoutineTemplate>().AsNoTracking().Where(t => !t.IsDeleted).ToListAsync(ct);
         return RecoveryCalculator.Gaps(shifts, templates).Where(g => g.IsShort && g.Next.StartUtc > now)
             .Select(g => new RecoveryGapDto(g.Previous.Id, g.Next.Id, g.Previous.EndUtc, g.Next.StartUtc, g.GapMinutes, g.SleepOpportunityMinutes, g.MinSleepMinutes)).ToList();
+    }
+
+    /// <summary>7-day sleep debt and a rule-based energy forecast for each scheduled shift starting in the next <paramref name="hours"/>.</summary>
+    public async Task<EnergyForecastDto> GetEnergyForecastAsync(int hours, CancellationToken ct)
+    {
+        var zone = await ZoneAsync(ct);
+        var now = clock.UtcNow;
+        var today = TimeZoneHelper.LocalDate(now, zone);
+        var until = now.AddHours(Math.Clamp(hours, 1, 168));
+        var target = await db.Set<PlanningProfile>().AsNoTracking().Where(p => !p.IsDeleted).Select(p => (int?)p.SleepTargetMinutes).FirstOrDefaultAsync(ct) ?? 480;
+
+        var historyFrom = now.AddDays(-90);
+        var historyDate = today.AddDays(-91);
+        var health = await db.Set<HealthRecord>().AsNoTracking()
+            .Where(h => !h.IsDeleted && h.Metric == HealthMetric.Sleep && h.Date >= historyDate).ToListAsync(ct);
+        var checkIns = await db.Set<EnergyCheckIn>().AsNoTracking().Where(c => !c.IsDeleted && c.AtUtc >= historyFrom).ToListAsync(ct);
+        var shifts = await db.Set<WorkShift>().AsNoTracking()
+            .Where(s => !s.IsDeleted && s.EndUtc >= now.AddDays(-3) && s.StartUtc < until).ToListAsync(ct);
+
+        var forecasts = shifts.Where(s => s.Status == ShiftStatus.Scheduled && s.EndUtc > now && s.StartUtc < until).OrderBy(s => s.StartUtc)
+            .Select(s =>
+            {
+                var f = EnergyForecast.ForShift(s, shifts, health, checkIns, target, today);
+                return new ShiftForecastDto(s.Id, s.StartUtc, s.EndUtc, f.Level, f.Score, f.Reasons);
+            }).ToList();
+        var debt = SleepDebt.Compute(health.Select(h => (h.Date, (int)Math.Round(h.Value, MidpointRounding.AwayFromZero))), today, target);
+        return new EnergyForecastDto(debt, forecasts);
     }
 
     private async Task<TimeZoneInfo> ZoneAsync(CancellationToken ct)

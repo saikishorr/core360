@@ -2511,5 +2511,40 @@ BEGIN
     VALUES ('20261124191254_PaymentDrafts', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125031235_PlanningAndForecast') THEN
+    CREATE TABLE planning_profiles (
+        "Id" uuid NOT NULL,
+        "SleepTargetMinutes" integer NOT NULL,
+        "CommuteMinutes" integer,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_planning_profiles" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_planning_profiles_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125031235_PlanningAndForecast') THEN
+    CREATE INDEX "IX_planning_profiles_UserId_UpdatedAtUtc" ON planning_profiles ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125031235_PlanningAndForecast') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125031235_PlanningAndForecast', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 
