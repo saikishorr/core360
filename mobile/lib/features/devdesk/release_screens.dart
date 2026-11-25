@@ -164,7 +164,7 @@ class ReleaseScreen extends ConsumerWidget {
       ),
     );
     final markdown = controller.text;
-    controller.dispose();
+    disposeAfterDialog([controller]);
     if (action == null) return;
     await store.save(EntityType.projectRelease, {...release, 'changelog': markdown, if (action == 'publish') 'status': 'released'});
     if (context.mounted) showSnack(context, action == 'publish' ? 'Release published' : 'Changelog saved');

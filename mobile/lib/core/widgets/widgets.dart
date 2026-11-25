@@ -326,6 +326,17 @@ Future<bool> confirmDestructive(BuildContext context, {required String title, re
     ) ??
     false;
 
+/// Disposes text controllers used by a dialog once its closing animation has finished (disposing right after
+/// `showDialog` returns would still be read by the fading dialog).
+void disposeAfterDialog(Iterable<ChangeNotifier> controllers) {
+  final list = controllers.toList();
+  Future<void>.delayed(const Duration(seconds: 1), () {
+    for (final c in list) {
+      c.dispose();
+    }
+  });
+}
+
 void showSnack(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

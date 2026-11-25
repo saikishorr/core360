@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/local_store.dart';
+import '../../core/domain/billing.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/infra.dart';
@@ -24,6 +25,7 @@ import '../shell/app_shell.dart';
 import 'analytics_screen.dart';
 import 'api_screens.dart';
 import 'db_screens.dart';
+import 'freelance_screens.dart';
 import 'infra_screens.dart';
 import 'monitor_screens.dart';
 import 'bug_screens.dart';
@@ -46,6 +48,7 @@ final devDeskRoutes = <RouteBase>[
   ...dbRoutes,
   ...infraRoutes,
   ...monitorRoutes,
+  ...freelanceRoutes,
   ...snippetRoutes,
   ...knowledgeRoutes,
 ];
@@ -60,6 +63,7 @@ enum DevSection {
   releases('Releases', Icons.new_releases_outlined),
   deployments('Deployments', Icons.rocket_launch_outlined),
   health('Website & server health', Icons.monitor_heart_outlined),
+  freelance('Freelance payments', Icons.handshake_outlined),
   renewals('Expiring domains, SSL & renewals', Icons.event_repeat_rounded),
   notes('Recent technical notes', Icons.menu_book_outlined),
   quickActions('Quick actions', Icons.bolt_outlined);
@@ -245,6 +249,7 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
             HubTile(icon: Icons.storage_rounded, label: 'Databases', caption: '${s[EntityType.databaseInstance].length} documented · ${s[EntityType.savedQuery].length} queries', color: c, onTap: () => context.push('/dev/databases')),
             HubTile(icon: Icons.dns_outlined, label: 'Infrastructure', caption: '${s[EntityType.infraAsset].length} item(s)', color: c, onTap: () => context.push('/dev/infra')),
             HubTile(icon: Icons.monitor_heart_outlined, label: 'Monitoring', caption: '${s[EntityType.monitoredEndpoint].length} monitor(s)', color: c, onTap: () => context.push('/dev/monitors')),
+            HubTile(icon: Icons.handshake_outlined, label: 'Freelance', caption: '${s[EntityType.client].length} client(s) · ${s[EntityType.invoice].length} invoice(s)', color: c, onTap: () => context.push('/dev/freelance')),
             HubTile(icon: Icons.insights_outlined, label: 'Analytics', caption: 'Progress, bugs, releases, time', color: c, onTap: () => context.push('/dev/analytics$q')),
             HubTile(icon: Icons.timer_outlined, label: 'Development time', caption: 'Timer and reports', color: c, onTap: () => context.push('/dev/time$q')),
             HubTile(icon: Icons.menu_book_outlined, label: 'Knowledge base', caption: '${s[EntityType.note].where((x) => x['kind'] == 'knowledge').length} entries', color: c, onTap: () => context.push('/dev/knowledge')),
@@ -386,6 +391,24 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
               down.isEmpty
                   ? '${statuses.where((x) => x.$2.state == MonitorState.up).length} of ${monitors.length} up${statuses.any((x) => x.$2.state == MonitorState.noData) ? ' · ${statuses.where((x) => x.$2.state == MonitorState.noData).length} not checked yet' : ''}'
                   : '${down.length} of ${monitors.length} failing: ${down.map((x) => x.$1.str('name')).join(', ')}',
+              style: text.bodyMedium,
+            ),
+          ),
+        ];
+      case DevSection.freelance:
+        if (s[EntityType.invoice].isEmpty) return const [];
+        final f = freelanceSummary(s, AppTime.today());
+        return [
+          SectionHeader('Freelance payments', action: 'Freelance', onAction: () => context.push('/dev/freelance')),
+          AppCard(
+            accent: f.overdue > 0 ? AppColors.danger : context.accentOf(AppModule.dev),
+            onTap: () => context.push('/dev/freelance'),
+            child: Text(
+              [
+                f.outstanding == 0 ? 'Nothing outstanding' : '${MoneyFmt.format(f.outstanding)} outstanding',
+                if (f.overdue > 0) '${MoneyFmt.format(f.overdue)} overdue',
+                '${MoneyFmt.format(f.receivedThisMonth)} received this month',
+              ].join(' · '),
               style: text.bodyMedium,
             ),
           ),

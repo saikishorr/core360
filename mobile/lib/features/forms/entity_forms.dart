@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/local_store.dart';
 import '../../core/domain/api_workspace.dart';
+import '../../core/domain/billing.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/db_docs.dart';
 import '../../core/domain/infra.dart';
@@ -23,6 +24,8 @@ const recurrencePresets = {'FREQ=DAILY': 'Every day', 'FREQ=WEEKLY': 'Every week
 const applicationStages = ['saved', 'applied', 'shortlisted', 'interviewScheduled', 'interviewCompleted', 'offerReceived', 'accepted', 'rejected', 'withdrawn'];
 
 bool _hasProject(Json d) => d['projectId'] != null;
+
+String _invoiceLabel(Json r) => r.str('number');
 
 /// Same check as the server's DbChecks: no "user:pass@" or "password=" in documentation fields.
 bool _hasCredentials(String? v) => v != null && (RegExp(r'[^\s/@:]+:[^\s/@]+@').hasMatch(v) || RegExp(r'\b(password|pwd|passwd)\s*=', caseSensitive: false).hasMatch(v));
@@ -780,6 +783,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       DateSpec('targetDate', 'Target completion'),
       TextSpec('colorHex', 'Card colour', hint: '#0D9488'),
       RefSpec('goalId', 'Contributes to goal', EntityType.goal),
+      RefSpec('clientId', 'Client (freelance)', EntityType.client),
       TextSpec('requirements', 'Features & requirements', lines: 6),
       TextSpec('developmentNotes', 'Development notes', lines: 6),
     ],
@@ -1038,6 +1042,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       const TextSpec('name', 'Name', required: true, hint: 'example.com, vps-1, *.example.com TLS'),
       RefSpec('parentAssetId', 'Part of', EntityType.infraAsset, filter: (r, form) => r.id != form['id'] && (form['kind'] != 'subdomain' || r['kind'] == 'domain')),
       const RefSpec('projectId', 'Project', EntityType.project),
+      const RefSpec('clientId', 'Client (who it is run for)', EntityType.client),
       const TextSpec('provider', 'Provider', hint: 'Registrar, host, CA'),
       const TextSpec('plan', 'Plan'),
       const TextSpec('region', 'Region'),
@@ -1098,6 +1103,103 @@ final Map<EntityType, FormDefinition> entityForms = {
       RefSpec('infraAssetId', 'Infrastructure item', EntityType.infraAsset),
       BoolSpec('isEnabled', 'Enabled'),
       TextSpec('notes', 'Notes'),
+    ],
+  ),
+  EntityType.client: FormDefinition(
+    title: 'client',
+    defaults: () => {'currency': 'INR', 'paymentTermsDays': 15, 'isActive': true},
+    validate: (d) => d.strOrNull('email') != null && !d.str('email').contains('@') ? {'email': 'Enter a valid e-mail address'} : const {},
+    fields: const [
+      TextSpec('name', 'Contact name', required: true),
+      TextSpec('companyName', 'Company'),
+      TextSpec('email', 'E-mail', keyboard: TextInputType.emailAddress),
+      TextSpec('phone', 'Phone', keyboard: TextInputType.phone),
+      TextSpec('address', 'Billing address', lines: 3),
+      TextSpec('taxId', 'Tax ID / GSTIN'),
+      IntSpec('paymentTermsDays', 'Payment terms', min: 0, max: 365, suffix: 'days'),
+      TextSpec('maintenanceTerms', 'Maintenance agreement & responsibilities', lines: 4, maxLength: 20000, hint: 'Hosting paid by client, domain renewed by me, 2 h/month support…'),
+      BoolSpec('isActive', 'Active client'),
+      TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.quotation: FormDefinition(
+    title: 'quotation',
+    defaults: () => {'status': 'draft', 'currency': 'INR', 'issuedOn': _today()},
+    validate: (d) => d.date('validUntil') != null && d.date('issuedOn') != null && d.date('validUntil')!.isBefore(d.date('issuedOn')!) ? {'validUntil': 'Must be on or after the issue date'} : const {},
+    fields: const [
+      RefSpec('clientId', 'Client', EntityType.client, required: true),
+      RefSpec('projectId', 'Project', EntityType.project),
+      TextSpec('number', 'Number', required: true),
+      TextSpec('title', 'Title', hint: 'Website redesign'),
+      DateSpec('issuedOn', 'Issued', required: true),
+      DateSpec('validUntil', 'Valid until'),
+      EnumSpec('status', 'Status', ['draft', 'sent', 'accepted', 'rejected']),
+      TextSpec('terms', 'Scope, requirements & terms', lines: 6, maxLength: 20000),
+    ],
+  ),
+  EntityType.invoice: FormDefinition(
+    title: 'invoice',
+    defaults: () => {'status': 'draft', 'currency': 'INR', 'issuedOn': _today(), 'dueOn': _today()},
+    validate: (d) => d.date('dueOn') != null && d.date('issuedOn') != null && d.date('dueOn')!.isBefore(d.date('issuedOn')!) ? {'dueOn': 'Must be on or after the issue date'} : const {},
+    fields: const [
+      RefSpec('clientId', 'Client', EntityType.client, required: true),
+      RefSpec('projectId', 'Project', EntityType.project),
+      TextSpec('number', 'Number', required: true),
+      DateSpec('issuedOn', 'Issued', required: true),
+      DateSpec('dueOn', 'Due', required: true),
+      EnumSpec('status', 'Status', ['draft', 'sent', 'cancelled']),
+      TextSpec('notes', 'Notes & payment instructions', lines: 4),
+    ],
+  ),
+  EntityType.billingLine: FormDefinition(
+    title: 'line',
+    defaults: () => {'quantity': '1', 'taxPercent': '18', 'sortOrder': 0},
+    prepare: (d) => {...d, 'quantity': formatQuantity(d.integer('quantityMilli', 1000)), 'taxPercent': (d.integer('taxRateBps') / 100).toString().replaceFirst(RegExp(r'\.0$'), '')},
+    validate: (d) {
+      final q = parseQuantityMilli(d.str('quantity'));
+      final t = double.tryParse(d.str('taxPercent', '0').replaceAll(',', '.'));
+      return {
+        if (q == null || q <= 0) 'quantity': 'Enter a positive quantity, e.g. 1.5',
+        if (t == null || t < 0 || t > 100) 'taxPercent': 'Enter 0–100',
+      };
+    },
+    beforeSave: (d) {
+      final out = Json.of(d)..remove('quantity')..remove('taxPercent');
+      return {
+        ...out,
+        'quantityMilli': parseQuantityMilli(d.str('quantity')) ?? 1000,
+        'taxRateBps': ((double.tryParse(d.str('taxPercent', '0').replaceAll(',', '.')) ?? 0) * 100).round(),
+      };
+    },
+    fields: const [
+      TextSpec('description', 'Description', required: true, hint: 'Development – 10 h'),
+      TextSpec('quantity', 'Quantity', required: true, keyboard: TextInputType.numberWithOptions(decimal: true)),
+      MoneySpec('unitPriceMinor', 'Rate', required: true, allowNegative: true, helper: 'Negative for a discount'),
+      TextSpec('taxPercent', 'Tax %', keyboard: TextInputType.numberWithOptions(decimal: true), helper: 'GST 18 → 18'),
+    ],
+  ),
+  EntityType.paymentMilestone: FormDefinition(
+    title: 'payment milestone',
+    defaults: () => {'status': 'pending'},
+    fields: const [
+      RefSpec('clientId', 'Client', EntityType.client, required: true),
+      RefSpec('projectId', 'Project', EntityType.project),
+      TextSpec('title', 'Milestone', required: true, hint: 'Advance (30 %)'),
+      MoneySpec('amountMinor', 'Amount', required: true),
+      DateSpec('dueOn', 'Due'),
+      EnumSpec('status', 'Status', ['pending', 'invoiced', 'paid']),
+    ],
+  ),
+  EntityType.invoicePayment: FormDefinition(
+    title: 'payment',
+    defaults: () => {'receivedOn': _today()},
+    fields: const [
+      RefSpec('invoiceId', 'Invoice', EntityType.invoice, required: true, display: _invoiceLabel),
+      MoneySpec('amountMinor', 'Amount', required: true),
+      DateSpec('receivedOn', 'Received on', required: true),
+      RefSpec('accountId', 'Received in', EntityType.financialAccount, required: true),
+      TextSpec('method', 'Method'),
+      TextSpec('reference', 'Reference'),
     ],
   ),
   EntityType.codeSnippet: FormDefinition(

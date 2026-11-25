@@ -2,6 +2,7 @@ import '../db/local_store.dart';
 import '../entities/entity_types.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
+import 'billing.dart';
 import 'revision.dart';
 import 'routine.dart';
 
@@ -76,6 +77,9 @@ Future<void> runLocalHooks(LocalStore store, EntityType type, Json? previous, Js
       if (card == null || at == null) return;
       final today = AppTime.dateOnly(AppTime.local(at));
       await store.save(EntityType.reviewCard, Sm2.apply(card, Sm2.review(CardSchedule.of(card), saved.integer('grade'), today), today));
+    case EntityType.invoicePayment:
+      // One FinTrack income transaction per payment, same id as the server (InvoicePaymentHook).
+      await syncPaymentTransaction(store, previous, saved);
     case EntityType.snippetFile:
       // Version history: the previous content of a changed file is kept (server: SnippetRevisionHook).
       final before = previous?.str('content') ?? '';

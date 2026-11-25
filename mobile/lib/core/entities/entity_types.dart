@@ -36,6 +36,7 @@ enum EntityType {
   learningRoadmap('LearningRoadmap', AppModule.career, 'Roadmap', ['title', 'description'], 'targetDate'),
   roadmapTopic('RoadmapTopic', AppModule.career, 'Topic', ['title', 'notes'], 'sortOrder'),
   studySession('StudySession', AppModule.career, 'Study session', ['notes'], 'startUtc'),
+  client('Client', AppModule.dev, 'Client', ['name', 'companyName', 'email', 'phone', 'taxId', 'notes'], 'name'),
   project('Project', AppModule.career, 'Project', ['name', 'description', 'techStack', 'category', 'currentVersion'], 'updatedAtUtc'),
   projectEnvironment('ProjectEnvironment', AppModule.dev, 'Environment', ['name', 'url', 'branch', 'notes'], 'sortOrder'),
   projectMilestone('ProjectMilestone', AppModule.career, 'Project milestone', ['title'], 'dueDate'),
@@ -79,6 +80,10 @@ enum EntityType {
   /// Server-generated (read-only on the device).
   monitorResult('MonitorResult', AppModule.dev, 'Monitor check', ['error'], 'checkedAtUtc'),
   monitorIncident('MonitorIncident', AppModule.dev, 'Incident', ['reason'], 'startedAtUtc'),
+  quotation('Quotation', AppModule.dev, 'Quotation', ['number', 'title', 'terms'], 'issuedOn'),
+  invoice('Invoice', AppModule.dev, 'Invoice', ['number', 'notes'], 'issuedOn'),
+  billingLine('BillingLine', AppModule.dev, 'Line item', ['description'], 'sortOrder'),
+  paymentMilestone('PaymentMilestone', AppModule.dev, 'Payment milestone', ['title'], 'dueOn'),
   codeSnippet('CodeSnippet', AppModule.dev, 'Snippet', ['title', 'description', 'language', 'category', 'tags', 'usageExample'], 'title'),
   snippetFile('SnippetFile', AppModule.dev, 'Snippet file', ['fileName', 'content'], 'sortOrder'),
   snippetRevision('SnippetRevision', AppModule.dev, 'Snippet version', [], 'capturedAtUtc'),
@@ -94,7 +99,10 @@ enum EntityType {
   loan('Loan', AppModule.finance, 'Loan', ['name', 'counterparty', 'notes'], 'startDate'),
   loanPayment('LoanPayment', AppModule.finance, 'Loan payment', ['notes'], 'dueDate'),
   subscription('Subscription', AppModule.finance, 'Subscription', ['name', 'notes'], 'nextRenewalDate'),
-  transactionDraft('TransactionDraft', AppModule.finance, 'Payment draft', ['merchant'], 'occurredAtUtc');
+  transactionDraft('TransactionDraft', AppModule.finance, 'Payment draft', ['merchant'], 'occurredAtUtc'),
+
+  /// After accounts (a payment names the account it was received in).
+  invoicePayment('InvoicePayment', AppModule.dev, 'Invoice payment', ['method', 'reference'], 'receivedOn');
 
   const EntityType(this.typeName, this.module, this.label, this.searchFields, this.sortField);
 

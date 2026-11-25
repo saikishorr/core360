@@ -237,9 +237,7 @@ class _EnvironmentTile extends ConsumerWidget {
       }
       if (context.mounted) showSnack(context, 'Secrets saved on this device');
     }
-    for (final c in controllers.values) {
-      c.dispose();
-    }
+    disposeAfterDialog(controllers.values);
   }
 }
 

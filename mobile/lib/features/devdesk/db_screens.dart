@@ -134,7 +134,7 @@ class DatabaseScreen extends ConsumerWidget {
         ],
       ),
     );
-    controller.dispose();
+    disposeAfterDialog([controller]);
     if (sql == null || sql.trim().isEmpty) return;
     final report = await importSchema(ref.read(localStoreProvider), id, sql);
     if (!context.mounted) return;
