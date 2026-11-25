@@ -86,7 +86,9 @@ class _InsightCard extends ConsumerWidget {
                   context: context,
                   builder: (c) => AlertDialog(
                     title: const Text('Apply suggestion?'),
-                    content: Text('${insight.action!.label}.\n\nThis creates a new ${insight.action!.type.label.toLowerCase()}; you can edit or delete it later.'),
+                    content: Text(insight.action!.record['id'] != null
+                        ? '${insight.action!.label}.\n\nThis changes the existing ${insight.action!.type.label.toLowerCase()}; you can edit it again later.'
+                        : '${insight.action!.label}.\n\nThis creates a new ${insight.action!.type.label.toLowerCase()}; you can edit or delete it later.'),
                     actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Apply'))],
                   ),
                 );
