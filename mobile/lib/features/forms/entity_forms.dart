@@ -13,6 +13,8 @@ const taskStatuses = ['todo', 'inProgress', 'blocked', 'done', 'archived'];
 const recurrencePresets = {'FREQ=DAILY': 'Every day', 'FREQ=WEEKLY': 'Every week', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR': 'Every weekday', 'FREQ=MONTHLY': 'Every month', 'FREQ=YEARLY': 'Every year'};
 const applicationStages = ['saved', 'applied', 'shortlisted', 'interviewScheduled', 'interviewCompleted', 'offerReceived', 'accepted', 'rejected', 'withdrawn'];
 
+Json _planningDefaults() => {'sleepTargetMinutes': 480};
+
 String _today() => AppTime.isoDate(AppTime.today());
 
 String _nowUtc() => AppTime.isoUtc(AppTime.nowUtc());
@@ -38,6 +40,16 @@ String _hm(DateTime utc) {
 /// Editor definitions for every user-editable entity.
 final Map<EntityType, FormDefinition> entityForms = {
   // ------------------------------------------------------------------ LifeOS
+  EntityType.planningProfile: const FormDefinition(
+    title: 'planning settings',
+    defaults: _planningDefaults,
+    fields: [
+      IntSpec('sleepTargetMinutes', 'Sleep target per day', min: 180, max: 960, suffix: 'min', required: true,
+          helper: 'Used for sleep debt, the energy forecast and weekly capacity (480 = 8 h)'),
+      IntSpec('commuteMinutes', 'Commute per shift day (round trip)', min: 0, max: 600, suffix: 'min', helper: 'Used by the weekly capacity planner'),
+      TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
   EntityType.taskItem: FormDefinition(
     title: 'task',
     defaults: () => {'status': 'todo', 'priority': 'medium', 'kind': 'task', 'sortOrder': 0},

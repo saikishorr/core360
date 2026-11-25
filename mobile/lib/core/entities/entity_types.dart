@@ -8,6 +8,7 @@ enum EntityType {
   insight('Insight', AppModule.platform, 'Insight', ['title', 'explanation'], 'createdAtUtc'),
   signalDay('SignalDay', AppModule.platform, 'Signal day', [], 'date'),
 
+  planningProfile('PlanningProfile', AppModule.life, 'Planning profile', ['notes'], 'updatedAtUtc'),
   goal('Goal', AppModule.life, 'Goal', ['title', 'description'], 'targetDate'),
   goalMilestone('GoalMilestone', AppModule.life, 'Milestone', ['title'], 'dueDate'),
   shiftTemplate('ShiftTemplate', AppModule.life, 'Shift template', ['name'], 'startTime'),
