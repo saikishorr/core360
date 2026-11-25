@@ -24,7 +24,6 @@ enum EntityType {
   habitLog('HabitLog', AppModule.life, 'Habit log', ['note'], 'date'),
   healthRecord('HealthRecord', AppModule.life, 'Health record', ['notes'], 'date'),
   energyCheckIn('EnergyCheckIn', AppModule.life, 'Energy check-in', ['note'], 'atUtc'),
-  note('Note', AppModule.life, 'Note', ['title', 'content', 'tags', 'category'], 'entryDate'),
 
   company('Company', AppModule.career, 'Company', ['name', 'industry', 'location'], 'name'),
   employment('Employment', AppModule.career, 'Employment', ['companyName', 'role'], 'startDate'),
@@ -37,7 +36,8 @@ enum EntityType {
   learningRoadmap('LearningRoadmap', AppModule.career, 'Roadmap', ['title', 'description'], 'targetDate'),
   roadmapTopic('RoadmapTopic', AppModule.career, 'Topic', ['title', 'notes'], 'sortOrder'),
   studySession('StudySession', AppModule.career, 'Study session', ['notes'], 'startUtc'),
-  project('Project', AppModule.career, 'Project', ['name', 'description', 'techStack'], 'updatedAtUtc'),
+  project('Project', AppModule.career, 'Project', ['name', 'description', 'techStack', 'category', 'currentVersion'], 'updatedAtUtc'),
+  projectEnvironment('ProjectEnvironment', AppModule.dev, 'Environment', ['name', 'url', 'branch', 'notes'], 'sortOrder'),
   projectMilestone('ProjectMilestone', AppModule.career, 'Project milestone', ['title'], 'dueDate'),
   projectRelease('ProjectRelease', AppModule.career, 'Release', ['versionName', 'notes'], 'releasedOn'),
   workJournalEntry('WorkJournalEntry', AppModule.career, 'Work journal', ['title', 'details', 'tags'], 'date'),
@@ -54,6 +54,13 @@ enum EntityType {
   taskDependency('TaskDependency', AppModule.life, 'Dependency', [], 'createdAtUtc'),
   calendarEvent('CalendarEvent', AppModule.life, 'Event', ['title', 'description', 'location'], 'startUtc'),
   reminder('Reminder', AppModule.life, 'Reminder', ['title', 'notes'], 'remindAtUtc'),
+
+  note('Note', AppModule.life, 'Note', ['title', 'content', 'tags', 'category'], 'entryDate'),
+
+  devIssue('DevIssue', AppModule.dev, 'Bug', ['title', 'description', 'errorLog', 'rootCause', 'resolution', 'tags', 'affectedVersion', 'fixedVersion'], 'reportedAtUtc'),
+  codeSnippet('CodeSnippet', AppModule.dev, 'Snippet', ['title', 'description', 'language', 'category', 'tags', 'usageExample'], 'title'),
+  snippetFile('SnippetFile', AppModule.dev, 'Snippet file', ['fileName', 'content'], 'sortOrder'),
+  snippetRevision('SnippetRevision', AppModule.dev, 'Snippet version', [], 'capturedAtUtc'),
 
   financialAccount('FinancialAccount', AppModule.finance, 'Account', ['name', 'institution'], 'sortOrder'),
   financialCategory('FinancialCategory', AppModule.finance, 'Category', ['name'], 'name'),

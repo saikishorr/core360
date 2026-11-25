@@ -1,6 +1,6 @@
 # Progress – DevDesk (developer workspace, 4th Core360 module)
 
-Next step: P1.3 – device: entity types, parent fields, forms, devdesk.dart maths (same vectors), workflow normalisation in LocalStore.save, snippet-revision local hook, unit tests.
+Next step: P1.4 – device: navigation (Dev tab + centre quick add), DevDesk dashboard (counts, deadlines, bugs, releases, notes, quick actions, show/hide + order, project filter), routes.
 
 Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
 Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
@@ -27,7 +27,7 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 ### Phase 1 – Core DevDesk foundation
 - [x] P1.1 Server domain: Project extensions, `ProjectEnvironment`, TaskItem dev fields, `DevIssue`, `CodeSnippet`/`SnippetFile`/`SnippetRevision`, Note knowledge fields, `DevDeskMath` (workflow normalize, progress, bug stats, summary) + unit tests (shared vectors)
 - [x] P1.2 Server: registry, FKs/indexes, validators, hooks (issue timestamps, snippet revisions), migration `DevDeskFoundation`, `GET /devdesk/summary`, integration tests, regenerate initial_schema.sql
-- [ ] P1.3 Device: entity types, parent fields, forms, `devdesk.dart` maths (same vectors), workflow normalisation in `LocalStore.save`, snippet-revision local hook, unit tests
+- [x] P1.3 Device: entity types, parent fields, forms, `devdesk.dart` maths (same vectors), workflow normalisation in `LocalStore.save`, snippet-revision local hook, unit tests
 - [ ] P1.4 Device: navigation (Dev tab + centre quick add), DevDesk dashboard (counts, deadlines, bugs, releases, notes, quick actions, show/hide + order, project/status filter), routes
 - [ ] P1.5 Device: project workspace (Overview, Tasks Kanban/list/calendar, Bugs, Releases, Docs, Environments), bug tracker with statistics, widget tests
 - [ ] P1.6 Device: snippet library (syntax highlighting, copy, favourites, files, version history, filters) + knowledge base (Markdown, [[links]], backlinks, type filter), global search routing, widget tests
@@ -56,3 +56,4 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 ## Log
 - P1.1 ✅ Domain/DevDesk/DevDeskEntities.cs (ProjectEnvironment, DevIssue, CodeSnippet, SnippetFile, SnippetRevision, enums), Project/TaskItem/Note extensions, Common/DevDeskServices.cs (DevWorkflow, IssueRules, BugStats, DevDeskMath), DevDeskTests (16 vectors).
 - P1.2 ✅ Registry (+5 entities, notes moved after tasks so knowledge notes can reference projects), FKs + 2 indexes, DevDeskRules.cs (project/env/issue/snippet validators, SnippetRevisionHook), TaskItemValidator runs DevWorkflow.Normalize, DevDeskService + GET /devdesk/summary, migration DevDeskFoundation (applied to local PostgreSQL), DevDeskApiTests (2), initial_schema.sql regenerated. dotnet 77+44 green.
+- P1.3 ✅ AppModule.dev (teal), 5 entity types (+ note moved after tasks to match the registry), parent fields, forms (project type/priority/version/colour/goal, dev stage/acceptance/actual/release on tasks, knowledge fields on notes, environment, bug, snippet, file), core/domain/devdesk.dart (same vectors), snippets.dart (highlighter + languages), secrets.dart (secret scanner/masking), LocalStore.save applies DevWorkflow/IssueRules, snippet-revision local hook. flutter 117/117, analyze clean.

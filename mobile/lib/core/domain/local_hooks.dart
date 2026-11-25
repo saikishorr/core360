@@ -76,6 +76,17 @@ Future<void> runLocalHooks(LocalStore store, EntityType type, Json? previous, Js
       if (card == null || at == null) return;
       final today = AppTime.dateOnly(AppTime.local(at));
       await store.save(EntityType.reviewCard, Sm2.apply(card, Sm2.review(CardSchedule.of(card), saved.integer('grade'), today), today));
+    case EntityType.snippetFile:
+      // Version history: the previous content of a changed file is kept (server: SnippetRevisionHook).
+      final before = previous?.str('content') ?? '';
+      if (previous == null || before.isEmpty || before == saved.str('content')) return;
+      await store.save(EntityType.snippetRevision, {
+        'snippetId': previous['snippetId'],
+        'snippetFileId': saved['id'],
+        'fileName': previous.str('fileName'),
+        'content': before,
+        'capturedAtUtc': AppTime.isoUtc(AppTime.nowUtc()),
+      });
     default:
       break;
   }

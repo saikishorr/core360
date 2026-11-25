@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../domain/devdesk.dart';
 import '../domain/local_hooks.dart';
 import '../entities/entity_types.dart';
 import '../theme/tokens.dart';
@@ -39,6 +40,10 @@ const Map<EntityType, String> _parentField = {
   EntityType.mockTest: 'examId',
   EntityType.reviewCard: 'deckId',
   EntityType.cardReview: 'cardId',
+  EntityType.projectEnvironment: 'projectId',
+  EntityType.devIssue: 'projectId',
+  EntityType.snippetFile: 'snippetId',
+  EntityType.snippetRevision: 'snippetFileId',
 };
 
 final class SearchResult {
@@ -158,6 +163,9 @@ class LocalStore {
       data['updatedAtUtc'] = AppTime.isoUtc(now);
       data['version'] = existing?.version ?? 0;
       data['isDeleted'] = false;
+      // Same derivations as the server validators (TaskItemValidator, DevIssueValidator), so offline edits match.
+      if (type == EntityType.taskItem) DevWorkflow.apply(previous, data);
+      if (type == EntityType.devIssue) IssueRules.normalize(data, now);
 
       if (existing != null && existing.isDeleted) {
         // Restoring a deleted record: an unsent delete is simply cancelled.

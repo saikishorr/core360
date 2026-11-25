@@ -8,11 +8,13 @@ abstract final class AppColors {
   static const lifeBlue = Color(0xFF2563EB); // LifeOS – electric blue
   static const financeGreen = Color(0xFF059669); // FinTrack – emerald
   static const careerPurple = Color(0xFF7C3AED); // CareerOS – royal purple
+  static const devTeal = Color(0xFF0D9488); // DevDesk – teal
 
   // Dark-mode tints of module accents (higher luminance for contrast on dark surfaces)
   static const lifeBlueDark = Color(0xFF60A5FA);
   static const financeGreenDark = Color(0xFF34D399);
   static const careerPurpleDark = Color(0xFFA78BFA);
+  static const devTealDark = Color(0xFF2DD4BF);
 
   // Semantic
   static const success = Color(0xFF16A34A);
@@ -61,11 +63,12 @@ abstract final class Motion {
   static const curve = Curves.easeOutCubic;
 }
 
-/// The three product modules, each with its own accent colour.
+/// The four product modules, each with its own accent colour.
 enum AppModule {
   life('LifeOS', Icons.self_improvement_rounded),
   finance('FinTrack', Icons.account_balance_wallet_rounded),
   career('CareerOS', Icons.work_rounded),
+  dev('DevDesk', Icons.terminal_rounded),
   platform('Core360', Icons.hub_rounded);
 
   const AppModule(this.label, this.icon);
@@ -77,6 +80,7 @@ enum AppModule {
         AppModule.life => b == Brightness.dark ? AppColors.lifeBlueDark : AppColors.lifeBlue,
         AppModule.finance => b == Brightness.dark ? AppColors.financeGreenDark : AppColors.financeGreen,
         AppModule.career => b == Brightness.dark ? AppColors.careerPurpleDark : AppColors.careerPurple,
+        AppModule.dev => b == Brightness.dark ? AppColors.devTealDark : AppColors.devTeal,
         AppModule.platform => b == Brightness.dark ? const Color(0xFF93C5FD) : AppColors.navyLight,
       };
 
@@ -84,6 +88,7 @@ enum AppModule {
         'life' => AppModule.life,
         'finance' => AppModule.finance,
         'career' => AppModule.career,
+        'dev' => AppModule.dev,
         _ => AppModule.platform,
       };
 }

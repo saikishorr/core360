@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
+import '../../core/domain/devdesk.dart';
+import '../../core/domain/snippets.dart';
 import '../../core/domain/safe_to_spend.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/forms/form_engine.dart';
@@ -13,6 +15,8 @@ const priorities = ['none', 'low', 'medium', 'high', 'urgent'];
 const taskStatuses = ['todo', 'inProgress', 'blocked', 'done', 'archived'];
 const recurrencePresets = {'FREQ=DAILY': 'Every day', 'FREQ=WEEKLY': 'Every week', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR': 'Every weekday', 'FREQ=MONTHLY': 'Every month', 'FREQ=YEARLY': 'Every year'};
 const applicationStages = ['saved', 'applied', 'shortlisted', 'interviewScheduled', 'interviewCompleted', 'offerReceived', 'accepted', 'rejected', 'withdrawn'];
+
+bool _hasProject(Json d) => d['projectId'] != null;
 
 const _commitmentRef = RefSpec('commitmentId', 'Counts towards commitment (optional)', EntityType.commitment);
 
@@ -95,10 +99,15 @@ final Map<EntityType, FormDefinition> entityForms = {
       const EnumSpec('recurrenceRule', 'Repeat', ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', 'FREQ=MONTHLY', 'FREQ=YEARLY'], required: false, labels: recurrencePresets),
       const TextSpec('category', 'Category', hint: 'e.g. Home, Office, Health'),
       const TextSpec('tags', 'Tags', hint: 'comma separated'),
-      const EnumSpec('kind', 'Type', ['task', 'feature', 'bug', 'chore', 'study', 'interviewPrep']),
+      const EnumSpec('kind', 'Type', ['task', 'feature', 'bug', 'chore', 'study', 'interviewPrep', 'epic', 'userStory', 'improvement', 'techDebt'],
+          labels: {'interviewPrep': 'Interview prep', 'userStory': 'User story', 'techDebt': 'Technical debt'}),
       RefSpec('parentTaskId', 'Parent task (makes this a subtask)', EntityType.taskItem, filter: (r, _) => TaskCalc.isOpen(r)),
       const RefSpec('goalId', 'Goal', EntityType.goal),
       const RefSpec('projectId', 'Project', EntityType.project),
+      const EnumSpec('devStage', 'Workflow stage', devStages, required: false, labels: devStageLabels, visibleWhen: _hasProject, helper: 'Backlog → Planned → In progress → Code review → Testing → Completed'),
+      const TextSpec('acceptanceCriteria', 'Acceptance criteria', lines: 4, maxLength: 20000, visibleWhen: _hasProject),
+      const IntSpec('actualMinutes', 'Actual time', min: 0, max: 1000000, suffix: 'min', visibleWhen: _hasProject),
+      RefSpec('releaseId', 'Ships in release', EntityType.projectRelease, visibleWhen: _hasProject, filter: (r, form) => r['projectId'] == form['projectId'], display: (r) => r.str('versionName')),
       _commitmentRef,
     ],
   ),
@@ -302,11 +311,18 @@ final Map<EntityType, FormDefinition> entityForms = {
   EntityType.note: FormDefinition(
     title: 'note',
     defaults: () => {'kind': 'note', 'entryDate': _today(), 'isFavorite': false, 'content': ''},
-    validate: (d) => (d.str('title').trim().isEmpty && d.str('content').trim().isEmpty) ? {'content': 'Write something first'} : {},
+    validate: (d) => (d.str('title').trim().isEmpty && d.str('content').trim().isEmpty)
+        ? {'content': 'Write something first'}
+        : d['kind'] == 'knowledge' && d.str('title').trim().isEmpty
+            ? {'title': 'Knowledge entries need a title so they can be linked'}
+            : {},
     fields: [
-      const EnumSpec('kind', 'Type', ['note', 'journal']),
+      const EnumSpec('kind', 'Type', ['note', 'journal', 'knowledge'], labels: {'knowledge': 'Knowledge base'}),
+      EnumSpec('knowledgeType', 'Knowledge type', knowledgeTypes, required: false, labels: knowledgeTypeLabels, visibleWhen: (d) => d['kind'] == 'knowledge'),
       const TextSpec('title', 'Title', maxLength: 200),
-      const TextSpec('content', 'Content (Markdown supported)', lines: 12),
+      const TextSpec('content', 'Content (Markdown supported)', lines: 12, maxLength: 200000, helper: 'Code blocks with ```lang, links to other notes with [[Note title]]'),
+      RefSpec('projectId', 'Project', EntityType.project, visibleWhen: (d) => d['kind'] == 'knowledge'),
+      TextSpec('sourceUrl', 'Source link', keyboard: TextInputType.url, maxLength: 2000, visibleWhen: (d) => d['kind'] == 'knowledge'),
       const DateSpec('entryDate', 'Date', required: true),
       SliderSpec('mood', 'Mood (1-5)', min: 1, max: 5, visibleWhen: (d) => d['kind'] == 'journal'),
       const TextSpec('category', 'Category'),
@@ -722,16 +738,31 @@ final Map<EntityType, FormDefinition> entityForms = {
   ),
   EntityType.project: FormDefinition(
     title: 'project',
-    defaults: () => {'status': 'planning', 'startDate': _today()},
+    defaults: () => {'status': 'planning', 'startDate': _today(), 'projectType': 'other', 'priority': 'medium'},
+    validate: (d) {
+      final s = d.date('startDate'), t = d.date('targetDate');
+      return {
+        if (s != null && t != null && t.isBefore(s)) 'targetDate': 'Target date must be on or after the start date',
+        if (d.strOrNull('colorHex') != null && !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(d.str('colorHex'))) 'colorHex': 'Use a colour like #0D9488',
+        for (final k in const ['repositoryUrl', 'deploymentUrl'])
+          if (d.strOrNull(k) != null && !RegExp(r'^https?://', caseSensitive: false).hasMatch(d.str(k))) k: 'Must start with http:// or https://',
+      };
+    },
     fields: const [
       TextSpec('name', 'Project', required: true),
       TextSpec('description', 'Description', lines: 3),
-      EnumSpec('status', 'Status', ['idea', 'planning', 'active', 'onHold', 'completed', 'archived']),
+      EnumSpec('projectType', 'Type', projectTypes, labels: projectTypeLabels),
+      TextSpec('category', 'Category', hint: 'Personal, Client, Learning…'),
+      EnumSpec('status', 'Status', ['idea', 'planning', 'active', 'onHold', 'completed', 'archived'], labels: {'onHold': 'Paused'}),
+      EnumSpec('priority', 'Priority', priorities),
       TextSpec('techStack', 'Tech stack', hint: 'Flutter, ASP.NET Core, PostgreSQL'),
+      TextSpec('currentVersion', 'Current version', hint: '1.4.2'),
       TextSpec('repositoryUrl', 'Repository URL', keyboard: TextInputType.url),
-      TextSpec('deploymentUrl', 'Deployment URL', keyboard: TextInputType.url),
+      TextSpec('deploymentUrl', 'Live URL', keyboard: TextInputType.url),
       DateSpec('startDate', 'Start'),
-      DateSpec('targetDate', 'Target date'),
+      DateSpec('targetDate', 'Target completion'),
+      TextSpec('colorHex', 'Card colour', hint: '#0D9488'),
+      RefSpec('goalId', 'Contributes to goal', EntityType.goal),
       TextSpec('requirements', 'Features & requirements', lines: 6),
       TextSpec('developmentNotes', 'Development notes', lines: 6),
     ],
@@ -744,6 +775,69 @@ final Map<EntityType, FormDefinition> entityForms = {
     title: 'release',
     defaults: () => {'releasedOn': _today()},
     fields: const [RefSpec('projectId', 'Project', EntityType.project, required: true), TextSpec('versionName', 'Version', required: true, hint: 'v1.2.0'), DateSpec('releasedOn', 'Released on', required: true), TextSpec('notes', 'Release notes', lines: 5)],
+  ),
+  EntityType.projectEnvironment: FormDefinition(
+    title: 'environment',
+    defaults: () => {'kind': 'development', 'sortOrder': 0},
+    validate: (d) => d.strOrNull('url') != null && !RegExp(r'^https?://', caseSensitive: false).hasMatch(d.str('url')) ? {'url': 'Must start with http:// or https://'} : {},
+    fields: const [
+      RefSpec('projectId', 'Project', EntityType.project, required: true),
+      TextSpec('name', 'Name', required: true, hint: 'Production, Staging…'),
+      EnumSpec('kind', 'Kind', ['development', 'testing', 'staging', 'production']),
+      TextSpec('url', 'URL', keyboard: TextInputType.url),
+      TextSpec('branch', 'Branch', hint: 'main'),
+      TextSpec('notes', 'Notes (no passwords or keys)', lines: 3),
+    ],
+  ),
+  EntityType.devIssue: FormDefinition(
+    title: 'bug',
+    defaults: () => {'status': 'open', 'severity': 'medium', 'priority': 'medium'},
+    fields: [
+      const RefSpec('projectId', 'Project', EntityType.project, required: true),
+      const TextSpec('title', 'Title', required: true, maxLength: 200),
+      const TextSpec('description', 'Description', lines: 3),
+      const EnumSpec('severity', 'Severity', issueSeverities),
+      const EnumSpec('priority', 'Priority', priorities),
+      const EnumSpec('status', 'Status', issueStatuses, labels: {'inProgress': 'In progress'}),
+      RefSpec('environmentId', 'Environment', EntityType.projectEnvironment, filter: (r, form) => r['projectId'] == form['projectId']),
+      const TextSpec('environmentText', 'Environment details', hint: 'Android 14 · Pixel 7 · staging'),
+      const TextSpec('affectedVersion', 'Affected version'),
+      const TextSpec('stepsToReproduce', 'Steps to reproduce', lines: 5, maxLength: 20000),
+      const TextSpec('expectedBehavior', 'Expected behaviour', lines: 3, maxLength: 20000),
+      const TextSpec('actualBehavior', 'Actual behaviour', lines: 3, maxLength: 20000),
+      const TextSpec('errorLog', 'Error log (remove tokens and passwords)', lines: 6, maxLength: 100000),
+      TextSpec('rootCause', 'Root cause', lines: 3, maxLength: 20000, visibleWhen: (d) => !IssueRules.isOpen(d['status'] as String?) || d.strOrNull('rootCause') != null),
+      TextSpec('resolution', 'Resolution', lines: 3, maxLength: 20000, visibleWhen: (d) => !IssueRules.isOpen(d['status'] as String?) || d.strOrNull('resolution') != null),
+      const TextSpec('fixedVersion', 'Fixed in version'),
+      RefSpec('fixedInReleaseId', 'Fixed in release', EntityType.projectRelease, filter: (r, form) => r['projectId'] == form['projectId'], display: (r) => r.str('versionName')),
+      const TextSpec('relatedRefs', 'Related commits / pull requests', lines: 2, maxLength: 4000, hint: 'one per line'),
+      RefSpec('taskItemId', 'Planner task', EntityType.taskItem, filter: (r, form) => r['projectId'] == form['projectId']),
+      const TextSpec('tags', 'Tags', hint: 'comma separated'),
+    ],
+  ),
+  EntityType.codeSnippet: FormDefinition(
+    title: 'snippet',
+    defaults: () => {'language': 'csharp', 'isFavorite': false},
+    fields: const [
+      TextSpec('title', 'Title', required: true, maxLength: 200),
+      TextSpec('description', 'Description', lines: 2),
+      EnumSpec('language', 'Language', snippetLanguages, labels: snippetLanguageLabels),
+      TextSpec('category', 'Category', hint: 'Auth, Data access, Deployment…'),
+      TextSpec('tags', 'Tags', hint: 'comma separated'),
+      TextSpec('usageExample', 'Usage example', lines: 4, maxLength: 20000),
+      RefSpec('projectId', 'Related project', EntityType.project),
+      BoolSpec('isFavorite', 'Favourite'),
+    ],
+  ),
+  EntityType.snippetFile: FormDefinition(
+    title: 'file',
+    defaults: () => {'sortOrder': 0, 'content': ''},
+    fields: const [
+      RefSpec('snippetId', 'Snippet', EntityType.codeSnippet, required: true),
+      TextSpec('fileName', 'File name', required: true, hint: 'Retry.cs'),
+      EnumSpec('language', 'Language (if different)', snippetLanguages, required: false, labels: snippetLanguageLabels),
+      TextSpec('content', 'Code', lines: 16, maxLength: 200000, helper: 'Stored as text only – never run. Keep secrets out.'),
+    ],
   ),
   EntityType.workJournalEntry: FormDefinition(
     title: 'journal entry',
