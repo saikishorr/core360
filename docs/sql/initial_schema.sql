@@ -3786,5 +3786,229 @@ BEGIN
     VALUES ('20261125084122_ApiWorkspace', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE TABLE database_instances (
+        "Id" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "ProjectId" uuid,
+        "Engine" character varying(40) NOT NULL,
+        "EngineVersion" character varying(500),
+        "EnvironmentKind" character varying(40) NOT NULL,
+        "Host" character varying(500),
+        "Description" character varying(20000),
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_database_instances" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_database_instances_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_database_instances_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE TABLE db_change_records (
+        "Id" uuid NOT NULL,
+        "DatabaseId" uuid NOT NULL,
+        "Kind" character varying(40) NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "Status" character varying(40) NOT NULL,
+        "OccurredAtUtc" timestamp with time zone NOT NULL,
+        "Location" character varying(500),
+        "SizeBytes" bigint,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_db_change_records" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_db_change_records_database_instances_DatabaseId" FOREIGN KEY ("DatabaseId") REFERENCES database_instances ("Id"),
+        CONSTRAINT "FK_db_change_records_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE TABLE db_tables (
+        "Id" uuid NOT NULL,
+        "DatabaseId" uuid NOT NULL,
+        "SchemaName" character varying(500),
+        "Name" character varying(500) NOT NULL,
+        "Description" character varying(20000),
+        "SortOrder" double precision NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_db_tables" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_db_tables_database_instances_DatabaseId" FOREIGN KEY ("DatabaseId") REFERENCES database_instances ("Id"),
+        CONSTRAINT "FK_db_tables_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE TABLE saved_queries (
+        "Id" uuid NOT NULL,
+        "Title" character varying(500) NOT NULL,
+        "DatabaseId" uuid,
+        "ProjectId" uuid,
+        "Kind" character varying(40) NOT NULL,
+        "Sql" character varying(200000) NOT NULL,
+        "Description" character varying(20000),
+        "Tags" character varying(1000),
+        "IsFavorite" boolean NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_saved_queries" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_saved_queries_database_instances_DatabaseId" FOREIGN KEY ("DatabaseId") REFERENCES database_instances ("Id"),
+        CONSTRAINT "FK_saved_queries_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_saved_queries_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE TABLE db_columns (
+        "Id" uuid NOT NULL,
+        "TableId" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "DataType" character varying(500) NOT NULL,
+        "IsNullable" boolean NOT NULL,
+        "IsPrimaryKey" boolean NOT NULL,
+        "IsUnique" boolean NOT NULL,
+        "DefaultValue" character varying(500),
+        "ReferencesTableId" uuid,
+        "ReferencesColumn" character varying(500),
+        "Description" character varying(20000),
+        "SortOrder" double precision NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_db_columns" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_db_columns_db_tables_ReferencesTableId" FOREIGN KEY ("ReferencesTableId") REFERENCES db_tables ("Id"),
+        CONSTRAINT "FK_db_columns_db_tables_TableId" FOREIGN KEY ("TableId") REFERENCES db_tables ("Id"),
+        CONSTRAINT "FK_db_columns_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_database_instances_ProjectId" ON database_instances ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_database_instances_UserId_UpdatedAtUtc" ON database_instances ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_db_change_records_DatabaseId" ON db_change_records ("DatabaseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_db_change_records_UserId_UpdatedAtUtc" ON db_change_records ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_db_columns_ReferencesTableId" ON db_columns ("ReferencesTableId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_db_columns_TableId" ON db_columns ("TableId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_db_columns_UserId_UpdatedAtUtc" ON db_columns ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_db_tables_DatabaseId" ON db_tables ("DatabaseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_db_tables_UserId_UpdatedAtUtc" ON db_tables ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_saved_queries_DatabaseId" ON saved_queries ("DatabaseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_saved_queries_ProjectId" ON saved_queries ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    CREATE INDEX "IX_saved_queries_UserId_UpdatedAtUtc" ON saved_queries ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085133_DatabaseDocs') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125085133_DatabaseDocs', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

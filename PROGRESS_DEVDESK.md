@@ -1,6 +1,6 @@
 # Progress – DevDesk (developer workspace, 4th Core360 module)
 
-Next step: P3.2 – database documentation (inventory: engine/version/environment; schema docs: tables, columns, relationships, constraints; saved SQL queries – stored text, never executed; stored procedures; migration history; backup records). Split server/device.
+Next step: P3.2b – database documentation on the device (inventory, schema browser, saved queries, change/backup log, CREATE TABLE importer, Markdown export).
 
 Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
 Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
@@ -46,7 +46,8 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 ### Phase 3 – Technical workspace
 - [x] P3.1a API workspace (server): `ApiCollection`, `ApiEnvironment` (variables; secret values never stored – only their names), `ApiRequest` + validators, migration `ApiWorkspace`, integration tests, schema SQL
 - [x] P3.1b API workspace (device): variable substitution + secret masking, secrets in secure storage, request runner (dio; never automatic; confirm non-GET and production), device-only run history with masked values, Postman v2.1 import/export without secret values, screens, tests
-- [ ] P3.2 Database documentation (inventory, schema/tables/columns, saved queries – never executed)
+- [x] P3.2a Database documentation (server): `DatabaseInstance`, `DbTable`, `DbColumn`, `SavedQuery`, `DbChangeRecord` (migrations, backups, restores) + validators (no credentials in host, references inside the same database), migration `DatabaseDocs`, integration tests, schema SQL
+- [ ] P3.2b Database documentation (device): screens (inventory, schema browser with relationships, saved queries with highlighting – never executed, change/backup log), CREATE TABLE importer, Markdown export, tests
 - [ ] P3.3 Infrastructure (domains, servers, SSL, DNS, plans, renewals → FinTrack subscriptions, backup schedules; no passwords/keys in fields)
 - [ ] P3.4 Website/API monitoring (server-side scheduled checks, thresholds, incidents, notifications; no simulated results)
 
@@ -74,3 +75,4 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - P2.5 ✅ core/domain/dev_analytics.dart (per-project progress/done/pending/bugs/tracked, severity totals, median fix time, estimate accuracy, releases and minutes per month with null for no data, tech debt, monthly achievements), analytics_screen.dart (/dev/analytics, project filter), links from the dashboard and project overview, CHANGELOG. dev_analytics_test (2). flutter 145/145, analyze clean. P2.4 paused: needs a GitHub client id.
 - P3.1a ✅ ApiCollection (auth type + variable reference), ApiEnvironment (non-secret variables, secret names only), ApiRequest (method, endpoint template, headers, query, body/body type, auth override, folder) – named Endpoint because the generic writer validates any *Url property as a plain URL; validators (methods, body types, http(s) or {{variable}} endpoints, auth values must be variable references, secret variables must have no stored value); migration ApiWorkspace applied locally; ApiWorkspaceTests. dotnet 104+48.
 - P3.1b ✅ core/domain/api_workspace.dart (variables, substitution, resolveRequest with bearer/basic/apiKey + query + json/text/form, maskSecrets incl. base64/url-encoded, maskHeaders, prettyBody, ApiSecrets on SecureStore, Postman v2 import/export without secret values), core/network/api_runner.dart (separate Dio, explicit send only, masked device-only history trimmed to 30 per request), ApiCollection/ApiEnvironment/ApiRequest/ApiRequestRun types (run is device-only), forms (auth value must be a variable, no secret values in variables), api_screens.dart (collections, Postman import/export, environments with keystore secret editor, request runner with confirmation for non-GET/production, response view, history), hub tile, search; docs + SECURITY. api_workspace_test (5). flutter 150/150, analyze clean.
+- P3.2a ✅ DatabaseInstance (engine, version, environment, host without credentials), DbTable, DbColumn (type, null/PK/unique, default, FK to a table of the same database), SavedQuery (kinds, never executed), DbChangeRecord (migration/backup/restore, status, location without credentials, size); validators; migration DatabaseDocs applied locally; DatabaseDocsTests. dotnet 104+49.

@@ -192,6 +192,76 @@ public sealed class ApiRequestValidator : IEntityValidator<ApiRequest>
     }
 }
 
+public sealed class DatabaseInstanceValidator : IEntityValidator<DatabaseInstance>
+{
+    public Task ValidateAsync(DatabaseInstance e, DatabaseInstance? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "A database needs a name.");
+        ctx.Errors.When(DbChecks.HasCredentials(e.Host), nameof(e.Host), "Remove the user name / password – only the host is documented here.");
+        return Task.CompletedTask;
+    }
+}
+
+internal static class DbChecks
+{
+    /// <summary>"user:pass@host", "Password=…" or "pwd=…" style values.</summary>
+    public static bool HasCredentials(string? value) =>
+        value is not null && (System.Text.RegularExpressions.Regex.IsMatch(value, @"[^\s/@:]+:[^\s/@]+@") || System.Text.RegularExpressions.Regex.IsMatch(value, @"(?i)\b(password|pwd|passwd)\s*="));
+}
+
+public sealed class DbTableValidator : IEntityValidator<DbTable>
+{
+    public Task ValidateAsync(DbTable e, DbTable? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "A table needs a name.");
+        ctx.Errors.When(previous is not null && previous.DatabaseId != e.DatabaseId, nameof(e.DatabaseId), "A table cannot move to another database.");
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class DbColumnValidator : IEntityValidator<DbColumn>
+{
+    public async Task ValidateAsync(DbColumn e, DbColumn? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "A column needs a name.");
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.DataType), nameof(e.DataType), "A column needs a data type.");
+        if (e.IsPrimaryKey)
+        {
+            e.IsNullable = false;
+        }
+
+        if (e.ReferencesTableId is { } refId)
+        {
+            var dbs = await ctx.Db.Set<DbTable>().AsNoTracking().Where(t => t.Id == refId || t.Id == e.TableId).Select(t => new { t.Id, t.DatabaseId }).ToListAsync(ct);
+            var own = dbs.FirstOrDefault(t => t.Id == e.TableId)?.DatabaseId;
+            var target = dbs.FirstOrDefault(t => t.Id == refId)?.DatabaseId;
+            ctx.Errors.When(own is not null && target is not null && own != target, nameof(e.ReferencesTableId), "A foreign key must point to a table of the same database.");
+        }
+    }
+}
+
+public sealed class SavedQueryValidator : IEntityValidator<SavedQuery>
+{
+    public Task ValidateAsync(SavedQuery e, SavedQuery? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Title), nameof(e.Title), "A query needs a title.");
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Sql), nameof(e.Sql), "Write the SQL first.");
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class DbChangeRecordValidator : IEntityValidator<DbChangeRecord>
+{
+    public Task ValidateAsync(DbChangeRecord e, DbChangeRecord? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "Give the record a name.");
+        ctx.Errors.When(e.OccurredAtUtc == default, nameof(e.OccurredAtUtc), "A date is required.");
+        ctx.Errors.When(e.SizeBytes is < 0, nameof(e.SizeBytes), "Size cannot be negative.");
+        ctx.Errors.When(DbChecks.HasCredentials(e.Location), nameof(e.Location), "Remove credentials from the location.");
+        return Task.CompletedTask;
+    }
+}
+
 public sealed class CodeSnippetValidator : IEntityValidator<CodeSnippet>
 {
     public Task ValidateAsync(CodeSnippet e, CodeSnippet? previous, WriteContext ctx, CancellationToken ct)

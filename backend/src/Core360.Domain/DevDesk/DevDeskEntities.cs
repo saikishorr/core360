@@ -185,6 +185,115 @@ public sealed class ApiRequest : UserOwnedEntity
     public double SortOrder { get; set; }
 }
 
+public enum DatabaseEngine { PostgreSql, MySql, MariaDb, SqlServer, Sqlite, Oracle, MongoDb, Redis, Other }
+
+/// <summary>A documented database. Documentation only – Core360 never connects to it; no credentials are stored.</summary>
+public sealed class DatabaseInstance : UserOwnedEntity
+{
+    public string Name { get; set; } = string.Empty;
+
+    public Guid? ProjectId { get; set; }
+
+    public DatabaseEngine Engine { get; set; }
+
+    public string? EngineVersion { get; set; }
+
+    public EnvironmentKind EnvironmentKind { get; set; } = EnvironmentKind.Development;
+
+    /// <summary>Host / server name for reference (never a connection string with credentials).</summary>
+    public string? Host { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Notes { get; set; }
+}
+
+public sealed class DbTable : UserOwnedEntity
+{
+    public Guid DatabaseId { get; set; }
+
+    public string? SchemaName { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
+
+    public double SortOrder { get; set; }
+}
+
+public sealed class DbColumn : UserOwnedEntity
+{
+    public Guid TableId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string DataType { get; set; } = string.Empty;
+
+    public bool IsNullable { get; set; } = true;
+
+    public bool IsPrimaryKey { get; set; }
+
+    public bool IsUnique { get; set; }
+
+    public string? DefaultValue { get; set; }
+
+    /// <summary>Foreign key target (a table of the same database) and column name.</summary>
+    public Guid? ReferencesTableId { get; set; }
+
+    public string? ReferencesColumn { get; set; }
+
+    public string? Description { get; set; }
+
+    public double SortOrder { get; set; }
+}
+
+public enum SavedQueryKind { Query, View, Procedure, Function, Trigger, Migration, Script }
+
+/// <summary>Saved SQL – stored text only. Core360 never executes it.</summary>
+public sealed class SavedQuery : UserOwnedEntity
+{
+    public string Title { get; set; } = string.Empty;
+
+    public Guid? DatabaseId { get; set; }
+
+    public Guid? ProjectId { get; set; }
+
+    public SavedQueryKind Kind { get; set; }
+
+    public string Sql { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
+
+    public string? Tags { get; set; }
+
+    public bool IsFavorite { get; set; }
+}
+
+public enum DbChangeKind { Migration, Backup, Restore }
+
+public enum DbChangeStatus { Planned, Succeeded, Failed }
+
+/// <summary>Migration history and backup/restore records of a database.</summary>
+public sealed class DbChangeRecord : UserOwnedEntity
+{
+    public Guid DatabaseId { get; set; }
+
+    public DbChangeKind Kind { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public DbChangeStatus Status { get; set; } = DbChangeStatus.Succeeded;
+
+    public DateTime OccurredAtUtc { get; set; }
+
+    /// <summary>Where a backup is kept (path or bucket – never credentials).</summary>
+    public string? Location { get; set; }
+
+    public long? SizeBytes { get; set; }
+
+    public string? Notes { get; set; }
+}
+
 public enum IssueSeverity { Low, Medium, High, Critical }
 
 public enum IssueStatus { Open, Investigating, InProgress, Resolved, Verified, Reopened, Closed }
