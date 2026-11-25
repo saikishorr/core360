@@ -217,6 +217,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<SalaryRecord, Employment>(b, x => x.EmploymentId);
         Fk<Certification, Document>(b, x => x.DocumentId);
         Fk<Certification, Skill>(b, x => x.SkillId);
+        Fk<Exam, LearningRoadmap>(b, x => x.RoadmapId);
+        Fk<SyllabusTopic, Exam>(b, x => x.ExamId);
+        Fk<SyllabusTopic, SyllabusTopic>(b, x => x.ParentTopicId);
+        Fk<MockTest, Exam>(b, x => x.ExamId);
+        Fk<ReviewDeck, Exam>(b, x => x.ExamId);
+        Fk<ReviewDeck, Skill>(b, x => x.SkillId);
+        Fk<ReviewDeck, LearningRoadmap>(b, x => x.RoadmapId);
+        Fk<ReviewDeck, JobApplication>(b, x => x.JobApplicationId);
+        Fk<ReviewCard, ReviewDeck>(b, x => x.DeckId);
+        Fk<ReviewCard, SyllabusTopic>(b, x => x.SyllabusTopicId);
+        Fk<CardReview, ReviewCard>(b, x => x.CardId);
+        Fk<CardReview, ReviewDeck>(b, x => x.DeckId);
+        Fk<CardReview, SyllabusTopic>(b, x => x.SyllabusTopicId);
 
         // Query-shaped indexes.
         b.Entity<Transaction>().HasIndex(t => new { t.UserId, t.OccurredAtUtc });
@@ -233,6 +246,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         b.Entity<TransactionDraft>().HasIndex(x => new { x.UserId, x.Status, x.OccurredAtUtc });
         b.Entity<SignalDay>().HasIndex(x => new { x.UserId, x.Date }).IsUnique().HasFilter("\"IsDeleted\" = FALSE");
         b.Entity<JobApplication>().HasIndex(a => new { a.UserId, a.Stage });
+        b.Entity<ReviewCard>().HasIndex(c => new { c.UserId, c.DueDate });
+        b.Entity<CardReview>().HasIndex(r => new { r.UserId, r.ReviewedAtUtc });
         b.Entity<Interview>().HasIndex(i => new { i.UserId, i.ScheduledAtUtc });
         b.Entity<Insight>().HasIndex(i => new { i.UserId, i.DedupeKey }).IsUnique();
         b.Entity<Notification>().HasIndex(n => new { n.UserId, n.ScheduledAtUtc });

@@ -66,6 +66,12 @@ public static class EntityRegistry
         new("project-releases", typeof(ProjectRelease), "career", ["VersionName", "Notes"]),
         new("work-journal", typeof(WorkJournalEntry), "career", ["Title", "Details", "Tags"]),
         new("certifications", typeof(Certification), "career", ["Name", "IssuingOrganization"]),
+        new("exams", typeof(Exam), "career", ["Name", "Notes"]),
+        new("syllabus-topics", typeof(SyllabusTopic), "career", ["Title", "Notes"]),
+        new("mock-tests", typeof(MockTest), "career", ["WeakTopics", "Notes"]),
+        new("review-decks", typeof(ReviewDeck), "career", ["Name", "Description"]),
+        new("review-cards", typeof(ReviewCard), "career", ["Topic", "Question", "Answer", "Tags"]),
+        new("card-reviews", typeof(CardReview), "career", []),
 
         // LifeOS tasks and calendar
         new("tasks", typeof(TaskItem), "life", ["Title", "Description", "Tags", "Category"]),
