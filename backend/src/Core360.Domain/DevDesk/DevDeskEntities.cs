@@ -33,6 +33,51 @@ public sealed class ProjectEnvironment : UserOwnedEntity
     public double SortOrder { get; set; }
 }
 
+public enum DeploymentStatus { Planned, InProgress, Succeeded, Failed, RolledBack, Cancelled }
+
+/// <summary>
+/// A deployment of a project version to an environment. Tracking only – Core360 never runs deployments. Checklists are
+/// Markdown task lists ("- [ ] item" / "- [x] item").
+/// </summary>
+public sealed class Deployment : UserOwnedEntity
+{
+    public Guid ProjectId { get; set; }
+
+    public Guid? ReleaseId { get; set; }
+
+    public Guid? EnvironmentId { get; set; }
+
+    public EnvironmentKind EnvironmentKind { get; set; } = EnvironmentKind.Production;
+
+    public string VersionName { get; set; } = string.Empty;
+
+    public string? Branch { get; set; }
+
+    public string? CommitRef { get; set; }
+
+    public DeploymentStatus Status { get; set; }
+
+    public DateTime? ScheduledAtUtc { get; set; }
+
+    /// <summary>When the deployment started (stamped when it leaves Planned).</summary>
+    public DateTime? DeployedAtUtc { get; set; }
+
+    /// <summary>When it finished (succeeded, failed or rolled back).</summary>
+    public DateTime? FinishedAtUtc { get; set; }
+
+    public string? ReleaseNotes { get; set; }
+
+    public string? MigrationChecklist { get; set; }
+
+    public string? PreDeployChecklist { get; set; }
+
+    public string? PostDeployChecklist { get; set; }
+
+    public string? RollbackInstructions { get; set; }
+
+    public string? Notes { get; set; }
+}
+
 public enum IssueSeverity { Low, Medium, High, Critical }
 
 public enum IssueStatus { Open, Investigating, InProgress, Resolved, Verified, Reopened, Closed }

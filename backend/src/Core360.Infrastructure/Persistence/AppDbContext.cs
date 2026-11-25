@@ -55,6 +55,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         ["RelatedRefs"] = 4_000,
         ["UsageExample"] = 20_000,
         ["Changelog"] = 50_000,
+        ["ReleaseNotes"] = 20_000,
+        ["MigrationChecklist"] = 4_000,
+        ["PreDeployChecklist"] = 4_000,
+        ["PostDeployChecklist"] = 4_000,
+        ["RollbackInstructions"] = 20_000,
         ["BreakingChanges"] = 4_000,
         ["KnownIssues"] = 4_000,
     };
@@ -254,6 +259,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<DevIssue, ProjectEnvironment>(b, x => x.EnvironmentId);
         Fk<DevIssue, ProjectRelease>(b, x => x.FixedInReleaseId);
         Fk<DevIssue, TaskItem>(b, x => x.TaskItemId);
+        Fk<Deployment, Project>(b, x => x.ProjectId);
+        Fk<Deployment, ProjectRelease>(b, x => x.ReleaseId);
+        Fk<Deployment, ProjectEnvironment>(b, x => x.EnvironmentId);
         Fk<CodeSnippet, Project>(b, x => x.ProjectId);
         Fk<SnippetFile, CodeSnippet>(b, x => x.SnippetId);
         Fk<SnippetRevision, CodeSnippet>(b, x => x.SnippetId);
@@ -271,6 +279,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         b.Entity<EnergyCheckIn>().HasIndex(x => new { x.UserId, x.AtUtc });
         b.Entity<RoutineLog>().HasIndex(x => new { x.UserId, x.Date });
         b.Entity<DayCloseOut>().HasIndex(x => new { x.UserId, x.Date });
+        b.Entity<Deployment>().HasIndex(x => new { x.UserId, x.ProjectId, x.ScheduledAtUtc });
         b.Entity<DevIssue>().HasIndex(x => new { x.UserId, x.ProjectId, x.Status });
         b.Entity<TaskItem>().HasIndex(t => new { t.UserId, t.ProjectId, t.DevStage });
         b.Entity<TransactionDraft>().HasIndex(x => new { x.UserId, x.Status, x.OccurredAtUtc });

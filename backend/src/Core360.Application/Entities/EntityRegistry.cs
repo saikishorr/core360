@@ -86,6 +86,7 @@ public static class EntityRegistry
 
         // DevDesk (after tasks: an issue can link the planner task that works on it)
         new("dev-issues", typeof(DevIssue), "dev", ["Title", "Description", "ErrorLog", "RootCause", "Resolution", "Tags", "AffectedVersion", "FixedVersion"]),
+        new("deployments", typeof(Deployment), "dev", ["VersionName", "Branch", "CommitRef", "ReleaseNotes", "Notes"]),
         new("snippets", typeof(CodeSnippet), "dev", ["Title", "Description", "Language", "Category", "Tags", "UsageExample"]),
         new("snippet-files", typeof(SnippetFile), "dev", ["FileName", "Content"]),
         new("snippet-revisions", typeof(SnippetRevision), "dev", []),

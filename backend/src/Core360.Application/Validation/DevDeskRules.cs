@@ -66,6 +66,32 @@ public sealed class DevIssueValidator : IEntityValidator<DevIssue>
     }
 }
 
+public sealed class DeploymentValidator : IEntityValidator<Deployment>
+{
+    public async Task ValidateAsync(Deployment e, Deployment? previous, WriteContext ctx, CancellationToken ct)
+    {
+        var err = ctx.Errors;
+        err.When(string.IsNullOrWhiteSpace(e.VersionName), nameof(e.VersionName), "A deployment needs a version.");
+        err.When(e.CommitRef is { Length: > 100 }, nameof(e.CommitRef), "Commit reference is too long.");
+        DeploymentRules.Normalize(e, ctx.NowUtc);
+        if (e.EnvironmentId is { } envId)
+        {
+            var env = await ctx.Db.Set<ProjectEnvironment>().AsNoTracking().Where(x => x.Id == envId).Select(x => new { x.ProjectId, x.Kind }).FirstOrDefaultAsync(ct);
+            err.When(env is not null && env.ProjectId != e.ProjectId, nameof(e.EnvironmentId), "The environment belongs to a different project.");
+            if (env is not null && env.ProjectId == e.ProjectId)
+            {
+                e.EnvironmentKind = env.Kind;
+            }
+        }
+
+        if (e.ReleaseId is { } relId)
+        {
+            var relProject = await ctx.Db.Set<ProjectRelease>().AsNoTracking().Where(x => x.Id == relId).Select(x => (Guid?)x.ProjectId).FirstOrDefaultAsync(ct);
+            err.When(relProject is not null && relProject != e.ProjectId, nameof(e.ReleaseId), "The release belongs to a different project.");
+        }
+    }
+}
+
 public sealed class CodeSnippetValidator : IEntityValidator<CodeSnippet>
 {
     public Task ValidateAsync(CodeSnippet e, CodeSnippet? previous, WriteContext ctx, CancellationToken ct)

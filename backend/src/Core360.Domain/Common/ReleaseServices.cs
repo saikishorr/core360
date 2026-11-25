@@ -69,6 +69,77 @@ public sealed partial record SemVersion(int Major, int Minor, int Patch, string?
     public override string ToString() => $"{Major}.{Minor}.{Patch}" + (PreRelease is null ? string.Empty : "-" + PreRelease);
 }
 
+/// <summary>Deployment lifecycle timestamps. Mirrors <c>release.dart</c> (DeploymentRules).</summary>
+public static class DeploymentRules
+{
+    public static bool IsFinished(DeploymentStatus s) => s is DeploymentStatus.Succeeded or DeploymentStatus.Failed or DeploymentStatus.RolledBack;
+
+    /// <summary>Planned/cancelled: no start or finish time. In progress: started now (if not set), not finished. Finished: both set.</summary>
+    public static void Normalize(Deployment d, DateTime nowUtc)
+    {
+        switch (d.Status)
+        {
+            case DeploymentStatus.Planned:
+            case DeploymentStatus.Cancelled:
+                d.DeployedAtUtc = d.Status == DeploymentStatus.Cancelled ? d.DeployedAtUtc : null;
+                d.FinishedAtUtc = null;
+                break;
+            case DeploymentStatus.InProgress:
+                d.DeployedAtUtc ??= nowUtc;
+                d.FinishedAtUtc = null;
+                break;
+            default:
+                d.DeployedAtUtc ??= nowUtc;
+                d.FinishedAtUtc ??= nowUtc;
+                if (d.FinishedAtUtc < d.DeployedAtUtc)
+                {
+                    d.FinishedAtUtc = d.DeployedAtUtc;
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>(done, total) items of a Markdown task list.</summary>
+    public static (int Done, int Total) ChecklistProgress(string? checklist)
+    {
+        var done = 0;
+        var total = 0;
+        foreach (var raw in (checklist ?? string.Empty).Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("- [ ]", StringComparison.Ordinal) || line.StartsWith("* [ ]", StringComparison.Ordinal))
+            {
+                total++;
+            }
+            else if (line.StartsWith("- [x]", StringComparison.OrdinalIgnoreCase) || line.StartsWith("* [x]", StringComparison.OrdinalIgnoreCase))
+            {
+                total++;
+                done++;
+            }
+        }
+
+        return (done, total);
+    }
+}
+
+/// <param name="SuccessRatePercent">Succeeded share of finished deployments (rounded down); null when none has finished.</param>
+public sealed record DeploymentStatsResult(int Total, int Succeeded, int Failed, int RolledBack, int? SuccessRatePercent, int Scheduled);
+
+public static class DeploymentStats
+{
+    public static DeploymentStatsResult Compute(IEnumerable<Deployment> deployments, DateTime nowUtc)
+    {
+        var list = deployments.Where(d => !d.IsDeleted).ToList();
+        var ok = list.Count(d => d.Status == DeploymentStatus.Succeeded);
+        var failed = list.Count(d => d.Status == DeploymentStatus.Failed);
+        var rolledBack = list.Count(d => d.Status == DeploymentStatus.RolledBack);
+        var finished = ok + failed + rolledBack;
+        return new DeploymentStatsResult(list.Count, ok, failed, rolledBack, finished == 0 ? null : ok * 100 / finished,
+            list.Count(d => d.Status == DeploymentStatus.Planned && d.ScheduledAtUtc >= nowUtc));
+    }
+}
+
 public sealed record ChangelogInput(string VersionName, string? Title, DateOnly Date, string? BreakingChanges, string? KnownIssues);
 
 /// <summary>

@@ -3497,5 +3497,85 @@ BEGIN
     VALUES ('20261125073536_ReleaseManagement', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125074641_Deployments') THEN
+    CREATE TABLE deployments (
+        "Id" uuid NOT NULL,
+        "ProjectId" uuid NOT NULL,
+        "ReleaseId" uuid,
+        "EnvironmentId" uuid,
+        "EnvironmentKind" character varying(40) NOT NULL,
+        "VersionName" character varying(500) NOT NULL,
+        "Branch" character varying(500),
+        "CommitRef" character varying(500),
+        "Status" character varying(40) NOT NULL,
+        "ScheduledAtUtc" timestamp with time zone,
+        "DeployedAtUtc" timestamp with time zone,
+        "FinishedAtUtc" timestamp with time zone,
+        "ReleaseNotes" character varying(20000),
+        "MigrationChecklist" character varying(4000),
+        "PreDeployChecklist" character varying(4000),
+        "PostDeployChecklist" character varying(4000),
+        "RollbackInstructions" character varying(20000),
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_deployments" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_deployments_project_environments_EnvironmentId" FOREIGN KEY ("EnvironmentId") REFERENCES project_environments ("Id"),
+        CONSTRAINT "FK_deployments_project_releases_ReleaseId" FOREIGN KEY ("ReleaseId") REFERENCES project_releases ("Id"),
+        CONSTRAINT "FK_deployments_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_deployments_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125074641_Deployments') THEN
+    CREATE INDEX "IX_deployments_EnvironmentId" ON deployments ("EnvironmentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125074641_Deployments') THEN
+    CREATE INDEX "IX_deployments_ProjectId" ON deployments ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125074641_Deployments') THEN
+    CREATE INDEX "IX_deployments_ReleaseId" ON deployments ("ReleaseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125074641_Deployments') THEN
+    CREATE INDEX "IX_deployments_UserId_ProjectId_ScheduledAtUtc" ON deployments ("UserId", "ProjectId", "ScheduledAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125074641_Deployments') THEN
+    CREATE INDEX "IX_deployments_UserId_UpdatedAtUtc" ON deployments ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125074641_Deployments') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125074641_Deployments', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

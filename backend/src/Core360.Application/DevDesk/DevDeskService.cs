@@ -13,6 +13,8 @@ public sealed record ProjectProgressDto(Guid ProjectId, string Name, ProjectStat
 
 public sealed record ReleaseDto(Guid Id, Guid ProjectId, string VersionName, DateOnly ReleasedOn);
 
+public sealed record DeploymentDto(Guid Id, Guid ProjectId, string VersionName, EnvironmentKind EnvironmentKind, DeploymentStatus Status, DateTime? ScheduledAtUtc, DateTime? DeployedAtUtc);
+
 public sealed record KnowledgeNoteDto(Guid Id, string Title, KnowledgeType? KnowledgeType, Guid? ProjectId, DateTime UpdatedAtUtc);
 
 /// <param name="TasksByStage">Open development tasks (with a workflow stage) per stage.</param>
@@ -29,7 +31,10 @@ public sealed record DevDeskSummaryDto(
     IReadOnlyList<ReleaseDto> RecentReleases,
     IReadOnlyList<KnowledgeNoteDto> RecentNotes,
     int Snippets,
-    IReadOnlyList<ProjectProgressDto> ProjectProgress);
+    IReadOnlyList<ProjectProgressDto> ProjectProgress,
+    DeploymentStatsResult Deployments,
+    IReadOnlyList<DeploymentDto> RecentDeployments,
+    IReadOnlyList<DeploymentDto> ScheduledDeployments);
 
 public sealed record TaskRefDto(Guid Id, string Title, TaskKind Kind, DateTime? CompletedAtUtc);
 
@@ -94,6 +99,8 @@ public sealed class DevDeskService(IAppDbContext db, ICurrentUser currentUser, I
             .Where(n => !n.IsDeleted && n.Kind == NoteKind.Knowledge && (projectId == null || n.ProjectId == projectId))
             .OrderByDescending(n => n.UpdatedAtUtc).Take(5)
             .Select(n => new KnowledgeNoteDto(n.Id, n.Title, n.KnowledgeType, n.ProjectId, n.UpdatedAtUtc)).ToListAsync(ct);
+        var deployments = await db.Set<Deployment>().AsNoTracking().Where(d => !d.IsDeleted && ids.Contains(d.ProjectId)).ToListAsync(ct);
+        static DeploymentDto D(Deployment d) => new(d.Id, d.ProjectId, d.VersionName, d.EnvironmentKind, d.Status, d.ScheduledAtUtc, d.DeployedAtUtc);
         var snippets = await db.Set<CodeSnippet>().AsNoTracking().CountAsync(s => !s.IsDeleted && (projectId == null || s.ProjectId == projectId), ct);
 
         static bool Open(TaskItem t) => t.Status is not (TaskItemStatus.Done or TaskItemStatus.Archived);
@@ -135,6 +142,9 @@ public sealed class DevDeskService(IAppDbContext db, ICurrentUser currentUser, I
                     open.Count(t => t.ProjectId == p.Id),
                     issues.Count(i => i.ProjectId == p.Id && IssueRules.IsOpen(i.Status)),
                     p.TargetDate))
-                .OrderBy(p => p.Name, StringComparer.Ordinal).ToList());
+                .OrderBy(p => p.Name, StringComparer.Ordinal).ToList(),
+            DeploymentStats.Compute(deployments, now),
+            deployments.Where(d => d.DeployedAtUtc is not null).OrderByDescending(d => d.DeployedAtUtc).Take(5).Select(D).ToList(),
+            deployments.Where(d => d.Status == DeploymentStatus.Planned && d.ScheduledAtUtc >= now).OrderBy(d => d.ScheduledAtUtc).Take(5).Select(D).ToList());
     }
 }
