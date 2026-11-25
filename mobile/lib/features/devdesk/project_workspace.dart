@@ -199,6 +199,7 @@ class _Overview extends ConsumerWidget {
       Wrap(spacing: 8, children: [
         ActionChip(avatar: const Icon(Icons.play_arrow_rounded, size: 18), label: const Text('Start timer'), onPressed: () => startTimerFlow(context, ref.read(localStoreProvider), p.id)),
         ActionChip(avatar: const Icon(Icons.timer_outlined, size: 18), label: const Text('Time report'), onPressed: () => context.push('/dev/time?project=${p.id}')),
+        ActionChip(avatar: const Icon(Icons.insights_outlined, size: 18), label: const Text('Analytics'), onPressed: () => context.push('/dev/analytics?project=${p.id}')),
       ]),
       const SizedBox(height: Spacing.sm),
       AppCard(
