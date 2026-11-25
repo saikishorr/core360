@@ -1,0 +1,56 @@
+# Progress – DevDesk (developer workspace, 4th Core360 module)
+
+Next step: P1.1 – server domain: project extensions, ProjectEnvironment, dev fields on TaskItem, DevIssue, snippets, knowledge fields on Note, DevDesk maths + unit tests.
+
+Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
+Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
+
+## Reuse analysis (what already exists)
+- **Projects**: CareerOS `Project` (name, description, tech stack, repo/deployment URL, status Idea/Planning/Active/OnHold/Completed/Archived, dates, requirements, notes, `ExternalRepoRef`), `ProjectMilestone`, `ProjectRelease`. DevDesk *extends* these – no second project table. OnHold = "paused".
+- **Tasks**: LifeOS `TaskItem` already has `ProjectId`, `ParentTaskId` (subtasks), `Kind` (task/feature/bug/chore…), estimates, `TaskDependency`, `TaskChecklistItem`, a shared `KanbanBoard` widget and the planner. Development tasks stay `TaskItem`s, so they appear in the planner/calendar without duplicates.
+- **Notes**: LifeOS `Note` (Markdown content, tags, category, favourite). The knowledge base is `Note` with `Kind = Knowledge` – one notes store.
+- **Attachments/screenshots**: `Document` is `ILinkable` (`LinkedEntityType/Id`), reused for bug screenshots, logos and project files.
+- **Reminders/notifications, search, export/import, sync, conflict handling**: driven by `EntityRegistry` / `entity_types.dart` – new entities get them automatically.
+- **Finance**: `Subscription`, `RecurringTransaction`, `Transaction` – reused for hosting/domain costs and freelance income (Phase 3/4), never duplicated.
+
+## Design decisions (fixed)
+- New domain namespace `Core360.Domain.DevDesk`; module key `dev` (device `AppModule.dev`, teal accent).
+- **Dev workflow** on `TaskItem.DevStage` (Backlog → Planned → InProgress → CodeReview → Testing → Completed), nullable so personal tasks are untouched. Stage and the generic `Status` are kept consistent by one pure rule (`DevWorkflow.Normalize`) on both sides: a stage change sets the status; a status change (e.g. ticking a task in the planner) moves the stage.
+- New task kinds: epic, userStory, improvement, techDebt (enums are strings – existing rows unaffected).
+- **Bugs** are a dedicated entity `DevIssue` (severity, environment, versions, repro steps, expected/actual, logs, root cause, resolution, refs, timestamps, statuses Open/Investigating/InProgress/Resolved/Verified/Reopened/Closed). Optional `TaskItemId` links a planner task that works on it. Legacy `kind = bug` tasks keep working.
+- **Snippets**: `CodeSnippet` + `SnippetFile` (multi-file) + `SnippetRevision` (previous content captured automatically when a file changes – server hook + device hook). Snippets are inert text, never executed.
+- **Knowledge base**: `Note.Kind = Knowledge` + `KnowledgeType`, optional `ProjectId`, `SourceUrl`. Cross-references are `[[Note title]]` links with backlinks; rendered by an in-app Markdown subset renderer (no new package).
+- Navigation: bottom bar becomes Home · Life · Finance · Career · Dev, with Quick Add moved to a centre floating button (5 destinations max, all four modules one tap away).
+- Missing data is reported as `null` ("no data"), never as 0.
+
+## Checklist
+### Phase 1 – Core DevDesk foundation
+- [ ] P1.1 Server domain: Project extensions, `ProjectEnvironment`, TaskItem dev fields, `DevIssue`, `CodeSnippet`/`SnippetFile`/`SnippetRevision`, Note knowledge fields, `DevDeskMath` (workflow normalize, progress, bug stats, summary) + unit tests (shared vectors)
+- [ ] P1.2 Server: registry, FKs/indexes, validators, hooks (issue timestamps, snippet revisions), migration `DevDeskFoundation`, `GET /devdesk/summary`, integration tests, regenerate initial_schema.sql
+- [ ] P1.3 Device: entity types, parent fields, forms, `devdesk.dart` maths (same vectors), workflow normalisation in `LocalStore.save`, snippet-revision local hook, unit tests
+- [ ] P1.4 Device: navigation (Dev tab + centre quick add), DevDesk dashboard (counts, deadlines, bugs, releases, notes, quick actions, show/hide + order, project/status filter), routes
+- [ ] P1.5 Device: project workspace (Overview, Tasks Kanban/list/calendar, Bugs, Releases, Docs, Environments), bug tracker with statistics, widget tests
+- [ ] P1.6 Device: snippet library (syntax highlighting, copy, favourites, files, version history, filters) + knowledge base (Markdown, [[links]], backlinks, type filter), global search routing, widget tests
+- [ ] P1.7 Docs (CHANGELOG, ARCHITECTURE, DATABASE_SCHEMA, API, README, ROADMAP, DEVELOPMENT_PROGRESS), full runs, APK
+
+### Phase 2 – Development operations
+- [ ] P2.1 Release management: release status/type/semver fields, linked tasks/bugs, draft changelog generator (review before publish)
+- [ ] P2.2 Deployment tracking: `Deployment` entity with checklists, rollback notes, history; reminders for scheduled deployments
+- [ ] P2.3 Time tracking: `DevTimeEntry` with start/pause/resume/stop (single active timer), manual entries, estimate vs actual, reports
+- [ ] P2.4 GitHub (read-only): OAuth device flow, token in secure storage/server data protection, repos import, commits/branches/issues/PRs/releases/workflows with caching, pagination, rate limits – *needs a GitHub OAuth App client id from the user*
+- [ ] P2.5 Engineering analytics screen
+
+### Phase 3 – Technical workspace
+- [ ] P3.1 API workspace (collections, requests, environments with secret variables, history, Postman import/export, no auto-run of destructive methods)
+- [ ] P3.2 Database documentation (inventory, schema/tables/columns, saved queries – never executed)
+- [ ] P3.3 Infrastructure (domains, servers, SSL, DNS, plans, renewals → FinTrack subscriptions, backup schedules; no passwords/keys in fields)
+- [ ] P3.4 Website/API monitoring (server-side scheduled checks, thresholds, incidents, notifications; no simulated results)
+
+### Phase 4 – Advanced integration
+- [ ] P4.1 Freelance: clients, quotations, invoices, payment milestones → FinTrack income without duplicates
+- [ ] P4.2 Budgets/profitability, career portfolio/journal/resume links, DevDesk intelligence rules (approval before changes)
+
+### Phase 5 – Production readiness
+- [ ] P5.1 Security review (secret masking/scanner, export protection, logs), performance, offline/sync tests, accessibility, docs
+
+## Log
