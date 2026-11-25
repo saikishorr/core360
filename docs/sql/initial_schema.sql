@@ -4010,5 +4010,175 @@ BEGIN
     VALUES ('20261125085133_DatabaseDocs', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE TABLE infra_assets (
+        "Id" uuid NOT NULL,
+        "Kind" character varying(40) NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "ProjectId" uuid,
+        "ParentAssetId" uuid,
+        "Provider" character varying(500),
+        "Plan" character varying(500),
+        "Region" character varying(500),
+        "IpAddress" character varying(500),
+        "Endpoint" character varying(2000),
+        "EnvironmentKind" character varying(40),
+        "Status" character varying(40) NOT NULL,
+        "RenewalDate" date,
+        "AutoRenew" boolean NOT NULL,
+        "ReminderDaysBefore" integer NOT NULL,
+        "CostMinor" bigint,
+        "Currency" character varying(3) NOT NULL,
+        "Cycle" character varying(40),
+        "SubscriptionId" uuid,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_infra_assets" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_infra_assets_infra_assets_ParentAssetId" FOREIGN KEY ("ParentAssetId") REFERENCES infra_assets ("Id"),
+        CONSTRAINT "FK_infra_assets_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_infra_assets_subscriptions_SubscriptionId" FOREIGN KEY ("SubscriptionId") REFERENCES subscriptions ("Id"),
+        CONSTRAINT "FK_infra_assets_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE TABLE backup_schedules (
+        "Id" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "AssetId" uuid,
+        "DatabaseId" uuid,
+        "Frequency" character varying(40) NOT NULL,
+        "RetentionDays" integer,
+        "Location" character varying(500),
+        "LastSucceededOn" date,
+        "IsActive" boolean NOT NULL,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_backup_schedules" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_backup_schedules_database_instances_DatabaseId" FOREIGN KEY ("DatabaseId") REFERENCES database_instances ("Id"),
+        CONSTRAINT "FK_backup_schedules_infra_assets_AssetId" FOREIGN KEY ("AssetId") REFERENCES infra_assets ("Id"),
+        CONSTRAINT "FK_backup_schedules_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE TABLE dns_records (
+        "Id" uuid NOT NULL,
+        "DomainAssetId" uuid NOT NULL,
+        "Type" character varying(40) NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "Value" character varying(500) NOT NULL,
+        "Ttl" integer,
+        "Priority" integer,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_dns_records" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_dns_records_infra_assets_DomainAssetId" FOREIGN KEY ("DomainAssetId") REFERENCES infra_assets ("Id"),
+        CONSTRAINT "FK_dns_records_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE INDEX "IX_backup_schedules_AssetId" ON backup_schedules ("AssetId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE INDEX "IX_backup_schedules_DatabaseId" ON backup_schedules ("DatabaseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE INDEX "IX_backup_schedules_UserId_UpdatedAtUtc" ON backup_schedules ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE INDEX "IX_dns_records_DomainAssetId" ON dns_records ("DomainAssetId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE INDEX "IX_dns_records_UserId_UpdatedAtUtc" ON dns_records ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE INDEX "IX_infra_assets_ParentAssetId" ON infra_assets ("ParentAssetId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE INDEX "IX_infra_assets_ProjectId" ON infra_assets ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE INDEX "IX_infra_assets_SubscriptionId" ON infra_assets ("SubscriptionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE INDEX "IX_infra_assets_UserId_RenewalDate" ON infra_assets ("UserId", "RenewalDate");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    CREATE INDEX "IX_infra_assets_UserId_UpdatedAtUtc" ON infra_assets ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125085935_Infrastructure') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125085935_Infrastructure', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

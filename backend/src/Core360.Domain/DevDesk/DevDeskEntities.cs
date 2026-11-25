@@ -294,6 +294,105 @@ public sealed class DbChangeRecord : UserOwnedEntity
     public string? Notes { get; set; }
 }
 
+public enum InfraAssetKind { Domain, Subdomain, Hosting, Server, DatabaseServer, SslCertificate, Service }
+
+public enum InfraStatus { Active, Expired, Cancelled }
+
+public enum RenewalCycle { Monthly, Quarterly, Yearly, TwoYears, ThreeYears, OneTime }
+
+/// <summary>
+/// An infrastructure item: domain, subdomain, hosting account, VPS/dedicated server, database server, SSL certificate or
+/// other service. Never holds passwords or private keys – keep those in a password manager.
+/// </summary>
+public sealed class InfraAsset : UserOwnedEntity
+{
+    public InfraAssetKind Kind { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public Guid? ProjectId { get; set; }
+
+    /// <summary>e.g. subdomain → domain, certificate → domain, server → hosting account.</summary>
+    public Guid? ParentAssetId { get; set; }
+
+    public string? Provider { get; set; }
+
+    public string? Plan { get; set; }
+
+    public string? Region { get; set; }
+
+    public string? IpAddress { get; set; }
+
+    /// <summary>Service endpoint or panel URL.</summary>
+    public string? Endpoint { get; set; }
+
+    public EnvironmentKind? EnvironmentKind { get; set; }
+
+    public InfraStatus Status { get; set; }
+
+    /// <summary>Renewal or expiry date (SSL expiry, domain renewal, plan renewal).</summary>
+    public DateOnly? RenewalDate { get; set; }
+
+    public bool AutoRenew { get; set; }
+
+    public int ReminderDaysBefore { get; set; } = 30;
+
+    public long? CostMinor { get; set; }
+
+    public string Currency { get; set; } = Money.DefaultCurrency;
+
+    public RenewalCycle? Cycle { get; set; }
+
+    /// <summary>FinTrack subscription that tracks this cost (single source of truth for the expense).</summary>
+    public Guid? SubscriptionId { get; set; }
+
+    public string? Notes { get; set; }
+}
+
+public enum DnsRecordType { A, Aaaa, Cname, Mx, Txt, Ns, Srv, Caa }
+
+public sealed class DnsRecord : UserOwnedEntity
+{
+    public Guid DomainAssetId { get; set; }
+
+    public DnsRecordType Type { get; set; }
+
+    /// <summary>Host name relative to the domain ("@", "www", "api").</summary>
+    public string Name { get; set; } = "@";
+
+    public string Value { get; set; } = string.Empty;
+
+    public int? Ttl { get; set; }
+
+    public int? Priority { get; set; }
+
+    public string? Notes { get; set; }
+}
+
+public enum BackupFrequency { Daily, Weekly, Monthly }
+
+public sealed class BackupSchedule : UserOwnedEntity
+{
+    public string Name { get; set; } = string.Empty;
+
+    public Guid? AssetId { get; set; }
+
+    public Guid? DatabaseId { get; set; }
+
+    public BackupFrequency Frequency { get; set; }
+
+    public int? RetentionDays { get; set; }
+
+    /// <summary>Where backups go (path or bucket – never credentials).</summary>
+    public string? Location { get; set; }
+
+    public DateOnly? LastSucceededOn { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public string? Notes { get; set; }
+}
+
 public enum IssueSeverity { Low, Medium, High, Critical }
 
 public enum IssueStatus { Open, Investigating, InProgress, Resolved, Verified, Reopened, Closed }

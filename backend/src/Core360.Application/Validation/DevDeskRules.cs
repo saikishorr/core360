@@ -262,6 +262,48 @@ public sealed class DbChangeRecordValidator : IEntityValidator<DbChangeRecord>
     }
 }
 
+/// <summary>Infrastructure: no credentials in text fields, sensible reminder windows, parent of the right kind.</summary>
+public sealed class InfraAssetValidator : IEntityValidator<InfraAsset>
+{
+    public async Task ValidateAsync(InfraAsset e, InfraAsset? previous, WriteContext ctx, CancellationToken ct)
+    {
+        var err = ctx.Errors;
+        err.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "Give it a name (e.g. example.com).");
+        err.When(e.ReminderDaysBefore is < 0 or > 365, nameof(e.ReminderDaysBefore), "Reminder must be 0–365 days before.");
+        err.When(e.CostMinor is < 0, nameof(e.CostMinor), "Cost cannot be negative.");
+        err.When(DbChecks.HasCredentials(e.Endpoint) || DbChecks.HasCredentials(e.Notes), nameof(e.Notes), "Remove passwords – keep them in a password manager.");
+        err.When(e.Notes is not null && e.Notes.Contains("PRIVATE KEY-----", StringComparison.Ordinal), nameof(e.Notes), "Private keys must not be stored here.");
+        err.When(e.ParentAssetId == e.Id, nameof(e.ParentAssetId), "An item cannot be its own parent.");
+        if (e.ParentAssetId is { } parentId && e.Kind is InfraAssetKind.Subdomain)
+        {
+            var parentKind = await ctx.Db.Set<InfraAsset>().AsNoTracking().Where(a => a.Id == parentId).Select(a => (InfraAssetKind?)a.Kind).FirstOrDefaultAsync(ct);
+            err.When(parentKind is not null && parentKind != InfraAssetKind.Domain, nameof(e.ParentAssetId), "A subdomain belongs to a domain.");
+        }
+    }
+}
+
+public sealed class DnsRecordValidator : IEntityValidator<DnsRecord>
+{
+    public async Task ValidateAsync(DnsRecord e, DnsRecord? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Value), nameof(e.Value), "A DNS record needs a value.");
+        ctx.Errors.When(e.Ttl is < 0 or > 2_147_483, nameof(e.Ttl), "TTL is out of range.");
+        var kind = await ctx.Db.Set<InfraAsset>().AsNoTracking().Where(a => a.Id == e.DomainAssetId).Select(a => (InfraAssetKind?)a.Kind).FirstOrDefaultAsync(ct);
+        ctx.Errors.When(kind is not null && kind is not (InfraAssetKind.Domain or InfraAssetKind.Subdomain), nameof(e.DomainAssetId), "DNS records belong to a domain or subdomain.");
+    }
+}
+
+public sealed class BackupScheduleValidator : IEntityValidator<BackupSchedule>
+{
+    public Task ValidateAsync(BackupSchedule e, BackupSchedule? previous, WriteContext ctx, CancellationToken ct)
+    {
+        ctx.Errors.When(string.IsNullOrWhiteSpace(e.Name), nameof(e.Name), "Give the schedule a name.");
+        ctx.Errors.When(e.RetentionDays is < 1 or > 3650, nameof(e.RetentionDays), "Retention must be 1–3650 days.");
+        ctx.Errors.When(DbChecks.HasCredentials(e.Location), nameof(e.Location), "Remove credentials from the location.");
+        return Task.CompletedTask;
+    }
+}
+
 public sealed class CodeSnippetValidator : IEntityValidator<CodeSnippet>
 {
     public Task ValidateAsync(CodeSnippet e, CodeSnippet? previous, WriteContext ctx, CancellationToken ct)

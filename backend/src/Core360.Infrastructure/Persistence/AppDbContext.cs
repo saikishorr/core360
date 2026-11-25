@@ -282,6 +282,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<SavedQuery, DatabaseInstance>(b, x => x.DatabaseId);
         Fk<SavedQuery, Project>(b, x => x.ProjectId);
         Fk<DbChangeRecord, DatabaseInstance>(b, x => x.DatabaseId);
+        Fk<InfraAsset, Project>(b, x => x.ProjectId);
+        Fk<InfraAsset, InfraAsset>(b, x => x.ParentAssetId);
+        Fk<InfraAsset, Subscription>(b, x => x.SubscriptionId);
+        Fk<DnsRecord, InfraAsset>(b, x => x.DomainAssetId);
+        Fk<BackupSchedule, InfraAsset>(b, x => x.AssetId);
+        Fk<BackupSchedule, DatabaseInstance>(b, x => x.DatabaseId);
         Fk<CodeSnippet, Project>(b, x => x.ProjectId);
         Fk<SnippetFile, CodeSnippet>(b, x => x.SnippetId);
         Fk<SnippetRevision, CodeSnippet>(b, x => x.SnippetId);
@@ -302,6 +308,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         b.Entity<Deployment>().HasIndex(x => new { x.UserId, x.ProjectId, x.ScheduledAtUtc });
         b.Entity<DevTimeEntry>().HasIndex(x => new { x.UserId, x.StartedAtUtc });
         b.Entity<DevTimeEntry>().HasIndex(x => new { x.UserId, x.State });
+        b.Entity<InfraAsset>().HasIndex(x => new { x.UserId, x.RenewalDate });
         b.Entity<DevIssue>().HasIndex(x => new { x.UserId, x.ProjectId, x.Status });
         b.Entity<TaskItem>().HasIndex(t => new { t.UserId, t.ProjectId, t.DevStage });
         b.Entity<TransactionDraft>().HasIndex(x => new { x.UserId, x.Status, x.OccurredAtUtc });

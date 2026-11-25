@@ -15,6 +15,8 @@ public sealed record ReleaseDto(Guid Id, Guid ProjectId, string VersionName, Dat
 
 public sealed record TimeReportDto(DateOnly From, DateOnly To, Guid? ProjectId, TimeSummary Summary, DevTimeEntry? Active, long? ActiveElapsedSeconds);
 
+public sealed record RenewalDto(Guid Id, string Name, InfraAssetKind Kind, DateOnly RenewalDate, int DaysLeft, RenewalState State, bool AutoRenew);
+
 public sealed record DeploymentDto(Guid Id, Guid ProjectId, string VersionName, EnvironmentKind EnvironmentKind, DeploymentStatus Status, DateTime? ScheduledAtUtc, DateTime? DeployedAtUtc);
 
 public sealed record KnowledgeNoteDto(Guid Id, string Title, KnowledgeType? KnowledgeType, Guid? ProjectId, DateTime UpdatedAtUtc);
@@ -36,7 +38,9 @@ public sealed record DevDeskSummaryDto(
     IReadOnlyList<ProjectProgressDto> ProjectProgress,
     DeploymentStatsResult Deployments,
     IReadOnlyList<DeploymentDto> RecentDeployments,
-    IReadOnlyList<DeploymentDto> ScheduledDeployments);
+    IReadOnlyList<DeploymentDto> ScheduledDeployments,
+    IReadOnlyList<RenewalDto> Renewals,
+    int BackupsOverdue);
 
 public sealed record TaskRefDto(Guid Id, string Title, TaskKind Kind, DateTime? CompletedAtUtc);
 
@@ -123,6 +127,8 @@ public sealed class DevDeskService(IAppDbContext db, ICurrentUser currentUser, I
             .OrderByDescending(n => n.UpdatedAtUtc).Take(5)
             .Select(n => new KnowledgeNoteDto(n.Id, n.Title, n.KnowledgeType, n.ProjectId, n.UpdatedAtUtc)).ToListAsync(ct);
         var deployments = await db.Set<Deployment>().AsNoTracking().Where(d => !d.IsDeleted && ids.Contains(d.ProjectId)).ToListAsync(ct);
+        var assets = await db.Set<InfraAsset>().AsNoTracking().Where(a => !a.IsDeleted && a.Status == InfraStatus.Active && a.RenewalDate != null && (projectId == null || a.ProjectId == projectId)).ToListAsync(ct);
+        var backups = await db.Set<BackupSchedule>().AsNoTracking().Where(b => !b.IsDeleted && b.IsActive).ToListAsync(ct);
         static DeploymentDto D(Deployment d) => new(d.Id, d.ProjectId, d.VersionName, d.EnvironmentKind, d.Status, d.ScheduledAtUtc, d.DeployedAtUtc);
         var snippets = await db.Set<CodeSnippet>().AsNoTracking().CountAsync(s => !s.IsDeleted && (projectId == null || s.ProjectId == projectId), ct);
 
@@ -168,6 +174,10 @@ public sealed class DevDeskService(IAppDbContext db, ICurrentUser currentUser, I
                 .OrderBy(p => p.Name, StringComparer.Ordinal).ToList(),
             DeploymentStats.Compute(deployments, now),
             deployments.Where(d => d.DeployedAtUtc is not null).OrderByDescending(d => d.DeployedAtUtc).Take(5).Select(D).ToList(),
-            deployments.Where(d => d.Status == DeploymentStatus.Planned && d.ScheduledAtUtc >= now).OrderBy(d => d.ScheduledAtUtc).Take(5).Select(D).ToList());
+            deployments.Where(d => d.Status == DeploymentStatus.Planned && d.ScheduledAtUtc >= now).OrderBy(d => d.ScheduledAtUtc).Take(5).Select(D).ToList(),
+            assets.Select(a => (a, s: InfraMath.Renewal(a.RenewalDate!.Value, a.ReminderDaysBefore, today)))
+                .Where(x => x.s.State != RenewalState.Ok).OrderBy(x => x.a.RenewalDate).ThenBy(x => x.a.Name, StringComparer.Ordinal)
+                .Select(x => new RenewalDto(x.a.Id, x.a.Name, x.a.Kind, x.a.RenewalDate!.Value, x.s.DaysLeft, x.s.State, x.a.AutoRenew)).ToList(),
+            backups.Count(b => InfraMath.BackupOverdue(b.LastSucceededOn, b.Frequency, today)));
     }
 }
