@@ -1,4 +1,5 @@
 using Core360.Application.Common;
+using Core360.Domain.CareerOS;
 using Core360.Domain.Common;
 using Core360.Domain.FinTrack;
 using Core360.Domain.LifeOS;
@@ -9,6 +10,8 @@ namespace Core360.Application.Dashboard;
 public sealed record RecoveryGapDto(Guid PreviousShiftId, Guid NextShiftId, DateTime PreviousEndUtc, DateTime NextStartUtc, int GapMinutes, int SleepOpportunityMinutes, int MinSleepMinutes);
 
 public sealed record ShiftForecastDto(Guid ShiftId, DateTime StartUtc, DateTime EndUtc, ForecastLevel Level, int Score, IReadOnlyList<ForecastReason> Reasons);
+
+public sealed record CapacityDto(CapacityResult Capacity, IReadOnlyList<CommitmentWeek> Commitments);
 
 public sealed record EnergyForecastDto(SleepDebtResult SleepDebt, IReadOnlyList<ShiftForecastDto> Shifts);
 
@@ -79,6 +82,35 @@ public sealed class ShiftWorkService(IAppDbContext db, ICurrentUser currentUser,
             }).ToList();
         var debt = SleepDebt.Compute(health.Select(h => (h.Date, (int)Math.Round(h.Value, MidpointRounding.AwayFromZero))), today, target);
         return new EnergyForecastDto(debt, forecasts);
+    }
+
+    /// <summary>Free hours vs allocated commitment hours for the (Monday-based) week containing <paramref name="date"/>, with actuals per commitment.</summary>
+    public async Task<CapacityDto> GetCapacityAsync(DateOnly? date, CancellationToken ct)
+    {
+        var zone = await ZoneAsync(ct);
+        var weekStart = CapacityCalculator.WeekStart(date ?? TimeZoneHelper.LocalDate(clock.UtcNow, zone));
+        var weekEnd = weekStart.AddDays(7);
+        var fromUtc = TimeZoneHelper.LocalToUtc(weekStart, TimeOnly.MinValue, zone);
+        var toUtc = TimeZoneHelper.LocalToUtc(weekEnd, TimeOnly.MinValue, zone);
+
+        var profile = await db.Set<PlanningProfile>().AsNoTracking().Where(p => !p.IsDeleted).FirstOrDefaultAsync(ct);
+        var shifts = (await db.Set<WorkShift>().AsNoTracking()
+                .Where(s => !s.IsDeleted && (s.Status == ShiftStatus.Scheduled || s.Status == ShiftStatus.Worked) && s.StartUtc < toUtc && s.EndUtc > fromUtc)
+                .ToListAsync(ct))
+            .Select(s => (s.StartUtc, s.EndUtc, s.ShiftDate));
+        var meals = (await db.Set<CalendarEvent>().AsNoTracking()
+                .Where(e => !e.IsDeleted && e.RoutineKind == RoutineItemKind.Meal && e.StartUtc < toUtc && e.EndUtc > fromUtc).ToListAsync(ct))
+            .Select(e => (e.StartUtc, e.EndUtc));
+        var commitments = await db.Set<Commitment>().AsNoTracking().Where(c => !c.IsDeleted).ToListAsync(ct);
+        var allocated = commitments.Where(c => c.IsActive).Sum(c => c.WeeklyMinutes);
+        var capacity = CapacityCalculator.Compute(weekStart, fromUtc, toUtc, shifts, meals, profile?.SleepTargetMinutes ?? 480, profile?.CommuteMinutes, allocated);
+
+        var sessions = await db.Set<StudySession>().AsNoTracking().Where(s => !s.IsDeleted && s.StartUtc >= fromUtc && s.StartUtc < toUtc).ToListAsync(ct);
+        var logs = await db.Set<RoutineLog>().AsNoTracking().Where(l => !l.IsDeleted && l.Date >= weekStart && l.Date < weekEnd).ToListAsync(ct);
+        var items = await db.Set<RoutineItem>().AsNoTracking().Where(i => i.CommitmentId != null).ToListAsync(ct);
+        var tasks = await db.Set<TaskItem>().AsNoTracking()
+            .Where(t => !t.IsDeleted && t.Status == TaskItemStatus.Done && t.CompletedAtUtc >= fromUtc && t.CompletedAtUtc < toUtc).ToListAsync(ct);
+        return new CapacityDto(capacity, CapacityCalculator.Actuals(commitments, sessions, logs, items, tasks, weekStart, zone));
     }
 
     private async Task<TimeZoneInfo> ZoneAsync(CancellationToken ct)

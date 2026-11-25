@@ -47,6 +47,11 @@ public sealed class DashboardController(DashboardService dashboard, ShiftWorkSer
     public async Task<ActionResult<ApiResponse<IReadOnlyList<RecoveryGapDto>>>> Recovery([FromQuery] int days = 7, CancellationToken ct = default) =>
         Ok(await shiftWork.GetRecoveryGapsAsync(days, ct));
 
+    /// <summary>Weekly capacity (Monday-based week containing <paramref name="weekStart"/>, default this week): free vs allocated hours and actuals per commitment.</summary>
+    [HttpGet("capacity")]
+    public async Task<ActionResult<ApiResponse<CapacityDto>>> Capacity([FromQuery] DateOnly? weekStart, CancellationToken ct) =>
+        Ok(await shiftWork.GetCapacityAsync(weekStart, ct));
+
     /// <summary>7-day sleep debt and a transparent energy forecast (low/medium/high with reasons) for shifts starting in the next <paramref name="hours"/> (default 48).</summary>
     [HttpGet("energy-forecast")]
     public async Task<ActionResult<ApiResponse<EnergyForecastDto>>> EnergyForecast([FromQuery] int hours = 48, CancellationToken ct = default) =>

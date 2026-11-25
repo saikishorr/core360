@@ -2546,5 +2546,119 @@ BEGIN
     VALUES ('20261125031235_PlanningAndForecast', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    ALTER TABLE task_items ADD "CommitmentId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    ALTER TABLE study_sessions ADD "CommitmentId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    ALTER TABLE routine_items ADD "CommitmentId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    CREATE TABLE commitments (
+        "Id" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "Kind" character varying(40) NOT NULL,
+        "WeeklyMinutes" integer NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "GoalId" uuid,
+        "RoadmapId" uuid,
+        "SkillId" uuid,
+        "ProjectId" uuid,
+        "ColorHex" character varying(500),
+        "SortOrder" double precision NOT NULL,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_commitments" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_commitments_goals_GoalId" FOREIGN KEY ("GoalId") REFERENCES goals ("Id"),
+        CONSTRAINT "FK_commitments_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    CREATE INDEX "IX_task_items_CommitmentId" ON task_items ("CommitmentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    CREATE INDEX "IX_study_sessions_CommitmentId" ON study_sessions ("CommitmentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    CREATE INDEX "IX_routine_items_CommitmentId" ON routine_items ("CommitmentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    CREATE INDEX "IX_commitments_GoalId" ON commitments ("GoalId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    CREATE INDEX "IX_commitments_UserId_UpdatedAtUtc" ON commitments ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    ALTER TABLE routine_items ADD CONSTRAINT "FK_routine_items_commitments_CommitmentId" FOREIGN KEY ("CommitmentId") REFERENCES commitments ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    ALTER TABLE study_sessions ADD CONSTRAINT "FK_study_sessions_commitments_CommitmentId" FOREIGN KEY ("CommitmentId") REFERENCES commitments ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    ALTER TABLE task_items ADD CONSTRAINT "FK_task_items_commitments_CommitmentId" FOREIGN KEY ("CommitmentId") REFERENCES commitments ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125032634_Commitments') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125032634_Commitments', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 
