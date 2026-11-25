@@ -1,6 +1,6 @@
 # Progress – Concepts (Batch A: sleep debt & forecast, capacity, revision, safe-to-spend · Batch B later)
 
-Next step: A4.2 – server: migration `SafeToSpend`, `GET /finance/safe-to-spend`, integration tests (recharge hook, endpoint), schema SQL.
+Next step: A4.3 – device: core/domain/safe_to_spend.dart (same vectors), recharge prediction in the subscription editor + 'Recharged today', payday in planning settings, tests.
 
 Resume with: `continue — read PROGRESS_CONCEPTS.md and resume from "Next step".`
 Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per ticked sub-task.
@@ -36,7 +36,7 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 
 ### A4. Safe-to-spend today
 - [x] A4.1 Server: `PlanningProfile.PaydayDayOfMonth`, `Subscription.Kind/ValidityDays/LastPaidOn`, `SafeToSpend` + `RechargePredictor` + unit tests (mid-cycle, overspent, payday rollover, month-end clamp)
-- [ ] A4.2 Server: migration `SafeToSpend`, recharge hook (next due from validity), `GET /finance/safe-to-spend`, integration tests, schema SQL
+- [x] A4.2 Server: migration `SafeToSpend`, recharge hook (next due from validity), `GET /finance/safe-to-spend`, integration tests, schema SQL
 - [ ] A4.3 Device: `safe_to_spend.dart` (same vectors), recharge local hook, forms, tests
 - [ ] A4.4 Device: dashboard card + widget line (updates on expense/draft confirmation), recharge reminders, tests
 
@@ -67,3 +67,4 @@ Branch: `feature/concepts-batch-a` (baseline commit `b18ef55`). One commit per t
 - A3.3 ✅ 6 entity types + parent fields, forms (exam, syllabus topic w/ coveredOn default, mock test, deck with exam/interview mode, card), core/domain/revision.dart (Sm2, Revision.due/newCard/reviewOf, ExamMath), CardReview local hook, test/revision_test.dart (6, same vectors).
 - A3.4 ✅ features/revision/revision_screens.dart (hub with exams/decks/due, deck screen, review session Again/Hard/Good/Easy with next intervals, exam screen: countdown, coverage, actual vs required pace, accuracy by subject + weakest topics, syllabus tree with tap-to-advance status, mocks), interview decks show linked application/skill, DueReviewsCard in planner + dashboard, Career hub tile, revision_import.dart (format core360-revision, deterministic ids) + docs/templates/core360-revision-template.json, revision_ui_test (4). Full flutter suite green.
 - A4.1 ✅ PlanningProfile.PaydayDayOfMonth, Subscription.Kind/ValidityDays/LastPaidOn (+ validators, RechargeDueHook), Domain/Common/SafeToSpendServices.cs (Cycle with month-end clamp, FloorDiv, Compute, RechargePredictor), SafeToSpendTests (5: mid-cycle, overspent, rollover, clamp, floor/recharge).
+- A4.2 ✅ Migration `SafeToSpend` (existing subscriptions default Kind = Subscription), FinanceService.GetSafeToSpendAsync + `GET /finance/safe-to-spend` (configured=false until a payday is set), SafeToSpendApiTests (recharge hook, transfers ignored, payday rollover, payday 32 rejected). Schema SQL regenerated.

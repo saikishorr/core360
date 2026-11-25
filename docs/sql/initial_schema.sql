@@ -2981,5 +2981,41 @@ BEGIN
     VALUES ('20261125033619_RevisionEngine', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125034959_SafeToSpend') THEN
+    ALTER TABLE subscriptions ADD "Kind" character varying(40) NOT NULL DEFAULT 'Subscription';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125034959_SafeToSpend') THEN
+    ALTER TABLE subscriptions ADD "LastPaidOn" date;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125034959_SafeToSpend') THEN
+    ALTER TABLE subscriptions ADD "ValidityDays" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125034959_SafeToSpend') THEN
+    ALTER TABLE planning_profiles ADD "PaydayDayOfMonth" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261125034959_SafeToSpend') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261125034959_SafeToSpend', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

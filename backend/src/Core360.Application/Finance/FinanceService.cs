@@ -1,6 +1,7 @@
 using Core360.Application.Common;
 using Core360.Domain.Common;
 using Core360.Domain.FinTrack;
+using Core360.Domain.LifeOS;
 using Microsoft.EntityFrameworkCore;
 
 namespace Core360.Application.Finance;
@@ -30,6 +31,9 @@ public sealed record CashFlowPointDto(int Year, int Month, long IncomeMinor, lon
 /// Financial read models. Reports count only Income and Expense transactions; transfers and adjustments are
 /// excluded so that moving money between own accounts never inflates income or spending.
 /// </summary>
+/// <param name="Configured">False until a payday is set in the planning profile (then <paramref name="Result"/> is null).</param>
+public sealed record SafeToSpendDto(bool Configured, SafeToSpendResult? Result);
+
 public sealed class FinanceService(IAppDbContext db, ICurrentUser currentUser)
 {
     public async Task<IReadOnlyList<AccountBalanceDto>> GetBalancesAsync(CancellationToken ct)
@@ -163,6 +167,31 @@ public sealed class FinanceService(IAppDbContext db, ICurrentUser currentUser)
         var zone = await ZoneAsync(ct);
         var first = new DateOnly(year, month, 1);
         return (TimeZoneHelper.LocalToUtc(first, TimeOnly.MinValue, zone), TimeZoneHelper.LocalToUtc(first.AddMonths(1), TimeOnly.MinValue, zone));
+    }
+
+    /// <summary>Safe-to-spend today in the current pay cycle (same maths as the device).</summary>
+    public async Task<SafeToSpendDto> GetSafeToSpendAsync(CancellationToken ct)
+    {
+        var payday = await db.Set<PlanningProfile>().AsNoTracking().Where(p => !p.IsDeleted).Select(p => p.PaydayDayOfMonth).FirstOrDefaultAsync(ct);
+        if (payday is not { } day)
+        {
+            return new SafeToSpendDto(false, null);
+        }
+
+        var zone = await ZoneAsync(ct);
+        var today = TimeZoneHelper.LocalDate(DateTime.UtcNow, zone);
+        var (start, next) = SafeToSpend.Cycle(day, today);
+        var fromUtc = TimeZoneHelper.LocalToUtc(start, TimeOnly.MinValue, zone);
+        var toUtc = TimeZoneHelper.LocalToUtc(today.AddDays(1), TimeOnly.MinValue, zone);
+        var txs = await db.Set<Transaction>().AsNoTracking().Where(t => !t.IsDeleted && t.OccurredAtUtc >= fromUtc && t.OccurredAtUtc < toUtc).ToListAsync(ct);
+        var recurring = await db.Set<RecurringTransaction>().AsNoTracking().Where(r => !r.IsDeleted && r.IsActive && r.NextDueDate < next).ToListAsync(ct);
+        var subs = await db.Set<Subscription>().AsNoTracking().Where(s => !s.IsDeleted && s.Status == SubscriptionStatus.Active && s.NextRenewalDate < next).ToListAsync(ct);
+        var emis = await db.Set<LoanPayment>().AsNoTracking().Where(p => !p.IsDeleted && p.Status == LoanPaymentStatus.Due && p.DueDate < next).ToListAsync(ct);
+        var investments = await db.Set<Investment>().AsNoTracking().Where(i => !i.IsDeleted && !i.IsClosed && i.SipAmountMinor > 0).ToListAsync(ct);
+        var goals = await db.Set<SavingsGoal>().AsNoTracking().Where(g => !g.IsDeleted && g.Status == SavingsGoalStatus.Active && g.TargetDate > today).ToListAsync(ct);
+        var goalIds = goals.Select(g => g.Id).ToList();
+        var contributions = await db.Set<SavingsContribution>().AsNoTracking().Where(c => !c.IsDeleted && goalIds.Contains(c.SavingsGoalId)).ToListAsync(ct);
+        return new SafeToSpendDto(true, SafeToSpend.Compute(day, today, zone, txs, recurring, subs, emis, investments, goals, contributions));
     }
 
     private async Task<TimeZoneInfo> ZoneAsync(CancellationToken ct)

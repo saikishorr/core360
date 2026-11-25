@@ -92,6 +92,10 @@ public sealed class FinanceController(FinanceService finance) : ApiControllerBas
 
     [HttpGet("net-worth")]
     public async Task<ActionResult<ApiResponse<NetWorthDto>>> NetWorth(CancellationToken ct) => Ok(await finance.GetNetWorthAsync(ct));
+
+    /// <summary>Safe-to-spend today, days until payday and the commitments still due this pay cycle (needs a payday in the planning profile).</summary>
+    [HttpGet("safe-to-spend")]
+    public async Task<ActionResult<ApiResponse<SafeToSpendDto>>> SafeToSpend(CancellationToken ct) => Ok(await finance.GetSafeToSpendAsync(ct));
 }
 
 [Route("api/v1/search")]
