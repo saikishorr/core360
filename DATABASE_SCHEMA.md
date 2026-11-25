@@ -1,6 +1,6 @@
 # Core360 – Database Schema
 
-* **Server:** PostgreSQL (tested with 17/18). Migrations: `backend/src/Core360.Infrastructure/Persistence/Migrations`. Generated idempotent SQL: [`docs/sql/initial_schema.sql`](docs/sql/initial_schema.sql) – **65 tables (+ `__ef_migrations_history`)**. Migrations: `InitialSchema`, `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts`, `PlanningAndForecast`, `Commitments`, `RevisionEngine`, `SafeToSpend`.
+* **Server:** PostgreSQL (tested with 17/18). Migrations: `backend/src/Core360.Infrastructure/Persistence/Migrations`. Generated idempotent SQL: [`docs/sql/initial_schema.sql`](docs/sql/initial_schema.sql) – **70 tables (+ `__ef_migrations_history`)**. Migrations: `InitialSchema`, `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts`, `PlanningAndForecast`, `Commitments`, `RevisionEngine`, `SafeToSpend`, `DevDeskFoundation`.
 * **Device:** SQLite (Drift) encrypted with SQLite3MultipleCiphers – generic `records` table + `outbox` + `key_values` (see below).
 
 ## Conventions (all user-owned tables)
@@ -154,7 +154,7 @@ erDiagram
 | `interviews` | `RoundName`, `RoundType`, `ScheduledAtUtc`, duration, mode, link, interviewers, prep notes, questions, feedback, `Outcome`. |
 | `skills`, `skill_progress_logs` | `Category`, `Proficiency` 0-5, `TargetProficiency` 0-5 (gap analysis). |
 | `learning_roadmaps`, `roadmap_topics`, `study_sessions` | Roadmap kind/status/target; topics with sub-topics, `EstimatedHours`, due date, assessment score; logged study minutes. |
-| `projects`, `project_milestones`, `project_releases` | Tech stack, repo/deploy URLs, status, requirements, notes, `ExternalRepoRef` (future GitHub). Tasks/bugs are `task_items` with `ProjectId`. |
+| `projects`, `project_milestones`, `project_releases` | Tech stack, repo/deploy URLs, status, requirements, notes, `ExternalRepoRef` (future GitHub); DevDesk adds `ProjectType` (default Other), `Category`, `Priority` (default Medium), `CurrentVersion`, `ColorHex`, `LogoDocumentId` → documents, `GoalId` → goals. Development tasks are `task_items` with `ProjectId`. |
 | `work_journal_entries` | Daily log typed as activity / issue resolved / assignment / responsibility / achievement / learning / feedback. |
 | `employments`, `salary_records` | Roles & dates; joining/revision/promotion/bonus/incentive/payout with CTC, monthly net, one-off amount. |
 | `certifications` | Issuer, credential id/URL, issued/expiry, `ReminderDaysBefore`. |
@@ -164,6 +164,17 @@ erDiagram
 | `review_decks` | `Name`, `Kind` (General/Exam/Interview), `ExamId?`, `SkillId?`, `RoadmapId?`, `JobApplicationId?`, `IsArchived`. |
 | `review_cards` | `DeckId`, `Question`, `Answer?`, `Topic?`, `Tags?`, `SyllabusTopicId?`, `Source` (Manual/PreviousYear/Import), `Year?`; SM-2 state `Repetitions`, `IntervalDays`, `EasePermille` (ease ×1000), `Lapses`, `DueDate`, `LastReviewedOn?`, `IsSuspended`. Index `(UserId, DueDate)`. |
 | `card_reviews` | `CardId`, `DeckId?`, `SyllabusTopicId?` (copied for accuracy statistics), `ReviewedAtUtc`, `Grade` 0–5, `DurationSeconds?`. Index `(UserId, ReviewedAtUtc)`. |
+
+### DevDesk
+| Table | Key columns |
+|---|---|
+| `project_environments` | `ProjectId`, `Name`, `Kind` (Development/Testing/Staging/Production), `Url`, `Branch`, `Notes`, `SortOrder`. No credentials. |
+| `dev_issues` | `ProjectId`, `Title`, `Description`, `Severity`, `Priority`, `Status` (Open/Investigating/InProgress/Resolved/Verified/Reopened/Closed), `EnvironmentId` → project_environments, `EnvironmentText`, `AffectedVersion`, `FixedVersion`, `FixedInReleaseId` → project_releases, `StepsToReproduce`, `ExpectedBehavior`, `ActualBehavior`, `ErrorLog` (100 000), `RootCause`, `Resolution`, `RelatedRefs`, `Tags`, `TaskItemId` → task_items, `ReportedAtUtc`, `ResolvedAtUtc`, `ClosedAtUtc`. Index `(UserId, ProjectId, Status)`. Screenshots are `documents` with `LinkedEntityType = 'DevIssue'`. |
+| `code_snippets` | `Title`, `Description`, `Language`, `Category`, `Tags`, `IsFavorite`, `UsageExample`, `ProjectId`. |
+| `snippet_files` | `SnippetId`, `FileName`, `Language`, `Content` (200 000), `SortOrder`. |
+| `snippet_revisions` | `SnippetId`, `SnippetFileId`, `FileName`, `Content`, `CapturedAtUtc` – previous versions. |
+| `task_items` (additions) | `DevStage` (nullable), `AcceptanceCriteria`, `ActualMinutes`, `ReleaseId` → project_releases. Index `(UserId, ProjectId, DevStage)`. Kinds add Epic/UserStory/Improvement/TechDebt. |
+| `notes` (additions) | Kind adds `Knowledge`; `KnowledgeType`, `ProjectId` → projects, `SourceUrl`. |
 
 ## Device schema (Drift, `mobile/lib/core/db/app_database.dart`)
 

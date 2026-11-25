@@ -23,6 +23,13 @@ Progress per item is tracked in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.m
 7. Google/Outlook calendar sync.
 8. Optional AI assistant behind `IInsightRule`, user-approved.
 
+## DevDesk (developer workspace) – phases
+1. ✅ Foundation: navigation, dashboard, project workspace, development tasks, bug tracking, snippets, knowledge base (v0.5.0).
+2. Development operations: release management with draft changelogs, deployment tracking, time tracking, GitHub (read-only, OAuth device flow – needs a GitHub OAuth App client id), engineering analytics.
+3. Technical workspace: API workspace (Postman import/export, secret variables), database documentation and saved queries (never executed), infrastructure (domains, servers, SSL, DNS, renewals → FinTrack), server-side website/API monitoring.
+4. Advanced integration: freelance clients, quotations, invoices and payments → FinTrack without duplicates; budgets and profitability; portfolio/journal/resume links; DevDesk intelligence rules (approval before changes).
+5. Production readiness: security review, performance, offline/sync tests, accessibility.
+
 ## Risks & dependencies
 | Risk | Mitigation |
 |---|---|

@@ -1,6 +1,6 @@
 # Progress – DevDesk (developer workspace, 4th Core360 module)
 
-Next step: P1.7 – docs (CHANGELOG 0.5.0, ARCHITECTURE, DATABASE_SCHEMA, API, README, ROADMAP, DEVELOPMENT_PROGRESS), full runs, APK.
+Next step: Phase 2, P2.1 – release management (status/type/semver, linked tasks/bugs, draft changelog generated from completed tasks and resolved bugs, reviewed before publishing). Start when asked to continue.
 
 Resume with: `continue — read PROGRESS_DEVDESK.md and resume from "Next step".`
 Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One commit per ticked sub-task.
@@ -31,7 +31,7 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - [x] P1.4 Device: navigation (Dev tab + centre quick add), DevDesk dashboard (counts, deadlines, bugs, releases, notes, quick actions, show/hide + order, project/status filter), routes
 - [x] P1.5 Device: project workspace (Overview, Tasks Kanban/list/calendar, Bugs, Releases, Docs, Environments), bug tracker with statistics, widget tests
 - [x] P1.6 Device: snippet library (syntax highlighting, copy, favourites, files, version history, filters) + knowledge base (Markdown, [[links]], backlinks, type filter), global search routing, widget tests
-- [ ] P1.7 Docs (CHANGELOG, ARCHITECTURE, DATABASE_SCHEMA, API, README, ROADMAP, DEVELOPMENT_PROGRESS), full runs, APK
+- [x] P1.7 Docs (CHANGELOG, ARCHITECTURE, DATABASE_SCHEMA, API, README, ROADMAP, DEVELOPMENT_PROGRESS), full runs, APK
 
 ### Phase 2 – Development operations
 - [ ] P2.1 Release management: release status/type/semver fields, linked tasks/bugs, draft changelog generator (review before publish)
@@ -60,3 +60,4 @@ Branch: `feature/devdesk` (from `feature/concepts-batch-a` @ `7586cec`). One com
 - P1.4 ✅ Shell: Home · Life · Finance · Career · Dev + Quick Add floating button (dev quick actions added); DevDesk hub (devdesk_hub.dart) with overview, workflow pipeline, deadlines, bugs, projects (status filter), releases, recent notes, quick actions; project filter; show/hide + reorder (devdesk.layout); /dev routes. Built together with P1.5–P1.6 (shared imports), committed once.
 - P1.5 ✅ project_workspace.dart: projects list, workspace tabs Overview/Tasks/Bugs/Releases/Docs (environments, milestones, links, goal, markdown requirements, release timeline, attachments), DevTaskBoard (Kanban by stage with drag, list, 14-day agenda, kind filter), /dev/tasks; CareerOS project routes now open the workspace (old duplicate screens removed); KanbanBoard gains columnOf. bug_screens.dart: tracker with stats, severity breakdown, filters, resolution history, detail with status change, plan-a-fix task link, attachments.
 - P1.6 ✅ snippet_screens.dart (search incl. code, language/favourite filters, highlighted multi-file view, copy, secret masking, version history + restore), knowledge_screens.dart (search, type filter, Markdown view, [[links]] resolve/create, backlinks, attachments), core/widgets/code_view.dart + markdown_view.dart, core/domain/knowledge.dart, search routes for new types. devdesk_ui_test (7). flutter 124/124, analyze clean.
+- P1.7 ✅ CHANGELOG 0.5.0, API (DevDesk resources + /devdesk/summary), DATABASE_SCHEMA (70 tables, DevDesk section), ARCHITECTURE (DevDesk module), README, ROADMAP (DevDesk phases), DEVELOPMENT_PROGRESS (verification log + phase). App 0.5.0+5; dist/Core360-0.5.0-{universal,arm64-v8a,armeabi-v7a}.apk. Final: dotnet 77+44, flutter 124, analyze clean.

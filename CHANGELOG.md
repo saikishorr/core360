@@ -2,6 +2,23 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.5.0] – 2026-11-25 (unreleased) – DevDesk, phase 1 (developer workspace)
+
+### Added
+- **DevDesk – the fourth module** (teal accent). The bottom bar is now Home · Life · Finance · Career · Dev; Quick Add moved to a floating button (with DevDesk actions: dev task, bug, snippet, tech note).
+- **DevDesk dashboard:** project counts (active / paused / completed / archived / ideas), pending and overdue development tasks, tasks per workflow stage, open and critical bugs with a severity breakdown, average fix time ("no data" until a bug is resolved), deadlines (overdue + next 14 days: project targets, milestones, dev tasks), upcoming and recent releases, recent technical notes, quick actions. Filter by project; projects section filters by status; sections can be hidden and reordered (Customise DevDesk). `GET /devdesk/summary?projectId=`.
+- **Software projects** extend the existing CareerOS projects (no second project store): type (website, mobile app, API, SaaS, desktop, open source, freelance, library), category, priority, current version, card colour, logo document, linked personal goal; environments (development / testing / staging / production with URL and branch – never credentials). Project workspace with Overview (stack, links, environments, milestones, goal, requirements and notes in Markdown, estimate vs actual), Tasks, Bugs, Releases (timeline with linked tasks and fixes) and Docs (technical notes, snippets, attachments). CareerOS project links open the workspace.
+- **Development tasks** are ordinary tasks (so they appear in the daily planner and calendar without duplicates) with a workflow stage Backlog → Planned → In progress → Code review → Testing → Completed, new kinds epic / user story / improvement / technical debt, acceptance criteria, actual time and the release they ship in. Stage and status stay consistent on server and device (ticking a task in the planner completes its stage). Kanban (drag between stages), list and 14-day agenda views, per project or across projects.
+- **Bug tracker:** severity, priority, status (open, investigating, in progress, resolved, verified, reopened, closed), environment, affected / fixed version and release, steps to reproduce, expected vs actual behaviour, error log, root cause, resolution, related commits / PRs, screenshots and files (attachments), resolved / closed timestamps set automatically. Statistics, severity breakdown, resolution history, "Plan a fix task" (one linked planner task).
+- **Snippet library:** snippets with several files, 15 languages (C#, PHP, JavaScript, TypeScript, SQL, Python, Dart, HTML, CSS, Java, Bash, PowerShell, JSON, YAML, text), built-in syntax highlighting, copy to clipboard, favourites, categories and tags, usage examples, related project, search across titles, tags and code, and automatic version history (previous content kept on every change, restore in one tap). Snippets are stored text and never executed.
+- **Knowledge base** on the existing notes (kind *Knowledge base*): knowledge type (concept, troubleshooting, error & fix, SQL, command, installation, server config, API docs, architecture decision, best practice, resource), project, source link, Markdown rendering (headings, lists, quotes, code blocks with highlighting, inline code, links), `[[Note title]]` cross-references with backlinks and "create missing note", attachments, full-text search.
+- **Secret masking:** text that looks like credentials (private keys, AWS/GitHub/Slack/Stripe/Google keys, JWTs, bearer tokens, connection-string and URL passwords, `password=`/`api_key:` assignments) is masked in code blocks, Markdown and error logs, with a warning and an explicit reveal.
+- Entities (server + device, versioned, soft-deleted, synced): `ProjectEnvironment`, `DevIssue`, `CodeSnippet`, `SnippetFile`, `SnippetRevision`; new fields on `Project`, `TaskItem` (`DevStage`, `AcceptanceCriteria`, `ActualMinutes`, `ReleaseId`) and `Note` (`KnowledgeType`, `ProjectId`, `SourceUrl`). Migration `DevDeskFoundation` (non-destructive; existing projects get type *Other* and priority *Medium*).
+
+### Changed
+- `notes` moved after tasks in the entity registry (parents before children for export/import) because knowledge notes can reference projects.
+- `KanbanBoard` accepts a custom column function.
+
 ## [0.4.0] – 2026-11-25 (unreleased) – Planning concepts (Batch A)
 
 ### Added

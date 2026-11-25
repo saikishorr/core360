@@ -2,6 +2,13 @@
 
 Last updated: 2026-11-25. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
+## Verification log – DevDesk phase 1 (2026-11-25)
+
+- `dotnet test`: 77 unit + 44 integration passed (new: `DevDeskTests` shared vectors – workflow, issue timestamps, bug statistics, progress, deadlines; `DevDeskApiTests` – stage/status, bug lifecycle, cross-project rejections, summary incl. filter and user isolation, snippet revisions on REST vs sync).
+- Migration `DevDeskFoundation` applied to local PostgreSQL 18 on API start; `docs/sql/initial_schema.sql` regenerated.
+- `flutter analyze`: no issues; `flutter test`: 124 passed (new `devdesk_test.dart`, `devdesk_ui_test.dart`). Drift codegen re-run (no table changes – generic `records`).
+- Not verified on a phone yet: navigation with five tabs + floating Quick Add, Kanban drag between stages, attachments on bugs, clipboard copy, Markdown rendering of long notes.
+
 ## Verification log – planning concepts, Batch A (2026-11-25)
 
 | Check | Result |
@@ -96,6 +103,9 @@ Job applications (all fields, 9 stages, Kanban/list, stage history), interviews 
 - ✅ Security controls documented in SECURITY.md; Docker/compose/env templates; Android release signing config (key.properties), minify/shrink
 - ⬜ Run CI, security audit, performance profiling, accessibility audit on device, Android release build, backup/restore drill
 - ⬜ Firebase Cloud Messaging (needs your Firebase project)
+
+### DevDesk – phase 1 foundation (2026-11-25) ✅ (🟡 device)
+Navigation (Dev tab), DevDesk dashboard, project workspace on the existing projects, development workflow on tasks, bug tracker, snippet library, knowledge base on notes, secret masking. Phases 2–5 (GitHub, releases/deployments, time tracking, analytics, API/database workspaces, infrastructure, monitoring, freelance, intelligence rules, security review) are planned in `PROGRESS_DEVDESK.md`.
 
 ### Planning concepts – Batch A (2026-11-25) ✅ (🟡 device)
 - ✅ A1 Sleep debt + rule-based energy forecast (dashboard card, `/forecast`, opt-in pre-shift notification, `GET /dashboard/energy-forecast`)

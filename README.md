@@ -53,6 +53,13 @@ Version **0.4.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
 - Skills and gap analysis, learning roadmaps and study sessions, projects (milestones, releases), work journal with achievement summaries
 - Employment and salary history (linked to FinTrack), certifications with renewal reminders
 
+### DevDesk (developer workspace)
+- Dashboard with projects by status, pending/overdue dev tasks, workflow pipeline, bugs by severity, deadlines, releases, recent technical notes and quick actions (customisable, filter by project).
+- Software projects (website, app, API, SaaS, desktop, open source, freelance…) with environments, milestones, releases and a workspace: Overview · Tasks · Bugs · Releases · Docs.
+- Development tasks (epics, features, stories, tasks, improvements, tech debt) on a Backlog → Completed Kanban that also feeds the daily planner.
+- Bug tracker with repro steps, logs, root cause, fixed version, attachments, statistics and resolution history.
+- Snippet library (multi-file, syntax highlighting for 15 languages, copy, favourites, version history) and a Markdown knowledge base with `[[links]]` and backlinks. Secrets in stored text are masked.
+
 ### Platform
 
 - Encrypted local database (SQLite3MultipleCiphers), PIN or biometric app lock with auto-lock
