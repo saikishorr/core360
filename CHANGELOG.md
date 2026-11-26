@@ -4,6 +4,11 @@ All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelo
 
 ## [0.6.0] – 2026-11-26 (unreleased) – Invest360 phase 1 and home fitness
 
+### Added - Local media player
+- LifeOS Media: device photo albums/date grids, full-screen swipe, pinch/double-tap zoom, sharing and confirmed system deletion; video library with thumbnails/durations and a landscape player with seeking, skip 10 seconds, brightness/volume swipes, control lock, screen-on and saved resume positions.
+- Music songs/albums/artists, persistent mini player, artwork, seeking, previous/next, shuffle and repeat off/one/all; background media notification with controls and stop on dismissal; reorderable/removable queue and paused restore of the last song. Today widget shows the playing track with a pause action; global search includes permitted media file names.
+- Local Android MediaStore access without media-file copies, uploads, sync or backup; only ids, playback modes, permission explanations and video positions use Drift key/value preferences. Separate permission explanations and Android 9/13+ permission handling, including Android 14 selected-photo access. Added `video_player`, `just_audio`, `audio_service`, `audio_session` and `permission_handler`; min SDK remains 24.
+
 ### Added - Goal-aware home fitness and diet
 - First-launch gain/lose cards and Settings > Fitness; changing goals requires confirmation, updates targets and switches the stable-id meal plan and strength schedule atomically while keeping all logged history.
 - Loss program: equipment-free bodyweight strength circuit (3 sets, 60-second rests), an approval-only progression ladder, and a lighter Indian home-food plan with raita, controlled grain portions and vegetarian Saturdays.

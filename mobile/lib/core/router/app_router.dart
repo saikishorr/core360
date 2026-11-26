@@ -12,6 +12,7 @@ import '../../features/fitness/fitness_screens.dart';
 import '../../features/forms/entity_forms.dart';
 import '../../features/insights/insights_screen.dart';
 import '../../features/life/life_screens.dart';
+import '../../features/media/media_screens.dart';
 import '../../features/recovery/recovery_screens.dart';
 import '../../features/reports/reports_screen.dart';
 import '../../features/search/search_screen.dart';
@@ -88,6 +89,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       ...lifeRoutes,
+      ...mediaRoutes,
       ...fitnessRoutes,
       ...routineRoutes,
       ...wellbeingRoutes,

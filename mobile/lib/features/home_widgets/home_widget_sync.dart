@@ -112,7 +112,7 @@ void handleWidgetLaunch(GoRouter router, Uri? uri) {
   if (uri == null || uri.scheme != 'core360') return;
   final target = '/${uri.host}${uri.path}';
   switch (target) {
-    case '/recovery' || '/recovery/sos' || '/checkin' || '/life/sleep' || '/closeout' || '/finance/drafts' || '/finance/safe-to-spend' || '/life/fitness':
+    case '/recovery' || '/recovery/sos' || '/checkin' || '/life/sleep' || '/closeout' || '/finance/drafts' || '/finance/safe-to-spend' || '/life/fitness' || '/life/media/playing':
       router.go('/home');
       router.push(target);
     case '/quickadd':

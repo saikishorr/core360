@@ -51,6 +51,11 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <LinearLayout android:id="@+id/today_media_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone" android:gravity="center_vertical">
+        <TextView android:id="@+id/today_media" style="@style/WidgetLine" android:layout_width="0dp" android:layout_weight="1" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/today_media_pause" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="@string/widget_media_pause" android:contentDescription="@string/widget_media_pause" android:textColor="#FFFFFFFF" android:background="@drawable/widget_button" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/today_streak"
         style="@style/WidgetLine"
@@ -88,6 +93,8 @@
         android:id="@+id/today_workout"
         style="@style/WidgetLine"
         android:visibility="gone" />
+
+
 
     <LinearLayout
         android:layout_width="match_parent"

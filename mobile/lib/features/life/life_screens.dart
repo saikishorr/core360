@@ -52,6 +52,7 @@ class LifeHubScreen extends ConsumerWidget {
     final doneHabits = habits.where((h) => HabitCalc.countOn(s![EntityType.habitLog].where((l) => l['habitId'] == h.id), today) >= h.integer('targetCount', 1)).length;
 
     final tiles = [
+      ('Media', Icons.perm_media_outlined, '/life/media', 'Photos, videos and music'),
       ('Tasks', Icons.check_circle_outline, '/life/tasks', '$openTasks open'),
       ('Daily planner', Icons.view_timeline_outlined, '/life/planner', 'Time-blocked day'),
       ('Calendar', Icons.calendar_month_outlined, '/life/calendar', 'Day · week · month'),

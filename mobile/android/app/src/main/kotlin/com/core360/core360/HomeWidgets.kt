@@ -1,6 +1,10 @@
 package com.core360.core360
 
 import android.appwidget.AppWidgetManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.view.KeyEvent
+import com.ryanheise.audioservice.MediaButtonReceiver
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -33,6 +37,15 @@ class TodayWidgetProvider : HomeWidgetProvider() {
                 setOnClickPendingIntent(R.id.today_drafts, launch(context, "core360://finance/drafts"))
                 setOnClickPendingIntent(R.id.today_safe, launch(context, "core360://finance/safe-to-spend"))
                 setOnClickPendingIntent(R.id.today_workout, launch(context, "core360://life/fitness"))
+                val media = widgetData.getString("media_line", "").orEmpty()
+                setTextViewText(R.id.today_media, media)
+                setViewVisibility(R.id.today_media_row, if (media.isBlank()) View.GONE else View.VISIBLE)
+                setOnClickPendingIntent(R.id.today_media, launch(context, "core360://life/media/playing"))
+                val pause = Intent(context, MediaButtonReceiver::class.java).apply {
+                    action = Intent.ACTION_MEDIA_BUTTON
+                    putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE))
+                }
+                setOnClickPendingIntent(R.id.today_media_pause, PendingIntent.getBroadcast(context, 7411, pause, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 setOnClickPendingIntent(R.id.today_root, launch(context, "core360://home"))
                 setOnClickPendingIntent(R.id.today_sos, launch(context, "core360://recovery/sos"))
                 setOnClickPendingIntent(R.id.today_add, launch(context, "core360://quickadd"))

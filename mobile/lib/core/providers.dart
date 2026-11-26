@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../features/media/music_handler.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -105,6 +106,7 @@ class SessionNotifier extends Notifier<Session> {
 
   /// Signs out and wipes all local data and credentials from the device.
   Future<void> signOut({bool revoke = true}) async {
+    await ref.read(musicHandlerProvider)?.stop();
     final tokens = ref.read(tokenStorageProvider);
     final api = ref.read(apiClientProvider);
     final refresh = await tokens.refreshToken();
