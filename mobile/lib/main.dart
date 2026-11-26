@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:home_widget/home_widget.dart';
 
 import 'app.dart';
+import 'features/home_widgets/home_widget_sync.dart';
 import 'core/auth/token_storage.dart';
 import 'core/db/app_database.dart';
 import 'core/network/trusted_roots.dart';
@@ -21,6 +23,9 @@ Future<void> main() async {
   // The local database is encrypted with a random key held in the platform keystore.
   final secure = SecureStore();
   final db = AppDatabase.encrypted(await secure.databaseKey());
+  if (Platform.isAndroid) {
+    await HomeWidget.registerInteractivityCallback(widgetInteractivity);
+  }
   MusicHandler? music;
   if (Platform.isAndroid) {
     music = await AudioService.init<MusicHandler>(

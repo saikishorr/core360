@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Core360WidgetTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:textColor">@color/widget_text</item>
+        <item name="android:colorAccent">#2563EB</item>
+    </style>
+    <style name="Core360WidgetText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/widget_text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <color name="widget_text">#0F172A</color>
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_border">#E3E7EF</color>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="32dp" android:gravity="center_vertical" android:orientation="horizontal">
+    <TextView android:id="@+id/row_name" style="@style/Core360WidgetText" android:text="" android:layout_width="0dp" android:layout_weight="1"/>
+    <TextView android:id="@+id/habit_check" style="@style/Core360WidgetText" android:text="○" android:layout_width="48dp" android:layout_height="32dp" android:gravity="center" android:textSize="24sp"/>
+</LinearLayout>

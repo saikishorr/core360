@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/widget_surface" android:theme="@style/Core360WidgetTheme">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/finance_label_safe" style="@style/Core360WidgetText" android:text="Safe today" android:textSize="10sp"/>
+        <TextView android:id="@+id/finance_safe" style="@style/Core360WidgetText" android:text="Open Core360" android:textStyle="bold"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/finance_label_worth" style="@style/Core360WidgetText" android:text="Net worth" android:textSize="10sp"/>
+        <TextView android:id="@+id/finance_worth" style="@style/Core360WidgetText" android:text="Open Core360" android:textStyle="bold"/>
+    </LinearLayout>
+</LinearLayout>

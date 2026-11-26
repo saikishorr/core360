@@ -38,6 +38,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   final AppDatabase db;
   final AudioPlayer player;
   bool _loading = false;
+  Future<void> _widgetUpdate = Future.value();
   int _loadEpoch = 0;
   bool get loading => _loading;
 
@@ -112,7 +113,6 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
           MediaControl.skipToPrevious,
           player.playing ? MediaControl.pause : MediaControl.play,
           MediaControl.skipToNext,
-          MediaControl.stop,
         ],
         androidCompactActionIndices: const [0, 1, 2],
         systemActions: const {MediaAction.seek},
@@ -139,16 +139,31 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     );
   }
 
-  Future<void> _widget() async {
+  Future<void> _widget() =>
+      _widgetUpdate = _widgetUpdate.then((_) => _writeWidget());
+
+  Future<void> _writeWidget() async {
     try {
       final item = mediaItem.value;
       await HomeWidget.saveWidgetData<String>(
         'media_line',
         player.playing && item != null ? 'Media: ${item.title}' : '',
       );
-      await HomeWidget.updateWidget(
-        qualifiedAndroidName: 'com.core360.core360.TodayWidgetProvider',
+      await HomeWidget.saveWidgetData<String>('media_title', item?.title ?? '');
+      await HomeWidget.saveWidgetData<String>(
+        'media_artist',
+        item?.artist ?? '',
       );
+      await HomeWidget.saveWidgetData<String>(
+        'media_art',
+        item?.artUri?.toString() ?? '',
+      );
+      await HomeWidget.saveWidgetData<bool>('media_playing', player.playing);
+      for (final provider in ['Today', 'NowPlaying']) {
+        await HomeWidget.updateWidget(
+          qualifiedAndroidName: 'com.core360.core360.${provider}WidgetProvider',
+        );
+      }
     } catch (_) {
       /* Widgets are optional on other platforms. */
     }

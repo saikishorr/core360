@@ -121,6 +121,45 @@ void main() {
     expect(mediaPermission(MediaKind.videos, 33), Permission.videos);
     expect(mediaPermission(MediaKind.music, 33), Permission.audio);
   });
+  test(
+    'media session exposes three notification controls and full metadata',
+    () async {
+      final player = FakePlayer();
+      addTearDown(player.indices.close);
+      final handler = MusicHandler(db, audioPlayer: player);
+      await handler.load(
+        const [
+          DeviceMedia(
+            id: 'content://media/external/audio/media/1',
+            kind: MediaKind.music,
+            name: 'Song.mp3',
+            title: 'Song',
+            artist: 'Artist',
+            art: 'content://media/external/audio/albumart/1',
+          ),
+        ],
+        0,
+        autoplay: false,
+      );
+      await handler.setRepeatMode(AudioServiceRepeatMode.none);
+      expect(handler.playbackState.value.controls, [
+        MediaControl.skipToPrevious,
+        MediaControl.play,
+        MediaControl.skipToNext,
+      ]);
+      expect(handler.playbackState.value.androidCompactActionIndices, [
+        0,
+        1,
+        2,
+      ]);
+      expect(handler.mediaItem.value!.title, 'Song');
+      expect(handler.mediaItem.value!.artist, 'Artist');
+      expect(
+        handler.mediaItem.value!.artUri,
+        Uri.parse('content://media/external/audio/albumart/1'),
+      );
+    },
+  );
   test('video resumes valid positions and restarts completed, removed or truncated files', () {
     expect(resumeVideoPosition(12345, 90000), 12345);
     expect(resumeVideoPosition(90000, 90000), 0);

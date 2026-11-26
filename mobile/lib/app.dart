@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/domain/fitness_data.dart';
+import 'core/domain/snapshot.dart';
 import 'core/domain/routine.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/platform/signals.dart';
@@ -35,7 +36,9 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
   }
 }
 
-final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
+);
 
 class Core360App extends ConsumerStatefulWidget {
   const Core360App({super.key});
@@ -44,7 +47,8 @@ class Core360App extends ConsumerStatefulWidget {
   ConsumerState<Core360App> createState() => _Core360AppState();
 }
 
-class _Core360AppState extends ConsumerState<Core360App> with WidgetsBindingObserver {
+class _Core360AppState extends ConsumerState<Core360App>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -53,15 +57,16 @@ class _Core360AppState extends ConsumerState<Core360App> with WidgetsBindingObse
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(syncEngineProvider).sync();
       // Let the session/lock redirect settle first (same as widget launches).
-      NotificationService.onOpenRoute = (route) => Future<void>.delayed(const Duration(milliseconds: 800), () {
-        if (!mounted) return;
-        final router = ref.read(routerProvider);
-        router.go('/home');
-        router.push(route);
-      });
+      NotificationService.onOpenRoute = (route) =>
+          Future<void>.delayed(const Duration(milliseconds: 800), () {
+            if (!mounted) return;
+            final router = ref.read(routerProvider);
+            router.go('/home');
+            router.push(route);
+          });
       ref.read(notificationServiceProvider).start();
       _upkeep();
-      if (ref.read(sessionProvider).mode == SessionMode.signedIn) registerBackgroundSync();
+      registerBackgroundSync();
       // Give the session/lock redirect a moment before opening the screen a widget points to.
       Future<void>.delayed(const Duration(milliseconds: 800), () {
         if (mounted) listenForWidgetLaunches(ref.read(routerProvider));
@@ -75,16 +80,20 @@ class _Core360AppState extends ConsumerState<Core360App> with WidgetsBindingObse
   /// keeps the coming week's routine blocks in step with shifts and templates.
   void _upkeep() {
     final now = DateTime.now();
-    if (_lastUpkeep != null && now.difference(_lastUpkeep!) < const Duration(minutes: 30)) return;
+    if (_lastUpkeep != null &&
+        now.difference(_lastUpkeep!) < const Duration(minutes: 30)) {
+      return;
+    }
     _lastUpkeep = now;
     if (!ref.read(sessionProvider).isReady) return;
-    unawaited(() async {
-      await refreshUpcomingRoutine(ref.read(localStoreProvider));
-      await refreshUpcomingFitness(ref.read(localStoreProvider));
-      // Opt-in passive signals: read once when the app opens (no-op while every signal is off).
-      await ref.read(signalsProvider.notifier).refreshAndImport();
-    }()
-        .catchError((Object _) {}));
+    unawaited(
+      () async {
+        await refreshUpcomingRoutine(ref.read(localStoreProvider));
+        await refreshUpcomingFitness(ref.read(localStoreProvider));
+        // Opt-in passive signals: read once when the app opens (no-op while every signal is off).
+        await ref.read(signalsProvider.notifier).refreshAndImport();
+      }().catchError((Object _) {}),
+    );
   }
 
   @override
@@ -101,6 +110,8 @@ class _Core360AppState extends ConsumerState<Core360App> with WidgetsBindingObse
         lock.onBackground();
       case AppLifecycleState.resumed:
         lock.onForeground();
+        // Headless widget engines have separate Drift stream notifications.
+        ref.invalidate(snapshotProvider);
         ref.read(syncEngineProvider).sync();
         _upkeep();
       default:

@@ -2,12 +2,20 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
-## [0.6.0] – 2026-11-26 (unreleased) – Invest360 phase 1 and home fitness
+## [0.7.0] – 2026-11-27 – Local media player and home screen widgets
 
-### Added - Local media player
-- LifeOS Media: device photo albums/date grids, full-screen swipe, pinch/double-tap zoom, sharing and confirmed system deletion; video library with thumbnails/durations and a landscape player with seeking, skip 10 seconds, brightness/volume swipes, control lock, screen-on and saved resume positions.
-- Music songs/albums/artists, persistent mini player, artwork, seeking, previous/next, shuffle and repeat off/one/all; background media notification with controls and stop on dismissal; reorderable/removable queue and paused restore of the last song. Today widget shows the playing track with a pause action; global search includes permitted media file names.
-- Local Android MediaStore access without media-file copies, uploads, sync or backup; only ids, playback modes, permission explanations and video positions use Drift key/value preferences. Separate permission explanations and Android 9/13+ permission handling, including Android 14 selected-photo access. Added `video_player`, `just_audio`, `audio_service`, `audio_session` and `permission_handler`; min SDK remains 24.
+### Added
+- Offline LifeOS photo gallery, landscape video player with resume, and background music player with artwork, queue, shuffle/repeat and a three-action media notification. Includes device filename search and a Today widget playing-track/pause row.
+- Android Tasks (resizable 2×2 to 4×2), Finance (2×1), Habit tracker (4×2), Fitness (4×1), and Now Playing (4×1) widgets alongside Today and Clean streak. Task rows open their editor; habit circles complete today's target without opening the app; Fitness starts the planned routine or shows completed kcal; native music buttons control the audio service.
+- Widget refresh after record/playback changes and an offline WorkManager refresh every 15 minutes, including local-only sessions. Finance also has hourly platform refresh. Light/dark widget surfaces use the design tokens.
+- Added `photo_manager`, `chewie`, and `on_audio_query` alongside the existing playback/permissions packages. A vendored BSD-3-Clause-licensed `on_audio_query_android` build-only patch supports AGP 9. Existing in-place MediaStore reading and custom video controls remain the media access path; media files are never copied, cached or synced.
+
+### Changed
+- Music notifications expose exactly Previous, Play/Pause, Next; dismissal stops playback. Now Playing widgets receive current title, artist and artwork URI with serialized updates.
+- Background widget habit actions use `LocalStore.save`, reject stale dates and archived/missing habits, and cannot double-log repeated taps. Shared Drift isolates, a database busy timeout, and a snapshot refresh on app resume support background writes.
+- App version is `0.7.0+11`; no backend entities or schema migrations.
+
+## [0.6.0] – 2026-11-26 (unreleased) – Invest360 phase 1 and home fitness
 
 ### Added - Goal-aware home fitness and diet
 - First-launch gain/lose cards and Settings > Fitness; changing goals requires confirmation, updates targets and switches the stable-id meal plan and strength schedule atomically while keeping all logged history.

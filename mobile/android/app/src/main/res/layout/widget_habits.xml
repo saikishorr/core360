@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="8dp" android:background="@drawable/widget_surface" android:theme="@style/Core360WidgetTheme">
+    <TextView android:id="@+id/widget_header" style="@style/Core360WidgetText" android:text="Habits today" android:textStyle="bold" android:layout_height="24dp"/>
+    <TextView android:id="@+id/widget_empty" style="@style/Core360WidgetText" android:text="No habits scheduled today"/>
+    <LinearLayout android:id="@+id/widget_rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+</LinearLayout>

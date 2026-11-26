@@ -5,7 +5,10 @@ part 'app_database.g.dart';
 
 /// Every synchronisable record, stored as JSON alongside indexed columns for filtering, sorting and search.
 /// This mirrors the server's generic entity pipeline and keeps the schema stable as entities evolve.
-@TableIndex(name: 'idx_records_type_sort', columns: {#entityType, #isDeleted, #sortKey})
+@TableIndex(
+  name: 'idx_records_type_sort',
+  columns: {#entityType, #isDeleted, #sortKey},
+)
 @TableIndex(name: 'idx_records_dirty', columns: {#dirty})
 @TableIndex(name: 'idx_records_type_parent', columns: {#entityType, #parentId})
 class Records extends Table {
@@ -62,7 +65,9 @@ class Outbox extends Table {
 
   IntColumn get attempts => integer().withDefault(const Constant(0))();
 
-  TextColumn get status => textEnum<OutboxStatus>().withDefault(Constant(OutboxStatus.pending.name))();
+  TextColumn get status => textEnum<OutboxStatus>().withDefault(
+    Constant(OutboxStatus.pending.name),
+  )();
 
   TextColumn get lastError => text().nullable()();
 
@@ -91,9 +96,12 @@ class AppDatabase extends _$AppDatabase {
     driftDatabase(
       name: 'core360',
       native: DriftNativeOptions(
+        // Widgets and WorkManager can write while the foreground UI is alive.
+        shareAcrossIsolates: true,
         setup: (db) {
           db.execute("PRAGMA hexkey = '$hexKey';");
           db.execute('PRAGMA foreign_keys = ON;');
+          db.execute('PRAGMA busy_timeout = 10000;');
         },
       ),
     ),
@@ -118,11 +126,16 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
-  Future<String?> getValue(String key) async => (await (select(keyValues)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
+  Future<String?> getValue(String key) async => (await (select(
+    keyValues,
+  )..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
 
-  Future<void> setValue(String key, String value) => into(keyValues).insertOnConflictUpdate(KeyValuesCompanion.insert(key: key, value: value));
+  Future<void> setValue(String key, String value) => into(
+    keyValues,
+  ).insertOnConflictUpdate(KeyValuesCompanion.insert(key: key, value: value));
 
-  Future<void> removeValue(String key) => (delete(keyValues)..where((t) => t.key.equals(key))).go();
+  Future<void> removeValue(String key) =>
+      (delete(keyValues)..where((t) => t.key.equals(key))).go();
 
   /// Wipes all local data (sign-out / account deletion).
   Future<void> wipe() => transaction(() async {

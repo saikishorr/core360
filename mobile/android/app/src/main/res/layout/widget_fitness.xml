@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/widget_surface" android:theme="@style/Core360WidgetTheme">
+    <TextView android:id="@+id/fitness_title" style="@style/Core360WidgetText" android:text="Today’s workout" android:layout_width="0dp" android:layout_weight="1" android:maxLines="2"/>
+    <TextView android:id="@+id/fitness_start" style="@style/Core360WidgetText" android:text="Start" android:layout_width="88dp" android:layout_height="48dp" android:gravity="center" android:textStyle="bold"/>
+</LinearLayout>
