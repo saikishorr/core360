@@ -17,7 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  setUpAll(() => AppTime.init());
+  // Initialize the user zone before constructing date-relative import fixtures.
+  AppTime.init();
   late AppDatabase db;
   late LocalStore store;
   setUp(() {

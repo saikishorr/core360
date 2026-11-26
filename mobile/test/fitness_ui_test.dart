@@ -38,14 +38,25 @@ void main() {
 
   Future<void> setUpFitness() async {
     await FitnessSeed.run(store, 'ui');
-    await store.save(EntityType.planningProfile, {'sleepTargetMinutes': 480, 'sex': 'male', 'birthYear': 2001, 'heightCm': 170, 'activityLevel': 'moderate', 'calorieSurplusKcal': 400, 'proteinPerKg': 1.8, 'fatPercent': 25, 'fitnessSafetyAcknowledgedAtUtc': '2026-11-01T00:00:00Z'});
+    await store.save(EntityType.planningProfile, {
+      'fitnessGoal': 'gain',
+      'sleepTargetMinutes': 480,
+      'sex': 'male',
+      'birthYear': 2001,
+      'heightCm': 170,
+      'activityLevel': 'moderate',
+      'calorieSurplusKcal': 400,
+      'proteinPerKg': 1.8,
+      'fatPercent': 25,
+      'fitnessSafetyAcknowledgedAtUtc': '2026-11-01T00:00:00Z',
+    });
     await store.save(EntityType.healthRecord, {'date': AppTime.isoDate(AppTime.today().subtract(const Duration(days: 1))), 'metric': 'weight', 'value': 60, 'unit': 'kg'});
   }
 
   Widget app(Widget home, {bool dark = false}) => ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db), localStoreProvider.overrideWithValue(store)],
-        child: MaterialApp(theme: dark ? AppTheme.dark() : AppTheme.light(), home: home),
-      );
+    overrides: [databaseProvider.overrideWithValue(db), localStoreProvider.overrideWithValue(store)],
+    child: MaterialApp(theme: dark ? AppTheme.dark() : AppTheme.light(), home: home),
+  );
 
   Future<void> settle(WidgetTester tester, [int rounds = 3]) async {
     for (var i = 0; i < rounds; i++) {
@@ -53,6 +64,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
   }
+
+  testWidgets('first fitness launch asks for a goal', (tester) async {
+    await tester.pumpWidget(app(const FitnessHubScreen()));
+    await settle(tester);
+    expect(find.text('Increase weight'), findsOneWidget);
+    expect(find.text('Decrease weight'), findsOneWidget);
+    expect(await store.all(EntityType.planningProfile), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('changing an existing goal requires confirmation and cancel preserves it', (tester) async {
+    await tester.runAsync(setUpFitness);
+    await tester.pumpWidget(app(const FitnessSetupScreen()));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Decrease weight'));
+    await tester.tap(find.text('Decrease weight'));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.text('Save and plan my week'), 350, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Save and plan my week'));
+    await tester.pumpAndSettle();
+    expect(find.text('Change fitness goal?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    final profile = (await tester.runAsync(() => store.all(EntityType.planningProfile)))!.single;
+    expect(profile['fitnessGoal'], 'gain');
+    await tester.pumpWidget(const SizedBox());
+  });
 
   for (final dark in [false, true]) {
     testWidgets('fitness and diet screens meet tap-target, label and contrast guidelines (${dark ? 'dark' : 'light'})', (tester) async {
@@ -113,24 +151,34 @@ void main() {
     var st = PlayerClock.start(summary.timeline, t0);
     st = PlayerClock.pause(st, summary.timeline, t0.add(const Duration(seconds: 50)));
     st = PlayerClock.resume(st, t0.add(const Duration(seconds: 120)));
-    await tester.runAsync(() => PlayerStore.save(db, {
-          'routineId': burn.id,
-          'routineName': 'Burn 100 Calories',
-          'startedAtUtc': AppTime.isoUtc(t0),
-          'setsDelta': 0,
-          'state': st.toJson(),
-          'results': {
-            '1': {'actualSeconds': 30},
-          },
-        }));
+    await tester.runAsync(
+      () => PlayerStore.save(db, {
+        'routineId': burn.id,
+        'routineName': 'Burn 100 Calories',
+        'startedAtUtc': AppTime.isoUtc(t0),
+        'setsDelta': 0,
+        'state': st.toJson(),
+        'results': {
+          '1': {'actualSeconds': 30},
+        },
+      }),
+    );
 
-    final router = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('home')), routes: [GoRoute(path: 'player', builder: (_, _) => const WorkoutPlayerScreen())]),
-    ]);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [databaseProvider.overrideWithValue(db), localStoreProvider.overrideWithValue(store)],
-      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
-    ));
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: Text('home')),
+          routes: [GoRoute(path: 'player', builder: (_, _) => const WorkoutPlayerScreen())],
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db), localStoreProvider.overrideWithValue(store)],
+        child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+      ),
+    );
     router.push('/player');
     await settle(tester);
     // Jumping Jacks 125–155, rest 155–170, Mountain Climber 170–200 → Mountain Climber with ~10 s left.
@@ -184,9 +232,15 @@ void main() {
     final today = AppTime.today();
     final burn = (await store.all(EntityType.workoutRoutine)).firstWhere((r) => r['name'] == 'Burn 100 Calories');
     await store.save(EntityType.workoutSession, {
-      'workoutRoutineId': burn['id'], 'routineName': 'Burn 100 Calories', 'date': AppTime.isoDate(today), 'status': 'completed',
-      'startedAtUtc': AppTime.isoUtc(AppTime.toUtc(DateTime(today.year, today.month, today.day, 6))), 'endedAtUtc': AppTime.isoUtc(AppTime.toUtc(DateTime(today.year, today.month, today.day, 6, 11))),
-      'activeSeconds': 420, 'estimatedKcal': 56, 'results': '[]',
+      'workoutRoutineId': burn['id'],
+      'routineName': 'Burn 100 Calories',
+      'date': AppTime.isoDate(today),
+      'status': 'completed',
+      'startedAtUtc': AppTime.isoUtc(AppTime.toUtc(DateTime(today.year, today.month, today.day, 6))),
+      'endedAtUtc': AppTime.isoUtc(AppTime.toUtc(DateTime(today.year, today.month, today.day, 6, 11))),
+      'activeSeconds': 420,
+      'estimatedKcal': 56,
+      'results': '[]',
     });
     var s = await snapshot();
     final (from, to) = periodRange(ReportPeriod.week, today);
@@ -219,12 +273,45 @@ void main() {
     final countsBefore = {for (final t in fitnessExportTypes) t: (await store.all(t)).length};
     final json = jsonEncode({
       'format': 'core360-starter',
-      'equipment': [{'name': 'Dumbbell 10 kg', 'type': 'dumbbell', 'weightKg': 10, 'quantity': 1}, {'name': 'Resistance band', 'type': 'band'}],
-      'exercises': [{'name': 'Wall sit', 'kind': 'timed', 'seconds': 40, 'met': 3.5}],
-      'routines': [{'name': 'Quick legs', 'goal': 'strength', 'steps': [{'exercise': 'Goblet squat', 'sets': 3, 'repMin': 10, 'repMax': 15, 'loadCount': 1, 'loadKg': 10}, {'exercise': 'Wall sit', 'sets': 2, 'seconds': 40}]}],
-      'foods': [{'name': 'Idli', 'serving': '2 idlis', 'servingSize': 100, 'kcal': 140, 'protein': 4, 'dietClass': 'veg'}],
-      'dietRules': [{'day': 'saturday', 'avoid': 'nonVeg'}],
-      'mealPlan': {'name': 'Weight gain – Indian home food', 'days': [{'day': 'monday', 'slots': [{'name': 'Breakfast', 'items': [{'food': 'Idli', 'servings': 2}]}]}]},
+      'equipment': [
+        {'name': 'Dumbbell 10 kg', 'type': 'dumbbell', 'weightKg': 10, 'quantity': 1},
+        {'name': 'Resistance band', 'type': 'band'},
+      ],
+      'exercises': [
+        {'name': 'Wall sit', 'kind': 'timed', 'seconds': 40, 'met': 3.5},
+      ],
+      'routines': [
+        {
+          'name': 'Quick legs',
+          'goal': 'strength',
+          'steps': [
+            {'exercise': 'Goblet squat', 'sets': 3, 'repMin': 10, 'repMax': 15, 'loadCount': 1, 'loadKg': 10},
+            {'exercise': 'Wall sit', 'sets': 2, 'seconds': 40},
+          ],
+        },
+      ],
+      'foods': [
+        {'name': 'Idli', 'serving': '2 idlis', 'servingSize': 100, 'kcal': 140, 'protein': 4, 'dietClass': 'veg'},
+      ],
+      'dietRules': [
+        {'day': 'saturday', 'avoid': 'nonVeg'},
+      ],
+      'mealPlan': {
+        'name': 'Weight gain – Indian home food',
+        'days': [
+          {
+            'day': 'monday',
+            'slots': [
+              {
+                'name': 'Breakfast',
+                'items': [
+                  {'food': 'Idli', 'servings': 2},
+                ],
+              },
+            ],
+          },
+        ],
+      },
     });
     final first = await StarterImport.run(store, json);
     expect(first.problems, isEmpty);
@@ -233,7 +320,7 @@ void main() {
     final again = await StarterImport.run(store, json);
     expect(again.addedTotal, 0);
     expect((await store.all(EntityType.dietRule)).length, countsBefore[EntityType.dietRule]);
-    expect((await store.all(EntityType.mealPlan)).length, 1);
+    expect((await store.all(EntityType.mealPlan)).length, 2);
     expect(await FitnessSeed.run(store, 'ui'), 0);
   });
 }

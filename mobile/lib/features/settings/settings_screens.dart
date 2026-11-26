@@ -124,6 +124,7 @@ class SettingsScreen extends ConsumerWidget {
             if (context.mounted) await openPlanningSettings(context, s);
           },
         ),
+        ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.fitness_center), title: const Text('Fitness'), subtitle: const Text('Goal, workout program and diet targets'), onTap: () => context.push('/life/fitness/setup')),
         const SectionHeader('Notifications'),
         ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.notifications_outlined), title: const Text('Notification preferences'), subtitle: const Text('Categories and quiet hours'), onTap: () => context.push('/settings/notifications')),
         ListTile(

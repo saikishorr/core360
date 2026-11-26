@@ -30,15 +30,15 @@ abstract final class FitnessData {
     });
 
   static StepPlan plan(Json step, Json? exercise) => StepPlan(
-        timed: (exercise?['kind'] ?? (step['durationSeconds'] != null ? 'timed' : 'reps')) == 'timed',
-        sets: step.integer('sets', 1),
-        durationSeconds: step.intOrNull('durationSeconds'),
-        repMax: step.intOrNull('repMax'),
-        restSecondsOverride: step.intOrNull('restSecondsOverride'),
-        isPerSide: step.flag('isPerSide'),
-        slowTempo: step.flag('slowTempo'),
-        met: exercise?.dbl('met', 3.5) ?? 3.5,
-      );
+    timed: (exercise?['kind'] ?? (step['durationSeconds'] != null ? 'timed' : 'reps')) == 'timed',
+    sets: step.integer('sets', 1),
+    durationSeconds: step.intOrNull('durationSeconds'),
+    repMax: step.intOrNull('repMax'),
+    restSecondsOverride: step.intOrNull('restSecondsOverride'),
+    isPerSide: step.flag('isPerSide'),
+    slowTempo: step.flag('slowTempo'),
+    met: exercise?.dbl('met', 3.5) ?? 3.5,
+  );
 
   /// Latest logged body weight (kg), or null.
   static double? latestWeightKg(Iterable<Json> health) {
@@ -63,20 +63,26 @@ final class RoutineSummary {
     this.exercises = [for (final st in steps) exercises[st['exerciseId']]];
     plans = [for (var i = 0; i < steps.length; i++) FitnessData.plan(steps[i], this.exercises[i])];
     getReadySeconds = routine.integer('getReadySeconds', 10);
-    timeline = WorkoutMath.timeline(plans, getReadySeconds, routine.integer('restBetweenExercisesSeconds', 15), routine.integer('restBetweenSetsSeconds', 75), routine.integer('rounds', 1),
-        setsDelta: setsDelta);
+    timeline = WorkoutMath.timeline(
+      plans,
+      getReadySeconds,
+      routine.integer('restBetweenExercisesSeconds', 15),
+      routine.integer('restBetweenSetsSeconds', 75),
+      routine.integer('rounds', 1),
+      setsDelta: setsDelta,
+    );
     durationSeconds = WorkoutMath.durationSeconds(timeline, plans);
     blockMinutes = WorkoutMath.blockMinutes(timeline, plans, getReadySeconds);
     kcal = bodyKg == null ? null : WorkoutMath.plannedKcal(timeline, plans, bodyKg);
   }
 
   factory RoutineSummary.of(DataSnapshot s, Json routine, {DateTime? today}) => RoutineSummary(
-        routine,
-        FitnessData.stepsOf(s[EntityType.routineStep], routine.id),
-        s.index(EntityType.exerciseDefinition),
-        bodyKg: FitnessData.latestWeightKg(s[EntityType.healthRecord]),
-        setsDelta: FitnessData.setsDelta(FitnessData.profile(s), today ?? AppTime.today()),
-      );
+    routine,
+    FitnessData.stepsOf(s[EntityType.routineStep], routine.id),
+    s.index(EntityType.exerciseDefinition),
+    bodyKg: FitnessData.latestWeightKg(s[EntityType.healthRecord]),
+    setsDelta: FitnessData.setsDelta(FitnessData.profile(s), today ?? AppTime.today()),
+  );
 
   final Json routine;
   final List<Json> steps;
@@ -101,8 +107,7 @@ abstract final class EquipmentCheck {
 
   static Set<String> ownedTypes(Iterable<Json> equipment) => {...alwaysAvailable, for (final e in equipment) e.str('type')};
 
-  static List<String> requiredTypes(Json? exercise) =>
-      (exercise?.str('requiredEquipment') ?? '').split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  static List<String> requiredTypes(Json? exercise) => (exercise?.str('requiredEquipment') ?? '').split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
 
   /// Can the user do this exercise with what they own? (equipment types only)
   static bool canDo(Json exercise, Iterable<Json> equipment) {
@@ -127,7 +132,9 @@ abstract final class EquipmentCheck {
         if (!owned.contains(t)) out.add('${r.exerciseName(i)} needs a ${t == 'pullUpBar' ? 'pull-up bar' : t}');
       }
       final st = r.steps[i];
-      if (!hasLoad(st.intOrNull('loadCount'), st.intOrNull('loadGrams'), equipment)) out.add('${r.exerciseName(i)} needs ${loadLabel(st.intOrNull('loadCount'), st.intOrNull('loadGrams'))}');
+      if (!hasLoad(st.intOrNull('loadCount'), st.intOrNull('loadGrams'), equipment)) {
+        out.add('${r.exerciseName(i)} needs ${loadLabel(st.intOrNull('loadCount'), st.intOrNull('loadGrams'))}');
+      }
     }
     return out.toList();
   }
@@ -146,8 +153,19 @@ List<ScheduledWorkout> scheduledWorkouts(Iterable<Json> slots, Iterable<Json> ro
       minutes = RoutineSummary(routine, FitnessData.stepsOf(steps, routine.id), exercises).blockMinutes;
       title = '${slot['kind'] == 'conditioning' ? 'Conditioning' : 'Workout'}: ${routine.str('name')}';
     }
-    out.add(ScheduledWorkout(slot.id, slot.str('dayOfWeek'), slot.integer('weekParity'), slot.str('kind'), routine?.id, slot.flag('isOptional') ? '$title (optional)' : title, minutes,
-        slot.flag('isOptional'), slot.dbl('sortOrder')));
+    out.add(
+      ScheduledWorkout(
+        slot.id,
+        slot.str('dayOfWeek'),
+        slot.integer('weekParity'),
+        slot.str('kind'),
+        routine?.id,
+        slot.flag('isOptional') ? '$title (optional)' : title,
+        minutes,
+        slot.flag('isOptional'),
+        slot.dbl('sortOrder'),
+      ),
+    );
   }
   return out;
 }
@@ -164,7 +182,9 @@ Future<void> reconcileFitnessDays(LocalStore store, Iterable<DateTime> dates) as
   bool isFitness(Json e) => e['routineItemId'] != null && e['routineShiftId'] == null && e['linkedEntityType'] != null;
   if (slots.isEmpty && plan == null && !events.any(isFitness)) return;
 
-  final workouts = scheduledWorkouts(slots, await store.all(EntityType.workoutRoutine), await store.all(EntityType.routineStep), {for (final x in await store.all(EntityType.exerciseDefinition)) x.id: x});
+  final workouts = scheduledWorkouts(slots, await store.all(EntityType.workoutRoutine), await store.all(EntityType.routineStep), {
+    for (final x in await store.all(EntityType.exerciseDefinition)) x.id: x,
+  });
   final days = plan == null ? const <Json>[] : await store.all(EntityType.mealPlanDay, parentId: plan.id);
   final mealSlots = <Json>[for (final d in days) ...await store.all(EntityType.mealSlot, parentId: d.id)];
   final shifts = await store.all(EntityType.workShift);
@@ -205,7 +225,8 @@ Future<void> _applyFitness(LocalStore store, List<Json> existing, List<FitnessBl
     final found = await store.getWithDeleted(EntityType.calendarEvent, b.id);
     final current = found?.$1;
     if (current != null && current.flag('isUserEdited')) continue;
-    final unchanged = current != null &&
+    final unchanged =
+        current != null &&
         found!.$2 == false &&
         current['title'] == b.title &&
         current.utc('startUtc') == b.startUtc &&
@@ -304,9 +325,10 @@ final class DayPlate {
         heightCm: profile.integer('heightCm'),
         age: age,
         activity: profile.strOrNull('activityLevel'),
-        surplusKcal: profile.integer('calorieSurplusKcal', 400),
+        fitnessGoal: profile.str('fitnessGoal', 'gain'),
+        surplusKcal: 400,
         adjustmentKcal: profile.integer('calorieAdjustmentKcal'),
-        proteinPerKg: profile.dbl('proteinPerKg', 1.8),
+        proteinPerKg: profile['fitnessGoal'] == 'lose' ? 2.0 : 1.8,
         fatPercent: profile.integer('fatPercent', 25),
         conditioningKcal: conditioning,
       );
@@ -319,7 +341,7 @@ final class DayPlate {
         ('BMR (Mifflin–St Jeor)', '${_fmt(target.bmr)} kcal'),
         ('Activity factor', '× ${target.activityFactor}'),
         ('Maintenance', '${target.maintenance} kcal'),
-        ('Surplus', '+${target.surplusKcal} kcal'),
+        (profile['fitnessGoal'] == 'lose' ? 'Deficit (BMR floor)' : 'Surplus', '${target.surplusKcal} kcal'),
         if (target.adjustmentKcal != 0) ('Approved adjustment', '${target.adjustmentKcal > 0 ? '+' : ''}${target.adjustmentKcal} kcal'),
         if (target.conditioningKcal != 0) ('Conditioning today (added back)', '+${target.conditioningKcal} kcal'),
         ('Daily target', '${target.targetKcal} kcal'),
@@ -332,7 +354,9 @@ final class DayPlate {
     final plan = activeMealPlan(s[EntityType.mealPlan]);
     final day = plan == null ? null : s[EntityType.mealPlanDay].where((d) => d['mealPlanId'] == plan.id && d['dayOfWeek'] == weekdayOf(date)).firstOrNull;
     final foods = s.index(EntityType.foodItem);
-    final slotRows = day == null ? <Json>[] : (s[EntityType.mealSlot].where((m) => m['mealPlanDayId'] == day.id).toList()..sort((a, b) => a.dbl('sortOrder').compareTo(b.dbl('sortOrder'))));
+    final slotRows = day == null
+        ? <Json>[]
+        : (s[EntityType.mealSlot].where((m) => m['mealPlanDayId'] == day.id).toList()..sort((a, b) => a.dbl('sortOrder').compareTo(b.dbl('sortOrder'))));
     final itemsBySlot = <String, List<Json>>{};
     for (final i in s[EntityType.mealSlotItem]) {
       (itemsBySlot[i.str('mealSlotId')] ??= []).add(i);
@@ -349,18 +373,16 @@ final class DayPlate {
       }
     }
     final factor = target == null ? 1.0 : DietMath.scaleFactor(planKcal, scalableKcal, target.targetKcal);
-    final blocks = {for (final e in s[EntityType.calendarEvent].where((e) => e['routineDate'] == iso && e['linkedEntityType'] == FitnessPlanner.mealSource)) e.str('routineItemId'): e};
+    final blocks = {
+      for (final e in s[EntityType.calendarEvent].where((e) => e['routineDate'] == iso && e['linkedEntityType'] == FitnessPlanner.mealSource)) e.str('routineItemId'): e,
+    };
     final slots = [
       for (final slot in slotRows)
-        PlateSlot(
-          slot,
-          [
-            for (final i in (itemsBySlot[slot.id] ?? const <Json>[])..sort((a, b) => a.dbl('sortOrder').compareTo(b.dbl('sortOrder'))))
-              if (foods[i['foodItemId']] case final f?)
-                PlateItem(i, f, f.flag('isScalable') ? DietMath.scaleServings(i.dbl('servings', 1), factor) : i.dbl('servings', 1), f.flag('isScalable') && factor != 1),
-          ],
-          blocks[slot.id],
-        ),
+        PlateSlot(slot, [
+          for (final i in (itemsBySlot[slot.id] ?? const <Json>[])..sort((a, b) => a.dbl('sortOrder').compareTo(b.dbl('sortOrder'))))
+            if (foods[i['foodItemId']] case final f?)
+              PlateItem(i, f, f.flag('isScalable') ? DietMath.scaleServings(i.dbl('servings', 1), factor) : i.dbl('servings', 1), f.flag('isScalable') && factor != 1),
+        ], blocks[slot.id]),
     ];
     final logs = s[EntityType.healthRecord].where((r) => r['metric'] == 'meal' && r['date'] == iso);
     return DayPlate._(date, target, inputs, slots, factor, logs.fold(0.0, (a, r) => a + r.dbl('value')), logs.fold(0.0, (a, r) => a + _protein(r)), planKcal, missing);
@@ -384,7 +406,8 @@ Json mealLog(Json food, double servings, DateTime date, {String? slotName, Strin
     'value': kcal,
     'unit': 'kcal',
     'source': 'manual',
-    'notes': '${slotName == null ? '' : '$slotName: '}${food.str('name')} × ${_servings(servings)} · ${protein.toStringAsFixed(1)} g protein (estimate)'
+    'notes':
+        '${slotName == null ? '' : '$slotName: '}${food.str('name')} × ${_servings(servings)} · ${protein.toStringAsFixed(1)} g protein (estimate)'
         '${mealSlotItemId == null ? '' : ' #$mealSlotItemId'}',
   };
 }
@@ -451,7 +474,17 @@ int waterTargetMl(DataSnapshot s, DateTime date) {
 
 /// Fitness section of the weekly/monthly reviews (null without fitness data in the period).
 final class FitnessReview {
-  FitnessReview._(this.sessionsDone, this.sessionsPlanned, this.trainingMinutes, this.progressionEvents, this.avgKcal, this.avgProtein, this.targetKcal, this.targetProtein, this.weightChange);
+  FitnessReview._(
+    this.sessionsDone,
+    this.sessionsPlanned,
+    this.trainingMinutes,
+    this.progressionEvents,
+    this.avgKcal,
+    this.avgProtein,
+    this.targetKcal,
+    this.targetProtein,
+    this.weightChange,
+  );
 
   final int sessionsDone;
   final int sessionsPlanned;
@@ -513,24 +546,29 @@ final class FitnessReview {
   }
 
   List<(String, String)> rows() => [
-        ('Workouts done / planned', '$sessionsDone / $sessionsPlanned'),
-        ('Training time', DateFmt.duration(trainingMinutes)),
-        ('Progression events', '$progressionEvents'),
-        ('Average kcal vs target', avgKcal == null ? 'Not logged' : '≈ ${avgKcal!.round()}${targetKcal == null ? '' : ' / $targetKcal'}'),
-        ('Average protein vs target', avgProtein == null ? 'Not logged' : '≈ ${avgProtein!.round()} g${targetProtein == null ? '' : ' / $targetProtein g'}'),
-        ('Weight change', weightChange == null ? 'Need 2 weigh-ins' : '${weightChange! >= 0 ? '+' : ''}${weightChange!.toStringAsFixed(1)} kg'),
-      ];
+    ('Workouts done / planned', '$sessionsDone / $sessionsPlanned'),
+    ('Training time', DateFmt.duration(trainingMinutes)),
+    ('Progression events', '$progressionEvents'),
+    ('Average kcal vs target', avgKcal == null ? 'Not logged' : '≈ ${avgKcal!.round()}${targetKcal == null ? '' : ' / $targetKcal'}'),
+    ('Average protein vs target', avgProtein == null ? 'Not logged' : '≈ ${avgProtein!.round()} g${targetProtein == null ? '' : ' / $targetProtein g'}'),
+    ('Weight change', weightChange == null ? 'Need 2 weigh-ins' : '${weightChange! >= 0 ? '+' : ''}${weightChange!.toStringAsFixed(1)} kg'),
+  ];
 
   List<String> attention() => [
-        if (sessionsPlanned > 0 && sessionsDone < sessionsPlanned) '${sessionsPlanned - sessionsDone} planned workout(s) missed',
-        if (avgKcal != null && targetKcal != null && avgKcal! < targetKcal! * 0.85) 'Eating well below the calorie target (estimate)',
-      ];
+    if (sessionsPlanned > 0 && sessionsDone < sessionsPlanned) '${sessionsPlanned - sessionsDone} planned workout(s) missed',
+    if (avgKcal != null && targetKcal != null && avgKcal! < targetKcal! * 0.85) 'Eating well below the calorie target (estimate)',
+  ];
 }
 
 List<Json> sessionResultsOf(Json session) {
   try {
     final v = jsonDecode(session.str('results', '[]'));
-    return v is List ? [for (final e in v) if (e is Map) e.cast<String, dynamic>()] : const [];
+    return v is List
+        ? [
+            for (final e in v)
+              if (e is Map) e.cast<String, dynamic>(),
+          ]
+        : const [];
   } on FormatException {
     return const [];
   }

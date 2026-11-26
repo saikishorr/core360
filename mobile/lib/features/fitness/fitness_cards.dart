@@ -58,8 +58,7 @@ class WeightTrendCard extends StatelessWidget {
     if (readings.length < 2) return const SizedBox.shrink();
     final today = AppTime.today();
     final profile = FitnessData.profile(snapshot);
-    final check = GainFeedback.evaluate(readings, today,
-        minKgPerWeek: (profile?.integer('gainRateMinGramsPerWeek', 250) ?? 250) / 1000, maxKgPerWeek: (profile?.integer('gainRateMaxGramsPerWeek', 500) ?? 500) / 1000);
+    final check = FitnessFeedback.evaluate(readings, today, profile?.str('fitnessGoal', 'gain') ?? 'gain');
     final goal = WeightTrend.activeGoal(snapshot);
     final trend = WeightTrend.compute(readings, today, (goal?['targetValue'] as num?)?.toDouble());
     final t = Theme.of(context).textTheme;

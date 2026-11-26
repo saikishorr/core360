@@ -18,43 +18,429 @@ abstract final class FitnessSeed {
   static const _kg5 = 5000;
 
   /// (key, name, type, loadGrams, quantity)
-  static const equipment = [
-    ('dumbbell-10', 'Dumbbell 10 kg', 'dumbbell', _kg10, 1),
-    ('dumbbell-5', 'Dumbbell 5 kg', 'dumbbell', _kg5, 2),
-    ('mat', 'Exercise mat', 'mat', null, 1),
-  ];
+  static const equipment = [('dumbbell-10', 'Dumbbell 10 kg', 'dumbbell', _kg10, 1), ('dumbbell-5', 'Dumbbell 5 kg', 'dumbbell', _kg5, 2), ('mat', 'Exercise mat', 'mat', null, 1)];
 
   /// (key, name, kind, muscles, equipment, seconds, repMin, repMax, met, cues, perSide, loadCount, loadGrams, harderKey)
   static const exercises = <(String, String, String, String, String, int?, int?, int?, double, String, bool, int?, int?, String?)>[
-    ('high-stepping', 'High Stepping', 'timed', 'cardio,hip flexors', '', 30, null, null, 8.0, 'Drive knees to hip height\nPump your arms\nStay on the balls of your feet', false, null, null, null),
-    ('jumping-jacks', 'Jumping Jacks', 'timed', 'cardio,shoulders', '', 30, null, null, 8.0, 'Arms overhead as feet go wide\nLand softly\nKeep a steady rhythm', false, null, null, null),
-    ('mountain-climber', 'Mountain Climber', 'timed', 'core,cardio', 'mat', 30, null, null, 8.0, 'Hands under shoulders\nDrive knees to chest one at a time\nKeep hips level', false, null, null, null),
-    ('squats', 'Squats', 'timed', 'quads,glutes', '', 30, null, null, 5.0, 'Feet shoulder-width\nSit back and down\nKnees track over toes\nStand tall at the top', false, null, null, null),
-    ('push-ups-timed', 'Push-Ups', 'timed', 'chest,triceps,shoulders', 'mat', 30, null, null, 3.8, 'Body in a straight line\nLower chest towards the floor\nPush the floor away\nDrop to knees if needed', false, null, null, null),
-    ('crunches', 'Abdominal Crunches', 'timed', 'abs', 'mat', 30, null, null, 3.8, 'Lower back on the mat\nLift shoulders, not the neck\nBreathe out on the way up', false, null, null, null),
-    ('leg-raises', 'Leg Raises', 'timed', 'abs,hip flexors', 'mat', 30, null, null, 3.8, 'Hands under hips\nLegs straight, lower slowly\nKeep lower back pressed down', false, null, null, null),
-    ('goblet-squat', 'Goblet squat', 'reps', 'quads,glutes', 'dumbbell', null, 10, 15, 5.0, 'Hold the dumbbell at your chest\nSit between your heels\nChest up, knees out\nDrive through the whole foot', false, 1, _kg10, 'bulgarian-split-squat'),
-    ('bulgarian-split-squat', 'Bulgarian split squat', 'reps', 'quads,glutes', 'dumbbell', null, 8, 12, 5.0, 'Rear foot on a chair or bed\nDumbbells at your sides\nDrop the back knee straight down\nFront knee over mid-foot', true, 2, _kg5, 'bulgarian-split-squat-goblet'),
-    ('bulgarian-split-squat-goblet', 'Bulgarian split squat (goblet)', 'reps', 'quads,glutes', 'dumbbell', null, 8, 12, 5.0, 'Hold one dumbbell at your chest\nRear foot elevated\nControl the way down', true, 1, _kg10, null),
-    ('floor-press', 'Dumbbell floor press', 'reps', 'chest,triceps', 'dumbbell,mat', null, 10, 15, 5.0, 'Lie on the mat, knees bent\nElbows at about 45°\nPause when upper arms touch the floor', false, 2, _kg5, 'floor-press-1-5'),
-    ('floor-press-1-5', '1½-rep floor press', 'reps', 'chest,triceps', 'dumbbell,mat', null, 8, 12, 5.0, 'Press halfway, lower, then press all the way\nThat is one rep\nMove slowly', false, 2, _kg5, null),
-    ('one-arm-row', 'One-arm dumbbell row', 'reps', 'back,biceps', 'dumbbell', null, 10, 12, 5.0, 'Hand and knee on a bed or chair\nPull the dumbbell to your hip\nSqueeze the shoulder blade', true, 1, _kg10, null),
-    ('rdl', 'Romanian deadlift', 'reps', 'hamstrings,glutes,back', 'dumbbell', null, 12, 15, 5.0, 'Soft knees\nPush hips back, dumbbells close to legs\nFlat back\nStand up by squeezing glutes', false, 2, _kg5, 'single-leg-rdl'),
-    ('single-leg-rdl', 'Single-leg RDL', 'reps', 'hamstrings,glutes', 'dumbbell', null, 8, 12, 5.0, 'Hold the dumbbell opposite the standing leg\nHinge, back leg straight behind\nHips square to the floor', true, 1, _kg10, null),
-    ('overhead-press', 'Standing overhead press', 'reps', 'shoulders,triceps', 'dumbbell', null, 8, 12, 5.0, 'Brace your core\nPress straight up\nDo not lean back', false, 2, _kg5, 'single-arm-press'),
-    ('single-arm-press', 'Single-arm press', 'reps', 'shoulders,core', 'dumbbell', null, 8, 12, 5.0, 'One dumbbell at the shoulder\nPress without leaning sideways\nFree hand on your hip', true, 1, _kg10, null),
-    ('biceps-curl', 'Biceps curl', 'reps', 'biceps', 'dumbbell', null, 10, 15, 3.5, 'Elbows by your sides\nCurl without swinging\nLower under control', false, 2, _kg5, 'slow-eccentric-curl'),
+    (
+      'high-stepping',
+      'High Stepping',
+      'timed',
+      'cardio,hip flexors',
+      '',
+      30,
+      null,
+      null,
+      8.0,
+      'Drive knees to hip height\nPump your arms\nStay on the balls of your feet',
+      false,
+      null,
+      null,
+      null,
+    ),
+    (
+      'jumping-jacks',
+      'Jumping Jacks',
+      'timed',
+      'cardio,shoulders',
+      '',
+      30,
+      null,
+      null,
+      8.0,
+      'Arms overhead as feet go wide\nLand softly\nKeep a steady rhythm',
+      false,
+      null,
+      null,
+      null,
+    ),
+    (
+      'mountain-climber',
+      'Mountain Climber',
+      'timed',
+      'core,cardio',
+      'mat',
+      30,
+      null,
+      null,
+      8.0,
+      'Hands under shoulders\nDrive knees to chest one at a time\nKeep hips level',
+      false,
+      null,
+      null,
+      null,
+    ),
+    (
+      'squats',
+      'Squats',
+      'timed',
+      'quads,glutes',
+      '',
+      30,
+      null,
+      null,
+      8.0,
+      'Feet shoulder-width\nSit back and down\nKnees track over toes\nStand tall at the top',
+      false,
+      null,
+      null,
+      null,
+    ),
+    (
+      'push-ups-timed',
+      'Push-Ups',
+      'timed',
+      'chest,triceps,shoulders',
+      'mat',
+      30,
+      null,
+      null,
+      8.0,
+      'Body in a straight line\nLower chest towards the floor\nPush the floor away\nDrop to knees if needed',
+      false,
+      null,
+      null,
+      null,
+    ),
+    (
+      'crunches',
+      'Abdominal Crunches',
+      'timed',
+      'abs',
+      'mat',
+      30,
+      null,
+      null,
+      8.0,
+      'Lower back on the mat\nLift shoulders, not the neck\nBreathe out on the way up',
+      false,
+      null,
+      null,
+      null,
+    ),
+    (
+      'leg-raises',
+      'Leg Raises',
+      'timed',
+      'abs,hip flexors',
+      'mat',
+      30,
+      null,
+      null,
+      8.0,
+      'Hands under hips\nLegs straight, lower slowly\nKeep lower back pressed down',
+      false,
+      null,
+      null,
+      null,
+    ),
+    (
+      'goblet-squat',
+      'Goblet squat',
+      'reps',
+      'quads,glutes',
+      'dumbbell',
+      null,
+      10,
+      15,
+      5.0,
+      'Hold the dumbbell at your chest\nSit between your heels\nChest up, knees out\nDrive through the whole foot',
+      false,
+      1,
+      _kg10,
+      'bulgarian-split-squat',
+    ),
+    (
+      'bulgarian-split-squat',
+      'Bulgarian split squat',
+      'reps',
+      'quads,glutes',
+      'dumbbell',
+      null,
+      8,
+      12,
+      5.0,
+      'Rear foot on a chair or bed\nDumbbells at your sides\nDrop the back knee straight down\nFront knee over mid-foot',
+      true,
+      2,
+      _kg5,
+      'bulgarian-split-squat-goblet',
+    ),
+    (
+      'bulgarian-split-squat-goblet',
+      'Bulgarian split squat (goblet)',
+      'reps',
+      'quads,glutes',
+      'dumbbell',
+      null,
+      8,
+      12,
+      5.0,
+      'Hold one dumbbell at your chest\nRear foot elevated\nControl the way down',
+      true,
+      1,
+      _kg10,
+      null,
+    ),
+    (
+      'floor-press',
+      'Dumbbell floor press',
+      'reps',
+      'chest,triceps',
+      'dumbbell,mat',
+      null,
+      10,
+      15,
+      5.0,
+      'Lie on the mat, knees bent\nElbows at about 45°\nPause when upper arms touch the floor',
+      false,
+      2,
+      _kg5,
+      'floor-press-1-5',
+    ),
+    (
+      'floor-press-1-5',
+      '1½-rep floor press',
+      'reps',
+      'chest,triceps',
+      'dumbbell,mat',
+      null,
+      8,
+      12,
+      5.0,
+      'Press halfway, lower, then press all the way\nThat is one rep\nMove slowly',
+      false,
+      2,
+      _kg5,
+      null,
+    ),
+    (
+      'one-arm-row',
+      'One-arm dumbbell row',
+      'reps',
+      'back,biceps',
+      'dumbbell',
+      null,
+      10,
+      12,
+      5.0,
+      'Hand and knee on a bed or chair\nPull the dumbbell to your hip\nSqueeze the shoulder blade',
+      true,
+      1,
+      _kg10,
+      null,
+    ),
+    (
+      'rdl',
+      'Romanian deadlift',
+      'reps',
+      'hamstrings,glutes,back',
+      'dumbbell',
+      null,
+      12,
+      15,
+      5.0,
+      'Soft knees\nPush hips back, dumbbells close to legs\nFlat back\nStand up by squeezing glutes',
+      false,
+      2,
+      _kg5,
+      'single-leg-rdl',
+    ),
+    (
+      'single-leg-rdl',
+      'Single-leg RDL',
+      'reps',
+      'hamstrings,glutes',
+      'dumbbell',
+      null,
+      8,
+      12,
+      5.0,
+      'Hold the dumbbell opposite the standing leg\nHinge, back leg straight behind\nHips square to the floor',
+      true,
+      1,
+      _kg10,
+      null,
+    ),
+    (
+      'overhead-press',
+      'Standing overhead press',
+      'reps',
+      'shoulders,triceps',
+      'dumbbell',
+      null,
+      8,
+      12,
+      5.0,
+      'Brace your core\nPress straight up\nDo not lean back',
+      false,
+      2,
+      _kg5,
+      'single-arm-press',
+    ),
+    (
+      'single-arm-press',
+      'Single-arm press',
+      'reps',
+      'shoulders,core',
+      'dumbbell',
+      null,
+      8,
+      12,
+      5.0,
+      'One dumbbell at the shoulder\nPress without leaning sideways\nFree hand on your hip',
+      true,
+      1,
+      _kg10,
+      null,
+    ),
+    (
+      'biceps-curl',
+      'Biceps curl',
+      'reps',
+      'biceps',
+      'dumbbell',
+      null,
+      10,
+      15,
+      3.5,
+      'Elbows by your sides\nCurl without swinging\nLower under control',
+      false,
+      2,
+      _kg5,
+      'slow-eccentric-curl',
+    ),
     ('slow-eccentric-curl', 'Slow-eccentric curl', 'reps', 'biceps', 'dumbbell', null, 8, 12, 3.5, 'Curl up normally\nLower for 4 seconds\nNo swinging', false, 2, _kg5, null),
     ('plank', 'Plank', 'timed', 'core', 'mat', 30, null, null, 3.8, 'Elbows under shoulders\nStraight line from head to heels\nSqueeze glutes, breathe', false, null, null, null),
-    ('reverse-lunge', 'Reverse lunge', 'reps', 'quads,glutes', 'dumbbell', null, 8, 12, 5.0, 'Dumbbells at your sides\nStep back, drop the back knee\nPush through the front heel', true, 2, _kg5, null),
-    ('push-ups-slow', 'Push-ups (slow, 3 s down)', 'reps', 'chest,triceps,shoulders', 'mat', null, 8, 20, 3.8, 'Lower for 3 seconds\nStraight body line\nStop 1–2 reps before failure', false, null, null, 'feet-elevated-push-ups'),
-    ('feet-elevated-push-ups', 'Feet-elevated push-ups', 'reps', 'chest,shoulders,triceps', 'mat', null, 8, 15, 3.8, 'Feet on a chair or bed\nHands a little wider than shoulders\nKeep hips in line', false, null, null, null),
-    ('bent-over-row', 'Bent-over row', 'reps', 'back,biceps', 'dumbbell', null, 12, 15, 5.0, 'Hinge to about 45°\nPull elbows back past your ribs\nFlat back', false, 2, _kg5, null),
-    ('glute-bridge', 'Glute bridge (dumbbell on hips)', 'reps', 'glutes,hamstrings', 'dumbbell,mat', null, 12, 20, 3.5, 'Dumbbell on your hips\nDrive through heels\nPause and squeeze at the top', false, 1, _kg10, null),
-    ('lateral-raise', 'Lateral raise', 'reps', 'shoulders', 'dumbbell', null, 10, 15, 3.5, 'Slight bend in the elbows\nRaise to shoulder height\nLower slowly', false, 2, _kg5, null),
-    ('overhead-triceps-extension', 'Overhead triceps extension', 'reps', 'triceps', 'dumbbell', null, 10, 15, 3.5, 'Hold one dumbbell with both hands\nElbows point up\nLower behind your head, then extend', false, 1, _kg10, null),
+    (
+      'reverse-lunge',
+      'Reverse lunge',
+      'reps',
+      'quads,glutes',
+      'dumbbell',
+      null,
+      8,
+      12,
+      5.0,
+      'Dumbbells at your sides\nStep back, drop the back knee\nPush through the front heel',
+      true,
+      2,
+      _kg5,
+      null,
+    ),
+    (
+      'push-ups-slow',
+      'Push-ups (slow, 3 s down)',
+      'reps',
+      'chest,triceps,shoulders',
+      'mat',
+      null,
+      8,
+      20,
+      3.8,
+      'Lower for 3 seconds\nStraight body line\nStop 1–2 reps before failure',
+      false,
+      null,
+      null,
+      'feet-elevated-push-ups',
+    ),
+    (
+      'feet-elevated-push-ups',
+      'Feet-elevated push-ups',
+      'reps',
+      'chest,shoulders,triceps',
+      'mat',
+      null,
+      8,
+      15,
+      3.8,
+      'Feet on a chair or bed\nHands a little wider than shoulders\nKeep hips in line',
+      false,
+      null,
+      null,
+      null,
+    ),
+    (
+      'bent-over-row',
+      'Bent-over row',
+      'reps',
+      'back,biceps',
+      'dumbbell',
+      null,
+      12,
+      15,
+      5.0,
+      'Hinge to about 45°\nPull elbows back past your ribs\nFlat back',
+      false,
+      2,
+      _kg5,
+      null,
+    ),
+    (
+      'glute-bridge',
+      'Glute bridge (dumbbell on hips)',
+      'reps',
+      'glutes,hamstrings',
+      'dumbbell,mat',
+      null,
+      12,
+      20,
+      3.5,
+      'Dumbbell on your hips\nDrive through heels\nPause and squeeze at the top',
+      false,
+      1,
+      _kg10,
+      null,
+    ),
+    (
+      'lateral-raise',
+      'Lateral raise',
+      'reps',
+      'shoulders',
+      'dumbbell',
+      null,
+      10,
+      15,
+      3.5,
+      'Slight bend in the elbows\nRaise to shoulder height\nLower slowly',
+      false,
+      2,
+      _kg5,
+      null,
+    ),
+    (
+      'overhead-triceps-extension',
+      'Overhead triceps extension',
+      'reps',
+      'triceps',
+      'dumbbell',
+      null,
+      10,
+      15,
+      3.5,
+      'Hold one dumbbell with both hands\nElbows point up\nLower behind your head, then extend',
+      false,
+      1,
+      _kg10,
+      null,
+    ),
     ('hammer-curl', 'Hammer curl', 'reps', 'biceps,forearms', 'dumbbell', null, 10, 15, 3.5, 'Palms face each other\nElbows still\nControl the way down', false, 2, _kg5, null),
-    ('calf-raise', 'Calf raise (holding dumbbell)', 'reps', 'calves', 'dumbbell', null, 15, 20, 3.5, 'Hold the dumbbell at your side\nRise high on your toes\nPause, lower slowly', false, 1, _kg10, null),
+    (
+      'calf-raise',
+      'Calf raise (holding dumbbell)',
+      'reps',
+      'calves',
+      'dumbbell',
+      null,
+      15,
+      20,
+      3.5,
+      'Hold the dumbbell at your side\nRise high on your toes\nPause, lower slowly',
+      false,
+      1,
+      _kg10,
+      null,
+    ),
   ];
 
   static const burn100Order = ['high-stepping', 'jumping-jacks', 'mountain-climber', 'squats', 'push-ups-timed', 'crunches', 'leg-raises'];
@@ -103,6 +489,7 @@ abstract final class FitnessSeed {
     ('sabzi', 'Mixed sabzi', '1 katori', 100, 'g', 90, 2.5, 9, 5, 'veg', false, 'Vegetables'),
     ('salad', 'Salad (cucumber, tomato, onion)', '1 bowl', 100, 'g', 25, 1, 5, 0.2, 'veg', false, 'Vegetables'),
     ('curd', 'Curd', '1 katori', 100, 'g', 60, 3.5, 4.5, 3, 'veg', false, 'Dairy'),
+    ('raita', 'Cucumber raita', '1 katori', 150, 'g', 80, 5, 8, 3, 'veg', false, 'Dairy'),
     ('milk', 'Milk (toned)', '100 ml', 100, 'ml', 58, 3.1, 4.7, 3, 'veg', true, 'Dairy'),
     ('paneer', 'Paneer', '100 g', 100, 'g', 265, 18, 1.2, 21, 'veg', false, 'Dairy'),
     ('chicken-curry', 'Chicken curry', '150 g', 150, 'g', 230, 26, 6, 11, 'nonVeg', false, 'Meat & fish'),
@@ -112,7 +499,7 @@ abstract final class FitnessSeed {
     ('peanuts', 'Peanuts (roasted)', '30 g', 30, 'g', 170, 7.5, 5, 14.5, 'veg', true, 'Nuts'),
     ('peanut-butter', 'Peanut butter', '1 tbsp', 16, 'g', 95, 3.5, 3, 8, 'veg', false, 'Nuts'),
     ('almonds', 'Almonds / walnuts', '4–5 pieces', 7, 'g', 40, 1.4, 1.5, 3.5, 'veg', false, 'Nuts'),
-    ('milkshake', 'Banana–peanut milkshake (homemade)', '300 ml milk + banana + 1 tbsp peanut butter + 30 g oats', 450, 'ml', 490, 18.8, 64, 19.4, 'veg', false, 'Add-on'),
+    ('milkshake', 'Banana–peanut milkshake (homemade)', '300 ml milk + banana + 1 tbsp peanut butter + 30 g oats', 450, 'ml', 500, 18.8, 64, 19.4, 'veg', false, 'Add-on'),
   ];
 
   /// (key, name, kind, anchor, offset, duration, reminder)
@@ -183,134 +570,297 @@ abstract final class FitnessSeed {
     // Variations are referenced by harderVariationId, so the ladder's last rungs are written first.
     final ordered = [...exercises.where((e) => e.$14 == null), ...exercises.where((e) => e.$14 != null).toList().reversed];
     for (final e in ordered) {
-      out.add((EntityType.exerciseDefinition, {
-        'id': k('exercise:${e.$1}'),
-        'name': e.$2,
-        'kind': e.$3,
-        'muscleGroups': e.$4,
-        'requiredEquipment': e.$5,
-        'defaultDurationSeconds': e.$6,
-        'repMin': e.$7,
-        'repMax': e.$8,
-        'met': e.$9,
-        'cues': e.$10,
-        'isPerSide': e.$11,
-        'defaultLoadCount': e.$12,
-        'defaultLoadGrams': e.$13,
-        'harderVariationId': e.$14 == null ? null : k('exercise:${e.$14}'),
-        'illustrationKey': 'muscle:${e.$4.split(',').first}',
-        'isBuiltIn': true,
-      }));
+      out.add((
+        EntityType.exerciseDefinition,
+        {
+          'id': k('exercise:${e.$1}'),
+          'name': e.$2,
+          'kind': e.$3,
+          'muscleGroups': e.$4,
+          'requiredEquipment': e.$5,
+          'defaultDurationSeconds': e.$6,
+          'repMin': e.$7,
+          'repMax': e.$8,
+          'met': e.$9,
+          'cues': e.$10,
+          'isPerSide': e.$11,
+          'defaultLoadCount': e.$12,
+          'defaultLoadGrams': e.$13,
+          'harderVariationId': e.$14 == null ? null : k('exercise:${e.$14}'),
+          'illustrationKey': 'muscle:${e.$4.split(',').first}',
+          'isBuiltIn': true,
+        },
+      ));
     }
 
-    out.add((EntityType.workoutRoutine, {
-      'id': k('routine:burn-100'),
-      'name': 'Burn 100 Calories',
-      'goal': 'conditioning',
-      'getReadySeconds': 10,
-      'restBetweenExercisesSeconds': 15,
-      'restBetweenSetsSeconds': 15,
-      'rounds': 1,
-      'tags': 'cardio,no equipment',
-      'isBuiltIn': true,
-      'notes': '14 × 30 s with 15 s rest. Optional conditioning, at most twice a week while gaining weight. Calories are an estimate from your weight.',
-    }));
-    for (var i = 0; i < 14; i++) {
-      final key = burn100Order[i % 7];
-      out.add((EntityType.routineStep, {'id': k('step:burn-100:$i'), 'workoutRoutineId': k('routine:burn-100'), 'exerciseId': k('exercise:$key'), 'sortOrder': i, 'sets': 1, 'durationSeconds': 30}));
-    }
-    for (final (rk, name, steps) in [('full-body-a', 'Full Body A', fullBodyA), ('full-body-b', 'Full Body B', fullBodyB)]) {
-      out.add((EntityType.workoutRoutine, {
-        'id': k('routine:$rk'),
-        'name': name,
-        'goal': 'hypertrophy',
+    out.add((
+      EntityType.workoutRoutine,
+      {
+        'id': k('routine:burn-100'),
+        'name': 'Burn 100 Calories',
+        'goal': 'conditioning',
         'getReadySeconds': 10,
         'restBetweenExercisesSeconds': 15,
-        'restBetweenSetsSeconds': 75,
+        'restBetweenSetsSeconds': 15,
         'rounds': 1,
-        'tags': 'strength,dumbbells,weight gain',
+        'tags': 'cardio,no equipment',
         'isBuiltIn': true,
-        'notes': 'Uses only 1 × 10 kg and 2 × 5 kg dumbbells. Strength sets rest 75 s so your muscles recover between sets; the cardio circuit only needs 15 s.',
-      }));
+        'notes': '14 × 30 s with 15 s rest. Optional conditioning, at most twice a week while gaining weight. Calories are an estimate from your weight.',
+      },
+    ));
+    for (var i = 0; i < 14; i++) {
+      final key = burn100Order[i % 7];
+      out.add((
+        EntityType.routineStep,
+        {'id': k('step:burn-100:$i'), 'workoutRoutineId': k('routine:burn-100'), 'exerciseId': k('exercise:$key'), 'sortOrder': i, 'sets': 1, 'durationSeconds': 30},
+      ));
+    }
+    for (final (rk, name, steps) in [('full-body-a', 'Full Body A', fullBodyA), ('full-body-b', 'Full Body B', fullBodyB)]) {
+      out.add((
+        EntityType.workoutRoutine,
+        {
+          'id': k('routine:$rk'),
+          'name': name,
+          'goal': 'hypertrophy',
+          'getReadySeconds': 10,
+          'restBetweenExercisesSeconds': 15,
+          'restBetweenSetsSeconds': 75,
+          'rounds': 1,
+          'tags': 'strength,dumbbells,weight gain',
+          'isBuiltIn': true,
+          'notes': 'Uses only 1 × 10 kg and 2 × 5 kg dumbbells. Strength sets rest 75 s so your muscles recover between sets; the cardio circuit only needs 15 s.',
+        },
+      ));
       for (var i = 0; i < steps.length; i++) {
         final st = steps[i];
         final ex = exercises.firstWhere((e) => e.$1 == st.$1);
-        out.add((EntityType.routineStep, {
-          'id': k('step:$rk:$i'),
-          'workoutRoutineId': k('routine:$rk'),
-          'exerciseId': k('exercise:${st.$1}'),
-          'sortOrder': i,
-          'sets': st.$2,
-          'durationSeconds': st.$3,
-          'repMin': st.$4,
-          'repMax': st.$5,
-          'loadCount': st.$6,
-          'loadGrams': st.$7,
-          'isPerSide': ex.$11,
-          'slowTempo': false,
-          'notes': st.$8,
-        }));
+        out.add((
+          EntityType.routineStep,
+          {
+            'id': k('step:$rk:$i'),
+            'workoutRoutineId': k('routine:$rk'),
+            'exerciseId': k('exercise:${st.$1}'),
+            'sortOrder': i,
+            'sets': st.$2,
+            'durationSeconds': st.$3,
+            'repMin': st.$4,
+            'repMax': st.$5,
+            'loadCount': st.$6,
+            'loadGrams': st.$7,
+            'isPerSide': ex.$11,
+            'slowTempo': false,
+            'notes': st.$8,
+          },
+        ));
       }
     }
+    out.add((
+      EntityType.workoutRoutine,
+      {
+        'id': k('routine:bodyweight'),
+        'name': 'Bodyweight circuit',
+        'goal': 'strength',
+        'getReadySeconds': 10,
+        'restBetweenExercisesSeconds': 15,
+        'restBetweenSetsSeconds': 60,
+        'rounds': 1,
+        'isBuiltIn': true,
+        'tags': 'strength,weight loss',
+      },
+    ));
+    for (final (i, key) in ['push-ups-slow', 'squats', 'reverse-lunge', 'glute-bridge', 'plank', 'mountain-climber'].indexed) {
+      final ex = exercises.firstWhere((e) => e.$1 == key);
+      final bodyKey = 'bodyweight-$key';
+      if (key != 'plank') {
+        out.add((
+          EntityType.exerciseDefinition,
+          {
+            'id': k('exercise:$bodyKey-harder'),
+            'name': 'Pause ${ex.$2.replaceAll(' (dumbbell on hips)', '')} (bodyweight)',
+            'kind': 'reps',
+            'requiredEquipment': '',
+            'muscleGroups': ex.$4,
+            'cues': 'Pause for two seconds at the hardest point\nKeep controlled form\nStop before form breaks',
+            'repMin': 8,
+            'repMax': 12,
+            'met': ex.$9,
+            'isBuiltIn': true,
+          },
+        ));
+      }
+      out.add((
+        EntityType.exerciseDefinition,
+        {
+          'id': k('exercise:$bodyKey'),
+          'harderVariationId': key == 'plank' ? null : k('exercise:$bodyKey-harder'),
+          'name': 'Bodyweight ${ex.$2.replaceAll(' (dumbbell on hips)', '')}',
+          'kind': key == 'plank' ? 'timed' : 'reps',
+          'requiredEquipment': '',
+          'muscleGroups': ex.$4,
+          'cues': ex.$10.replaceAll('Dumbbell on your hips', 'Arms by your sides').replaceAll('Dumbbells at your sides', 'Hands on hips'),
+          'repMin': key == 'plank' ? null : 8,
+          'repMax': key == 'plank' ? null : 12,
+          'defaultDurationSeconds': key == 'plank' ? 30 : null,
+          'met': ex.$9,
+          'isBuiltIn': true,
+        },
+      ));
+      out.add((
+        EntityType.routineStep,
+        {
+          'id': k('step:bodyweight:$i'),
+          'workoutRoutineId': k('routine:bodyweight'),
+          'exerciseId': k('exercise:$bodyKey'),
+          'sortOrder': i,
+          'sets': 3,
+          'durationSeconds': key == 'plank' ? 30 : null,
+          'repMin': key == 'plank' ? null : 8,
+          'repMax': key == 'plank' ? null : 12,
+        },
+      ));
+    }
     for (final (i, s) in schedule.indexed) {
-      out.add((EntityType.workoutScheduleSlot, {
-        'id': k('slot:${s.$1}'),
-        'dayOfWeek': s.$2,
-        'weekParity': s.$3,
-        'kind': s.$4,
-        'workoutRoutineId': s.$5 == null ? null : k('routine:${s.$5}'),
-        'isOptional': s.$6,
-        'durationMinutes': s.$7,
-        'isActive': true,
-        'sortOrder': i,
-        'notes': s.$4 == 'walk' ? 'Rest day – an easy walk is optional' : null,
-      }));
+      out.add((
+        EntityType.workoutScheduleSlot,
+        {
+          'id': k('slot:${s.$1}'),
+          'dayOfWeek': s.$2,
+          'weekParity': s.$3,
+          'kind': s.$4,
+          'workoutRoutineId': s.$5 == null ? null : k('routine:${s.$5}'),
+          'isOptional': s.$6,
+          'durationMinutes': s.$7,
+          'isActive': true,
+          'sortOrder': i,
+          'notes': s.$4 == 'walk' ? 'Rest day – an easy walk is optional' : null,
+        },
+      ));
     }
     for (final f in foods) {
-      out.add((EntityType.foodItem, {
-        'id': k('food:${f.$1}'),
-        'name': f.$2,
-        'servingDescription': f.$3,
-        'servingSize': f.$4,
-        'servingUnit': f.$5,
-        'kcal': f.$6,
-        'proteinG': f.$7,
-        'carbsG': f.$8,
-        'fatG': f.$9,
-        'dietClass': f.$10,
-        'isScalable': f.$11,
-        'category': f.$12,
-        'isBuiltIn': true,
-        'notes': foodNote,
-      }));
+      out.add((
+        EntityType.foodItem,
+        {
+          'id': k('food:${f.$1}'),
+          'name': f.$2,
+          'servingDescription': f.$3,
+          'servingSize': f.$4,
+          'servingUnit': f.$5,
+          'kcal': f.$6,
+          'proteinG': f.$7,
+          'carbsG': f.$8,
+          'fatG': f.$9,
+          'dietClass': f.$10,
+          'isScalable': f.$11,
+          'category': f.$12,
+          'isBuiltIn': true,
+          'notes': foodNote,
+        },
+      ));
     }
-    out.add((EntityType.dietRule, {
-      'id': k('rule:saturday'),
-      'dayOfWeek': 'saturday',
-      'forbiddenClasses': 'nonVeg',
-      'treatEggAsNonVeg': true,
-      'isActive': true,
-      'notes': 'Saturday is a vegetarian day',
-    }));
+    out.add((
+      EntityType.dietRule,
+      {'id': k('rule:saturday'), 'dayOfWeek': 'saturday', 'forbiddenClasses': 'nonVeg', 'treatEggAsNonVeg': true, 'isActive': true, 'notes': 'Saturday is a vegetarian day'},
+    ));
     final plan = k('plan:weight-gain');
-    out.add((EntityType.mealPlan, {'id': plan, 'name': 'Weight gain – Indian home food', 'isActive': true, 'isBuiltIn': true, 'notes': 'Portions of roti, rice, milk and peanuts scale to your calculated target.'}));
+    out.add((
+      EntityType.mealPlan,
+      {
+        'id': plan,
+        'name': 'Weight gain – Indian home food',
+        'isActive': true,
+        'isBuiltIn': true,
+        'notes': 'Portions of roti, rice, milk and peanuts scale to your calculated target.',
+      },
+    ));
     for (var d = 0; d < 7; d++) {
       final dayId = k('plan:weight-gain:day:$d');
-      out.add((EntityType.mealPlanDay, {'id': dayId, 'mealPlanId': plan, 'dayOfWeek': const ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'][d]}));
+      out.add((
+        EntityType.mealPlanDay,
+        {
+          'id': dayId,
+          'mealPlanId': plan,
+          'dayOfWeek': const ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'][d],
+        },
+      ));
       final items = day(d);
       for (final (j, s) in slots.indexed) {
         final slotId = k('plan:weight-gain:day:$d:slot:${s.$1}');
-        out.add((EntityType.mealSlot, {'id': slotId, 'mealPlanDayId': dayId, 'name': s.$2, 'kind': s.$3, 'anchor': s.$4, 'offsetMinutes': s.$5, 'durationMinutes': s.$6, 'reminderEnabled': s.$7, 'sortOrder': j}));
+        out.add((
+          EntityType.mealSlot,
+          {
+            'id': slotId,
+            'mealPlanDayId': dayId,
+            'name': s.$2,
+            'kind': s.$3,
+            'anchor': s.$4,
+            'offsetMinutes': s.$5,
+            'durationMinutes': s.$6,
+            'reminderEnabled': s.$7,
+            'sortOrder': j,
+          },
+        ));
         for (final (n, (food, servings)) in (items[s.$1] ?? const <(String, double)>[]).indexed) {
-          out.add((EntityType.mealSlotItem, {'id': k('plan:weight-gain:day:$d:slot:${s.$1}:item:$n'), 'mealSlotId': slotId, 'foodItemId': k('food:$food'), 'servings': servings, 'sortOrder': n}));
+          out.add((
+            EntityType.mealSlotItem,
+            {'id': k('plan:weight-gain:day:$d:slot:${s.$1}:item:$n'), 'mealSlotId': slotId, 'foodItemId': k('food:$food'), 'servings': servings, 'sortOrder': n},
+          ));
         }
       }
+    }
+    // Both catalogs have distinct stable ids. Only the selected plan is activated.
+    final gainRows = out.where((r) => {EntityType.mealPlan, EntityType.mealPlanDay, EntityType.mealSlot, EntityType.mealSlotItem}.contains(r.$1)).toList();
+    final ids = {for (final r in gainRows) r.$2.id: id(ns, 'loss:${r.$2.id}')};
+    final foodKeys = {for (final f in foods) k('food:${f.$1}'): f.$1};
+    for (final (type, row) in gainRows) {
+      final copy = <String, dynamic>{for (final e in row.entries) e.key: ids[e.value] ?? e.value};
+      if (type == EntityType.mealPlan) {
+        copy['name'] = 'Weight loss - Indian home food';
+        copy['isActive'] = false;
+        copy['notes'] = 'Dal, sabzi, controlled roti/rice, curd raita and fruit. Portions follow the target, never below BMR.';
+      }
+      if (type == EntityType.mealSlotItem) {
+        final food = foodKeys[row['foodItemId']];
+        if (food == 'milkshake' || food == 'dates' || food == 'peanut-butter' || food == 'almonds') continue;
+        if (food == 'curd') copy['foodItemId'] = k('food:raita');
+        if (food == 'milk') copy['servings'] = 1.5;
+        if (food == 'aloo-paratha' || food == 'paneer-paratha') copy['servings'] = 1.0;
+        if (food == 'roti' || food == 'rice') copy['servings'] = food == 'roti' ? 2.0 : 0.5;
+        if (food == 'peanuts' || food == 'banana') copy['servings'] = 1.0;
+      }
+      out.add((type, copy));
     }
     return out;
   }
 
   /// Writes the missing built-in rows (never overwrites, never re-creates a deleted row), adds a "Fitness" commitment for weekly
   /// capacity when none exists, then plans the coming week. Returns how many rows were added.
+  static Future<void> selectGoal(LocalStore store, String namespace, String goal) async {
+    if (goal != 'gain' && goal != 'lose') throw ArgumentError.value(goal);
+    final gainPlan = id(namespace, 'plan:weight-gain');
+    final lossPlan = id(namespace, 'loss:$gainPlan');
+    final plans = await store.all(EntityType.mealPlan);
+    final selected =
+        plans.where((p) => p.id == (goal == 'lose' ? lossPlan : gainPlan)).firstOrNull ??
+        plans.where((p) => p.str('name') == (goal == 'lose' ? 'Weight loss - Indian home food' : 'Weight gain \u2013 Indian home food')).firstOrNull;
+    if (selected == null) throw StateError('The selected built-in meal plan is unavailable.');
+    for (final plan in plans) {
+      final active = plan.id == selected.id;
+      if (plan['isActive'] != active) await store.save(EntityType.mealPlan, {...plan, 'isActive': active}, runHooks: false);
+    }
+    final routines = await store.all(EntityType.workoutRoutine);
+    for (final slot in schedule.where((s) => s.$4 == 'strength')) {
+      final row = await store.get(EntityType.workoutScheduleSlot, id(namespace, 'slot:${slot.$1}'));
+      final name = goal == 'lose'
+          ? 'Bodyweight circuit'
+          : slot.$5 == 'full-body-a'
+          ? 'Full Body A'
+          : 'Full Body B';
+      final routine = routines.where((r) => r.str('name') == name).firstOrNull;
+      if (row != null && routine != null) await store.save(EntityType.workoutScheduleSlot, {...row, 'workoutRoutineId': routine.id}, runHooks: false);
+    }
+    await refreshUpcomingFitness(store);
+  }
+
   static Future<int> run(LocalStore store, String namespace) async {
     var added = 0;
     // A same-named record (e.g. from the starter import) or an active rule for the same weekday is reused, and references to the
@@ -327,7 +877,12 @@ abstract final class FitnessSeed {
 
     // Children of a reused routine or plan are not added to it.
     final skipped = <String>{};
-    const parentOf = {EntityType.routineStep: 'workoutRoutineId', EntityType.mealPlanDay: 'mealPlanId', EntityType.mealSlot: 'mealPlanDayId', EntityType.mealSlotItem: 'mealSlotId'};
+    const parentOf = {
+      EntityType.routineStep: 'workoutRoutineId',
+      EntityType.mealPlanDay: 'mealPlanId',
+      EntityType.mealSlot: 'mealPlanDayId',
+      EntityType.mealSlotItem: 'mealSlotId',
+    };
     for (final (type, raw) in records(namespace)) {
       if (parentOf[type] case final field? when skipped.contains(raw[field])) {
         skipped.add(raw.id);
@@ -335,7 +890,14 @@ abstract final class FitnessSeed {
       }
       final record = {for (final e in raw.entries) e.key: e.value is String && remap.containsKey(e.value) ? remap[e.value] : e.value};
       if (await store.getWithDeleted(type, record.id) != null) continue;
-      if (const {EntityType.equipmentItem, EntityType.exerciseDefinition, EntityType.workoutRoutine, EntityType.foodItem, EntityType.mealPlan, EntityType.dietRule}.contains(type)) {
+      if (const {
+        EntityType.equipmentItem,
+        EntityType.exerciseDefinition,
+        EntityType.workoutRoutine,
+        EntityType.foodItem,
+        EntityType.mealPlan,
+        EntityType.dietRule,
+      }.contains(type)) {
         final existing = await sameName(type, record);
         if (existing != null && existing != record.id) {
           remap[record.id] = existing;
@@ -350,7 +912,15 @@ abstract final class FitnessSeed {
     if (!commitments.any((c) => c['kind'] == 'fitness')) {
       final fitnessId = id(namespace, 'commitment:fitness');
       if (await store.getWithDeleted(EntityType.commitment, fitnessId) == null) {
-        await store.save(EntityType.commitment, {'id': fitnessId, 'name': 'Fitness', 'kind': 'fitness', 'weeklyMinutes': 150, 'isActive': true, 'sortOrder': 50, 'notes': 'Home strength and conditioning'});
+        await store.save(EntityType.commitment, {
+          'id': fitnessId,
+          'name': 'Fitness',
+          'kind': 'fitness',
+          'weeklyMinutes': 150,
+          'isActive': true,
+          'sortOrder': 50,
+          'notes': 'Home strength and conditioning',
+        });
         added++;
       }
     }

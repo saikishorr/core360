@@ -88,45 +88,46 @@ class AppDatabase extends _$AppDatabase {
 
   /// Opens the on-device database encrypted with SQLite3MultipleCiphers using [hexKey].
   factory AppDatabase.encrypted(String hexKey) => AppDatabase(
-        driftDatabase(
-          name: 'core360',
-          native: DriftNativeOptions(
-            setup: (db) {
-              db.execute("PRAGMA hexkey = '$hexKey';");
-              db.execute('PRAGMA foreign_keys = ON;');
-            },
-          ),
-        ),
-      );
+    driftDatabase(
+      name: 'core360',
+      native: DriftNativeOptions(
+        setup: (db) {
+          db.execute("PRAGMA hexkey = '$hexKey';");
+          db.execute('PRAGMA foreign_keys = ON;');
+        },
+      ),
+    ),
+  );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
-        onUpgrade: (m, from, to) async {
-          // v2 (home fitness): child lookups by parent (routine steps, meal-plan days/slots/items). Additive – no data is touched.
-          if (from < 2) await m.createIndex(idxRecordsTypeParent);
-        },
-        beforeOpen: (details) async {
-          // Fails fast if the key is wrong (encrypted file cannot be read).
-          await customSelect('SELECT count(*) FROM sqlite_master').get();
-        },
-      );
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      // v2 (home fitness): child lookups by parent (routine steps, meal-plan days/slots/items). Additive – no data is touched.
+      if (from < 2) await m.createIndex(idxRecordsTypeParent);
+      // v3: fitnessGoal is optional in profile JSON. Missing means the user must choose.
+      // No backfill guesses a goal or bypasses LocalStore/outbox versioning.
+      if (from < 3) await setValue('fitness.goalSchema', '3');
+    },
+    beforeOpen: (details) async {
+      // Fails fast if the key is wrong (encrypted file cannot be read).
+      await customSelect('SELECT count(*) FROM sqlite_master').get();
+    },
+  );
 
-  Future<String?> getValue(String key) async =>
-      (await (select(keyValues)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
+  Future<String?> getValue(String key) async => (await (select(keyValues)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
 
-  Future<void> setValue(String key, String value) =>
-      into(keyValues).insertOnConflictUpdate(KeyValuesCompanion.insert(key: key, value: value));
+  Future<void> setValue(String key, String value) => into(keyValues).insertOnConflictUpdate(KeyValuesCompanion.insert(key: key, value: value));
 
   Future<void> removeValue(String key) => (delete(keyValues)..where((t) => t.key.equals(key))).go();
 
   /// Wipes all local data (sign-out / account deletion).
   Future<void> wipe() => transaction(() async {
-        await delete(records).go();
-        await delete(outbox).go();
-        await delete(keyValues).go();
-      });
+    await delete(records).go();
+    await delete(outbox).go();
+    await delete(keyValues).go();
+  });
 }

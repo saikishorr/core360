@@ -1,8 +1,18 @@
 # Core360 – Development Progress
 
-Last updated: 2026-11-26. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-11-27. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
-## Home workout player, weight-gain program and home diet (2026-11-26) ✅ (🟡 device) – released with Invest360 phase 1 as app version 0.6.0+10
+## Goal-aware home fitness and diet (2026-11-27)
+
+- Extends the existing fitness feature and `PlanningProfile`; no duplicate workout, meal, weight or goal entities. Nullable `FitnessGoal` distinguishes an unselected goal from gain/lose. Settings and first-launch setup use the same two cards; switching is confirmed and device writes run in one transaction through `LocalStore.save`.
+- Two stable-id meal plans, a bodyweight circuit and harder bodyweight variants, gain-only 500 kcal shake, loss BMR floor, goal chips and shared server/device trend suggestions. Existing fitness integrations consume the selected plan and schedule. History is retained on switches and repeated seeding.
+- EF `GoalAwareFitness` generated and SQL regenerated; Drift v3 preserves existing records/outbox and leaves the goal unselected until the user chooses. Migration has not been applied to the local PostgreSQL service in this task.
+- Validation: backend 216 unit + 74 integration tests passed; Flutter analysis: no issues; all 269 tests passed (including first-launch goal selection, confirmation cancellation, loss targets/BMR floor, inclusive feedback boundaries, stable seeding and retained history). Kotlin 27 tests passed; no Android source changes. An existing exam UI fixture now initializes the user's timezone before building relative dates, fixing its near-midnight failure.
+- Decisions: keep Burn 100 at most twice weekly for both paths; 615 s work/rest + 10 s preparation = 625 s elapsed. Inclusive trend thresholds follow the requested vectors. Loss keeps the existing shift-anchored schedule/integrations; additional conditioning days are not seeded.
+- Release APK built successfully (83,185,484 bytes): `dist/core360-v0.6.0-fitness.apk`. Build/test transcripts are in the ignored `mobile/build/fitness-validation/` directory.
+- Physical-device checks remain: native voice/beeps/vibration, countdown notification, screen-on and lock/background/process-restart behavior. The existing player catches up from persisted wall-clock deadlines; background cue alarms can be delayed by Android.
+
+## Home workout player, weight-gain program and home diet (2026-11-26) ✅ (🟡 device) – unreleased with Invest360 phase 1 as app version 0.6.0+10
 
 | Check | Result |
 |---|---|

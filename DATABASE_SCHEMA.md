@@ -237,3 +237,7 @@ CORE360_DESIGN_CONNECTION="Host=localhost;Database=core360;Username=core360;Pass
 dotnet ef migrations script -i -p src/Core360.Infrastructure -o ../docs/sql/initial_schema.sql
 ```
 The API can also apply migrations at start-up with `Database__MigrateOnStartup=true` (default in Development and in docker-compose).
+
+### Goal-aware fitness profile (0.6.0)
+
+`planning_profiles.FitnessGoal` is a nullable string enum (`gain`, `lose` in JSON; `Gain`, `Lose` in EF storage). Null requests the first-launch goal selection. The existing planning profile owns fitness settings; no parallel profile or weight history is introduced. EF migration `GoalAwareFitness` adds the nullable column. Device schema v3 stores the optional field in the existing JSON records and preserves pending mutations and history.

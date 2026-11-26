@@ -4,6 +4,13 @@ All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelo
 
 ## [0.6.0] – 2026-11-26 (unreleased) – Invest360 phase 1 and home fitness
 
+### Added - Goal-aware home fitness and diet
+- First-launch gain/lose cards and Settings > Fitness; changing goals requires confirmation, updates targets and switches the stable-id meal plan and strength schedule atomically while keeping all logged history.
+- Loss program: equipment-free bodyweight strength circuit (3 sets, 60-second rests), an approval-only progression ladder, and a lighter Indian home-food plan with raita, controlled grain portions and vegetarian Saturdays.
+- Goal-aware targets: gain +400 kcal and 1.8 g/kg protein; lose -500 kcal and 2.0 g/kg protein with a BMR floor. Milkshake is a gain-only 500 kcal option. Trend suggestions use goal-specific thresholds and remain approval-only.
+- Nullable `PlanningProfile.fitnessGoal` (`gain`/`lose`), additive EF migration `GoalAwareFitness`, regenerated PostgreSQL schema and Drift schema v3. Existing profiles choose their goal on their next fitness visit. Existing sync, planner, capacity, close-out, reviews, search, exports, backup, notifications and Today widget use the same records.
+- Decisions: Burn 100 is capped at two scheduled days for both goals, resolving the conflicting four-day loss template. Its 615 seconds cover active work and rests; the 10-second preparation countdown makes 625 seconds elapsed. Trend boundary values are inclusive to match the supplied test vectors.
+
 ### Added – Home workout player, weight-gain program and home diet plan
 - **12 new LifeOS entities** (now 112): equipment, exercises, workout routines and steps, workout sessions, weekly training slots, foods, meal plans/days/slots/items and diet rules – REST, sync, search, exports, backup/restore and the starter import. Planning profile gains the diet setup; close-out gains "Workout done / partly / skipped" and "Ate to plan". Migration `HomeFitnessAndDiet` (additive, existing profiles get the defaults); device schema v2 (parent index, data kept).
 - **Timed workout player** (full screen, offline): get-ready countdown, exercise / rest states, countdown ring, cues, "Next: …" in rests and the last 5 s, 3-2-1 beeps, on-device text-to-speech and vibration (each switchable), pause/resume, skip, previous, +10 s rest, "switch sides" at half time, "Done set" for rep sets with reps and load pre-filled from the last session. Wall-clock timing with the target end stored, an ongoing countdown notification, background cue notifications and restore after the process is killed. Finish screen: duration, exercises done/skipped, kcal estimate, RPE, notes → one `WorkoutSession` and one workout log.

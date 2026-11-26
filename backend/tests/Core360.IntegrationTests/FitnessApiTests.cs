@@ -6,6 +6,21 @@ namespace Core360.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public sealed class FitnessApiTests(ApiFactory factory)
 {
+    [Fact]
+    public async Task Fitness_goal_round_trips_and_preserves_logged_history()
+    {
+        var (c, _) = await factory.RegisterAsync();
+        var profile = await Create(c, "planning-profiles", new { fitnessGoal = "gain", sleepTargetMinutes = 480 });
+        var log = await Create(c, "health-records", new { date = "2026-11-27", metric = "weight", value = 60, unit = "kg" });
+        var before = await (await c.GetAsync($"/api/v1/planning-profiles/{profile}")).ReadDataAsync();
+        Assert.Equal("gain", before.GetProperty("fitnessGoal").GetString());
+        var response = await c.PutJsonAsync($"/api/v1/planning-profiles/{profile}", new { fitnessGoal = "lose", sleepTargetMinutes = 480, version = before.GetProperty("version").GetInt64() });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var after = await (await c.GetAsync($"/api/v1/planning-profiles/{profile}")).ReadDataAsync();
+        Assert.Equal("lose", after.GetProperty("fitnessGoal").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/api/v1/health-records/{log}")).StatusCode);
+    }
+
     private static async Task<Guid> Create(HttpClient c, string resource, object body)
     {
         var res = await c.PostJsonAsync($"/api/v1/{resource}", body);

@@ -6635,6 +6635,10 @@ namespace Core360.Infrastructure.Persistence.Migrations
                     b.Property<int>("FatPercent")
                         .HasColumnType("integer");
 
+                    b.Property<string>("FitnessGoal")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<DateTime?>("FitnessSafetyAcknowledgedAtUtc")
                         .HasColumnType("timestamp with time zone");
 

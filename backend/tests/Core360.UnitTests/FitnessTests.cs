@@ -6,6 +6,20 @@ namespace Core360.UnitTests;
 /// <summary>Shared test vectors with mobile/test/fitness_test.dart – keep both in sync.</summary>
 public class FitnessTests
 {
+    [Fact]
+    public void Loss_target_and_floor_match_device()
+    {
+        var target = DietMath.Compute(BiologicalSex.Male, 60m, 170, 25, ActivityLevel.Moderate, goal: FitnessGoal.Lose);
+        Assert.Equal(1542.5m, target.Bmr); Assert.Equal(1891, target.TargetKcal); Assert.Equal(120, target.ProteinG);
+        var floor = DietMath.Compute(BiologicalSex.Male, 60m, 170, 25, ActivityLevel.Sedentary, adjustmentKcal: -500, conditioningKcal: 100, goal: FitnessGoal.Lose);
+        Assert.Equal(1543, floor.TargetKcal);
+        Assert.Equal(150, FitnessFeedback.Adjustment(FitnessGoal.Gain, 0.18m));
+        Assert.Equal(-100, FitnessFeedback.Adjustment(FitnessGoal.Gain, 0.6m));
+        Assert.Equal(-100, FitnessFeedback.Adjustment(FitnessGoal.Lose, -0.25m));
+        Assert.Equal(150, FitnessFeedback.Adjustment(FitnessGoal.Lose, -1m));
+        Assert.Equal(0, FitnessFeedback.Adjustment(FitnessGoal.Lose, -0.5m));
+    }
+
     private static readonly TimeZoneInfo Ist = TimeZoneHelper.Resolve("Asia/Kolkata");
 
     private static readonly StepPlan Timed30 = new(ExerciseKind.Timed, 1, 30, null, null, false, false, 8.0m);

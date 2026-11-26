@@ -50,21 +50,33 @@ class NutritionRing extends StatelessWidget {
     return Semantics(
       label: '$label ${value.round()} of $target $unit, estimate',
       child: ExcludeSemantics(
-        child: Column(children: [
-          SizedBox(
-            width: size,
-            height: size,
-            child: Stack(alignment: Alignment.center, children: [
-              SizedBox(width: size, height: size, child: CircularProgressIndicator(value: p, strokeWidth: 10, color: color, backgroundColor: color.withValues(alpha: 0.15))),
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('${value.round()}', style: Theme.of(context).textTheme.titleLarge),
-                Text('of $target $unit', style: Theme.of(context).textTheme.labelSmall),
-              ]),
-            ]),
-          ),
-          const SizedBox(height: 4),
-          Text('$label ≈', style: Theme.of(context).textTheme.labelMedium),
-        ]),
+        child: Column(
+          children: [
+            SizedBox(
+              width: size,
+              height: size,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: size,
+                    height: size,
+                    child: CircularProgressIndicator(value: p, strokeWidth: 10, color: color, backgroundColor: color.withValues(alpha: 0.15)),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('${value.round()}', style: Theme.of(context).textTheme.titleLarge),
+                      Text('of $target $unit', style: Theme.of(context).textTheme.labelSmall),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text('$label ≈', style: Theme.of(context).textTheme.labelMedium),
+          ],
+        ),
       ),
     );
   }
@@ -90,7 +102,12 @@ class _TodayPlateScreenState extends ConsumerState<TodayPlateScreen> {
     }
     final food = swapTo ?? item.food;
     if (forbiddenOn(s, food, _day) && mounted) {
-      final ok = await confirmDestructive(context, title: 'Not on your plan today', message: '${food.str('name')} is ${dietClassLabels[food['dietClass']]} – your ${weekdayLabels[weekdayOf(_day)]} rule avoids it. Log it anyway?', confirm: 'Log anyway');
+      final ok = await confirmDestructive(
+        context,
+        title: 'Not on your plan today',
+        message: '${food.str('name')} is ${dietClassLabels[food['dietClass']]} – your ${weekdayLabels[weekdayOf(_day)]} rule avoids it. Log it anyway?',
+        confirm: 'Log anyway',
+      );
       if (!ok) return;
     }
     await store.save(EntityType.healthRecord, {'id': id, ...mealLog(food, item.servings, _day, slotName: slot.slot.str('name'), mealSlotItemId: item.item.id)});
@@ -105,18 +122,26 @@ class _TodayPlateScreenState extends ConsumerState<TodayPlateScreen> {
       builder: (c) => SafeArea(
         child: SizedBox(
           height: MediaQuery.sizeOf(c).height * 0.7,
-          child: ListView(children: [
-            ListTile(title: Text('Swap ${item.food.str('name')}', style: Theme.of(c).textTheme.titleLarge), subtitle: Text('Same diet class (${dietClassLabels[item.food['dietClass']]})')),
-            for (final f in options)
+          child: ListView(
+            children: [
               ListTile(
-                title: Text(f.str('name')),
-                subtitle: Text('${f.str('servingDescription')} · ≈ ${f.dbl('kcal').round()} kcal · ${f.dbl('proteinG').toStringAsFixed(1)} g protein'),
-                trailing: Wrap(spacing: 4, children: [
-                  TextButton(onPressed: () => Navigator.pop(c, (f, false)), child: const Text('Today')),
-                  TextButton(onPressed: () => Navigator.pop(c, (f, true)), child: const Text('In plan')),
-                ]),
+                title: Text('Swap ${item.food.str('name')}', style: Theme.of(c).textTheme.titleLarge),
+                subtitle: Text('Same diet class (${dietClassLabels[item.food['dietClass']]})'),
               ),
-          ]),
+              for (final f in options)
+                ListTile(
+                  title: Text(f.str('name')),
+                  subtitle: Text('${f.str('servingDescription')} · ≈ ${f.dbl('kcal').round()} kcal · ${f.dbl('proteinG').toStringAsFixed(1)} g protein'),
+                  trailing: Wrap(
+                    spacing: 4,
+                    children: [
+                      TextButton(onPressed: () => Navigator.pop(c, (f, false)), child: const Text('Today')),
+                      TextButton(onPressed: () => Navigator.pop(c, (f, true)), child: const Text('In plan')),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -134,20 +159,23 @@ class _TodayPlateScreenState extends ConsumerState<TodayPlateScreen> {
     final snap = ref.watch(snapshotProvider);
     final c = context.accentOf(AppModule.life);
     return Scaffold(
-      appBar: AppBar(title: Text(AppTime.sameDay(_day, AppTime.today()) ? 'Today’s plate' : DateFmt.day(_day)), actions: [
-        IconButton(tooltip: 'Previous day', icon: const Icon(Icons.chevron_left), onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 1)))),
-        IconButton(tooltip: 'Next day', icon: const Icon(Icons.chevron_right), onPressed: () => setState(() => _day = _day.add(const Duration(days: 1)))),
-        PopupMenuButton<String>(
-          tooltip: 'More',
-          onSelected: (v) => context.push(v),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: '/life/diet/plan', child: Text('Edit meal plan')),
-            PopupMenuItem(value: '/life/diet/grocery', child: Text('Weekly grocery list')),
-            PopupMenuItem(value: '/life/diet/foods', child: Text('Foods')),
-            PopupMenuItem(value: '/life/fitness/setup', child: Text('Diet setup')),
-          ],
-        ),
-      ]),
+      appBar: AppBar(
+        title: Text(AppTime.sameDay(_day, AppTime.today()) ? 'Today’s plate' : DateFmt.day(_day)),
+        actions: [
+          IconButton(tooltip: 'Previous day', icon: const Icon(Icons.chevron_left), onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 1)))),
+          IconButton(tooltip: 'Next day', icon: const Icon(Icons.chevron_right), onPressed: () => setState(() => _day = _day.add(const Duration(days: 1)))),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (v) => context.push(v),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: '/life/diet/plan', child: Text('Edit meal plan')),
+              PopupMenuItem(value: '/life/diet/grocery', child: Text('Weekly grocery list')),
+              PopupMenuItem(value: '/life/diet/foods', child: Text('Foods')),
+              PopupMenuItem(value: '/life/fitness/setup', child: Text('Diet setup')),
+            ],
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: c,
         foregroundColor: context.onAccent,
@@ -167,78 +195,121 @@ class _TodayPlateScreenState extends ConsumerState<TodayPlateScreen> {
           final shake = s[EntityType.foodItem].where((f) => f['category'] == 'Add-on').firstOrNull;
           final rules = s[EntityType.dietRule].where((r) => r['isActive'] != false && r['dayOfWeek'] == weekdayOf(_day)).toList();
           if (plate.slots.isEmpty && plate.target == null) {
-            return EmptyState(icon: Icons.restaurant_menu, title: 'Set up your diet', message: 'Enter sex, birth year, height and weight to get a calculated target and a weight-gain plan.', actionLabel: 'Set up', onAction: () => context.push('/life/fitness/setup'));
+            return EmptyState(
+              icon: Icons.restaurant_menu,
+              title: 'Set up your diet',
+              message: 'Enter sex, birth year, height and weight to get a calculated target and a weight-gain plan.',
+              actionLabel: 'Set up',
+              onAction: () => context.push('/life/fitness/setup'),
+            );
           }
-          return ListView(padding: Spacing.page, children: [
-            if (rules.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Spacing.sm),
-                child: AppCard(
-                  accent: AppColors.success,
-                  child: Text('Veg day: no ${rules.any((r) => r['treatEggAsNonVeg'] != false) ? 'non-veg or eggs' : 'non-veg'} on ${weekdayLabels[weekdayOf(_day)]}. Today’s plan already follows it.'),
-                ),
-              ),
-            AppCard(
-              child: Column(children: [
-                if (plate.target == null)
-                  Text('Finish the diet setup (missing: ${plate.missing.join(', ')}) to see your calculated target.', style: t.bodyMedium)
-                else
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                    NutritionRing(label: 'kcal', value: plate.loggedKcal, target: plate.target!.targetKcal, unit: 'kcal', color: c),
-                    NutritionRing(label: 'Protein', value: plate.loggedProtein, target: plate.target!.proteinG, unit: 'g', color: AppColors.success),
-                  ]),
-                if (plate.target != null) ...[
-                  const SizedBox(height: Spacing.sm),
-                  Text('Plan ≈ ${plate.plateKcal.round()} kcal${plate.factor == 1 ? '' : ' (roti, rice, milk and peanuts × ${plate.factor.toStringAsFixed(2)})'} · all figures are estimates', style: t.bodySmall, textAlign: TextAlign.center),
-                  TextButton(onPressed: () => setState(() => _explain = !_explain), child: Text(_explain ? 'Hide the calculation' : 'How is this calculated?')),
-                  if (_explain)
-                    for (final (k, v) in plate.inputs)
-                      Row(children: [Expanded(child: Text(k, style: t.bodySmall)), Text(v, style: t.bodySmall?.copyWith(fontWeight: FontWeight.w600))]),
-                ],
-              ]),
-            ),
-            const SizedBox(height: Spacing.sm),
-            AppCard(
-              child: Row(children: [
-                const Icon(Icons.water_drop_outlined),
-                const SizedBox(width: Spacing.sm),
-                Expanded(child: Text('Water ${(water / 1000).toStringAsFixed(2)} of ${(waterTarget / 1000).toStringAsFixed(1)} l${waterTarget > 2500 ? ' (+500 ml on workout days)' : ''}')),
-                TextButton(
-                  onPressed: () => ref.read(localStoreProvider).save(EntityType.healthRecord, {'date': iso, 'metric': 'water', 'value': 250, 'unit': 'ml', 'source': 'manual'}),
-                  child: const Text('+250 ml'),
-                ),
-              ]),
-            ),
-            if (plate.target != null && shake != null && plate.loggedKcal < plate.target!.targetKcal - 400 && AppTime.sameDay(_day, AppTime.today()) && AppTime.now().hour >= 17)
-              Padding(
-                padding: const EdgeInsets.only(top: Spacing.sm),
-                child: AppCard(
-                  accent: AppColors.info,
-                  child: Row(children: [
-                    Expanded(child: Text('Short of today’s target? ${shake.str('name')} adds ≈ ${shake.dbl('kcal').round()} kcal (estimate).')),
-                    TextButton(
-                      onPressed: () => ref.read(localStoreProvider).save(EntityType.healthRecord, mealLog(shake, 1, _day, slotName: 'Add-on')),
-                      child: const Text('Log it'),
+          return ListView(
+            padding: Spacing.page,
+            children: [
+              Pill(FitnessData.profile(s)?['fitnessGoal'] == 'lose' ? 'Losing' : 'Gaining'),
+              if (rules.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Spacing.sm),
+                  child: AppCard(
+                    accent: AppColors.success,
+                    child: Text(
+                      'Veg day: no ${rules.any((r) => r['treatEggAsNonVeg'] != false) ? 'non-veg or eggs' : 'non-veg'} on ${weekdayLabels[weekdayOf(_day)]}. Today’s plan already follows it.',
                     ),
-                  ]),
+                  ),
+                ),
+              AppCard(
+                child: Column(
+                  children: [
+                    if (plate.target == null)
+                      Text('Finish the diet setup (missing: ${plate.missing.join(', ')}) to see your calculated target.', style: t.bodyMedium)
+                    else
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          NutritionRing(label: 'kcal', value: plate.loggedKcal, target: plate.target!.targetKcal, unit: 'kcal', color: c),
+                          NutritionRing(label: 'Protein', value: plate.loggedProtein, target: plate.target!.proteinG, unit: 'g', color: AppColors.success),
+                        ],
+                      ),
+                    if (plate.target != null) ...[
+                      const SizedBox(height: Spacing.sm),
+                      Text(
+                        'Plan ≈ ${plate.plateKcal.round()} kcal${plate.factor == 1 ? '' : ' (roti, rice, milk and peanuts × ${plate.factor.toStringAsFixed(2)})'} · all figures are estimates',
+                        style: t.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
+                      TextButton(onPressed: () => setState(() => _explain = !_explain), child: Text(_explain ? 'Hide the calculation' : 'How is this calculated?')),
+                      if (_explain)
+                        for (final (k, v) in plate.inputs)
+                          Row(
+                            children: [
+                              Expanded(child: Text(k, style: t.bodySmall)),
+                              Text(v, style: t.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                    ],
+                  ],
                 ),
               ),
-            for (final slot in plate.slots) ...[
-              SectionHeader(
-                '${slot.slot.str('name')}${slot.block == null ? '' : ' · ${DateFmt.time(AppTime.local(slot.block!.utc('startUtc')!))}'}',
-                icon: Icons.restaurant_outlined,
-              ),
-              for (final item in slot.items)
-                CheckboxListTile(
-                  value: logged.contains(plateLogId(_day, item.item.id)),
-                  onChanged: (v) => _tick(s, slot, item, v ?? false),
-                  title: Text('${item.food.str('name')} × ${item.servings == item.servings.roundToDouble() ? item.servings.toStringAsFixed(0) : item.servings.toStringAsFixed(1)}'),
-                  subtitle: Text('${item.food.str('servingDescription')} · ≈ ${item.kcal.round()} kcal · ${item.protein.toStringAsFixed(1)} g protein${item.scaled ? ' · scaled' : ''}'),
-                  secondary: IconButton(tooltip: 'Swap ${item.food.str('name')}', icon: const Icon(Icons.swap_horiz), onPressed: () => _swap(s, slot, item)),
+              const SizedBox(height: Spacing.sm),
+              AppCard(
+                child: Row(
+                  children: [
+                    const Icon(Icons.water_drop_outlined),
+                    const SizedBox(width: Spacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Water ${(water / 1000).toStringAsFixed(2)} of ${(waterTarget / 1000).toStringAsFixed(1)} l${waterTarget > 2500 ? ' (+500 ml on workout days)' : ''}',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => ref.read(localStoreProvider).save(EntityType.healthRecord, {'date': iso, 'metric': 'water', 'value': 250, 'unit': 'ml', 'source': 'manual'}),
+                      child: const Text('+250 ml'),
+                    ),
+                  ],
                 ),
+              ),
+              if (FitnessData.profile(s)?['fitnessGoal'] != 'lose' &&
+                  plate.target != null &&
+                  shake != null &&
+                  plate.loggedKcal < plate.target!.targetKcal - 400 &&
+                  AppTime.sameDay(_day, AppTime.today()) &&
+                  AppTime.now().hour >= 17)
+                Padding(
+                  padding: const EdgeInsets.only(top: Spacing.sm),
+                  child: AppCard(
+                    accent: AppColors.info,
+                    child: Row(
+                      children: [
+                        Expanded(child: Text('Short of today’s target? ${shake.str('name')} adds ≈ ${shake.dbl('kcal').round()} kcal (estimate).')),
+                        TextButton(
+                          onPressed: () => ref.read(localStoreProvider).save(EntityType.healthRecord, mealLog(shake, 1, _day, slotName: 'Add-on')),
+                          child: const Text('Log it'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              for (final slot in plate.slots) ...[
+                SectionHeader(
+                  '${slot.slot.str('name')}${slot.block == null ? '' : ' · ${DateFmt.time(AppTime.local(slot.block!.utc('startUtc')!))}'}',
+                  icon: Icons.restaurant_outlined,
+                ),
+                for (final item in slot.items)
+                  CheckboxListTile(
+                    value: logged.contains(plateLogId(_day, item.item.id)),
+                    onChanged: (v) => _tick(s, slot, item, v ?? false),
+                    title: Text(
+                      '${item.food.str('name')} × ${item.servings == item.servings.roundToDouble() ? item.servings.toStringAsFixed(0) : item.servings.toStringAsFixed(1)}',
+                    ),
+                    subtitle: Text(
+                      '${item.food.str('servingDescription')} · ≈ ${item.kcal.round()} kcal · ${item.protein.toStringAsFixed(1)} g protein${item.scaled ? ' · scaled' : ''}',
+                    ),
+                    secondary: IconButton(tooltip: 'Swap ${item.food.str('name')}', icon: const Icon(Icons.swap_horiz), onPressed: () => _swap(s, slot, item)),
+                  ),
+              ],
+              const SizedBox(height: 96),
             ],
-            const SizedBox(height: 96),
-          ]);
+          );
         },
       ),
     );
@@ -258,40 +329,65 @@ class MealPlanScreen extends ConsumerWidget {
         value: snap,
         builder: (s) {
           final plan = activeMealPlan(s[EntityType.mealPlan]);
-          if (plan == null) return EmptyState(icon: Icons.restaurant_menu, title: 'No active meal plan', actionLabel: 'Set up', onAction: () => context.push('/life/fitness/setup'));
+          if (plan == null) {
+            return EmptyState(icon: Icons.restaurant_menu, title: 'No active meal plan', actionLabel: 'Set up', onAction: () => context.push('/life/fitness/setup'));
+          }
           final foods = s.index(EntityType.foodItem);
-          final days = s[EntityType.mealPlanDay].where((d) => d['mealPlanId'] == plan.id).toList()..sort((a, b) => weekdays.indexOf(a.str('dayOfWeek')).compareTo(weekdays.indexOf(b.str('dayOfWeek'))));
-          return ListView(padding: Spacing.page, children: [
-            RecordTile(title: plan.str('name'), subtitle: plan.strOrNull('notes'), trailing: const Icon(Icons.edit_outlined), onTap: () => openEditor(context, EntityType.mealPlan, id: plan.id)),
-            for (final d in days)
-              ExpansionTile(
-                title: Text(weekdayLabels[d['dayOfWeek']] ?? d.str('dayOfWeek')),
-                subtitle: Text(() {
-                  final kcal = s[EntityType.mealSlot].where((m) => m['mealPlanDayId'] == d.id).expand((m) => s[EntityType.mealSlotItem].where((i) => i['mealSlotId'] == m.id)).fold(0.0, (a, i) => a + (foods[i['foodItemId']]?.dbl('kcal') ?? 0) * i.dbl('servings', 1));
-                  return 'Base ≈ ${kcal.round()} kcal before scaling';
-                }()),
-                children: [
-                  for (final m in s[EntityType.mealSlot].where((m) => m['mealPlanDayId'] == d.id).toList()..sort((a, b) => a.dbl('sortOrder').compareTo(b.dbl('sortOrder')))) ...[
-                    ListTile(
-                      dense: true,
-                      title: Text(m.str('name'), style: Theme.of(context).textTheme.titleSmall),
-                      subtitle: Text('${mealAnchorLabels[m['anchor']] ?? m['anchor']} ${m.integer('offsetMinutes') >= 0 ? '+' : ''}${m.integer('offsetMinutes')} min${m.flag('reminderEnabled') ? ' · reminder' : ''}'),
-                      trailing: IconButton(tooltip: 'Add food to ${m.str('name')}', icon: const Icon(Icons.add), onPressed: () => openEditor(context, EntityType.mealSlotItem, initial: {'mealSlotId': m.id})),
-                      onTap: () => openEditor(context, EntityType.mealSlot, id: m.id),
-                    ),
-                    for (final i in s[EntityType.mealSlotItem].where((i) => i['mealSlotId'] == m.id))
+          final days = s[EntityType.mealPlanDay].where((d) => d['mealPlanId'] == plan.id).toList()
+            ..sort((a, b) => weekdays.indexOf(a.str('dayOfWeek')).compareTo(weekdays.indexOf(b.str('dayOfWeek'))));
+          return ListView(
+            padding: Spacing.page,
+            children: [
+              Pill(FitnessData.profile(s)?['fitnessGoal'] == 'lose' ? 'Losing' : 'Gaining'),
+              RecordTile(
+                title: plan.str('name'),
+                subtitle: plan.strOrNull('notes'),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () => openEditor(context, EntityType.mealPlan, id: plan.id),
+              ),
+              for (final d in days)
+                ExpansionTile(
+                  title: Text(weekdayLabels[d['dayOfWeek']] ?? d.str('dayOfWeek')),
+                  subtitle: Text(() {
+                    final kcal = s[EntityType.mealSlot]
+                        .where((m) => m['mealPlanDayId'] == d.id)
+                        .expand((m) => s[EntityType.mealSlotItem].where((i) => i['mealSlotId'] == m.id))
+                        .fold(0.0, (a, i) => a + (foods[i['foodItemId']]?.dbl('kcal') ?? 0) * i.dbl('servings', 1));
+                    return 'Base ≈ ${kcal.round()} kcal before scaling';
+                  }()),
+                  children: [
+                    for (final m in s[EntityType.mealSlot].where((m) => m['mealPlanDayId'] == d.id).toList()..sort((a, b) => a.dbl('sortOrder').compareTo(b.dbl('sortOrder')))) ...[
                       ListTile(
                         dense: true,
-                        contentPadding: const EdgeInsets.only(left: 32, right: 16),
-                        title: Text('${foods[i['foodItemId']]?.str('name') ?? 'Food'} × ${i.dbl('servings', 1)}'),
-                        subtitle: Text(dietClassLabels[foods[i['foodItemId']]?['dietClass']] ?? ''),
-                        onTap: () => openEditor(context, EntityType.mealSlotItem, id: i.id),
+                        title: Text(m.str('name'), style: Theme.of(context).textTheme.titleSmall),
+                        subtitle: Text(
+                          '${mealAnchorLabels[m['anchor']] ?? m['anchor']} ${m.integer('offsetMinutes') >= 0 ? '+' : ''}${m.integer('offsetMinutes')} min${m.flag('reminderEnabled') ? ' · reminder' : ''}',
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Add food to ${m.str('name')}',
+                          icon: const Icon(Icons.add),
+                          onPressed: () => openEditor(context, EntityType.mealSlotItem, initial: {'mealSlotId': m.id}),
+                        ),
+                        onTap: () => openEditor(context, EntityType.mealSlot, id: m.id),
                       ),
+                      for (final i in s[EntityType.mealSlotItem].where((i) => i['mealSlotId'] == m.id))
+                        ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                          title: Text('${foods[i['foodItemId']]?.str('name') ?? 'Food'} × ${i.dbl('servings', 1)}'),
+                          subtitle: Text(dietClassLabels[foods[i['foodItemId']]?['dietClass']] ?? ''),
+                          onTap: () => openEditor(context, EntityType.mealSlotItem, id: i.id),
+                        ),
+                    ],
+                    TextButton.icon(
+                      onPressed: () => openEditor(context, EntityType.mealSlot, initial: {'mealPlanDayId': d.id}),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add slot'),
+                    ),
                   ],
-                  TextButton.icon(onPressed: () => openEditor(context, EntityType.mealSlot, initial: {'mealPlanDayId': d.id}), icon: const Icon(Icons.add), label: const Text('Add slot')),
-                ],
-              ),
-          ]);
+                ),
+            ],
+          );
         },
       ),
     );
@@ -307,10 +403,18 @@ class GroceryScreen extends ConsumerWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Grocery draft'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Creates a draft in FinTrack → Payments to confirm. It never posts on its own – confirm it after you shop.'),
-          TextField(controller: controller, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Estimated amount', prefixText: '₹ ')),
-        ]),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Creates a draft in FinTrack → Payments to confirm. It never posts on its own – confirm it after you shop.'),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Estimated amount', prefixText: '₹ '),
+            ),
+          ],
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(c, MoneyFmt.parse(controller.text)), child: const Text('Create draft')),
@@ -347,16 +451,19 @@ class GroceryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final snap = ref.watch(snapshotProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Weekly grocery list'), actions: [
-        IconButton(
-          tooltip: 'Export as CSV',
-          icon: const Icon(Icons.ios_share),
-          onPressed: () {
-            final s = snap.value;
-            if (s != null) _share(groceryList(s, factor: DayPlate.of(s, AppTime.today()).factor));
-          },
-        ),
-      ]),
+      appBar: AppBar(
+        title: const Text('Weekly grocery list'),
+        actions: [
+          IconButton(
+            tooltip: 'Export as CSV',
+            icon: const Icon(Icons.ios_share),
+            onPressed: () {
+              final s = snap.value;
+              if (s != null) _share(groceryList(s, factor: DayPlate.of(s, AppTime.today()).factor));
+            },
+          ),
+        ],
+      ),
       body: AsyncBody(
         value: snap,
         builder: (s) {
@@ -366,20 +473,29 @@ class GroceryScreen extends ConsumerWidget {
           for (final l in lines) {
             (byCat[l.category] ??= []).add(l);
           }
-          return ListView(padding: Spacing.page, children: [
-            const Text('Quantities for 7 days of the active plan, portions scaled to today’s target. Approximate.'),
-            Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _draft(context, ref), icon: const Icon(Icons.receipt_long_outlined), label: const Text('Create FinTrack grocery draft'))),
-            for (final e in byCat.entries) ...[
-              SectionHeader(e.key),
-              for (final l in e.value)
-                ListTile(
-                  dense: true,
-                  title: Text(l.food.str('name')),
-                  trailing: Text(l.quantity >= 1000 ? '${(l.quantity / 1000).toStringAsFixed(1)} ${l.unit == 'ml' ? 'l' : 'kg'}' : '${l.quantity.round()} ${l.unit}'),
-                  subtitle: Text('${l.servings == l.servings.roundToDouble() ? l.servings.toStringAsFixed(0) : l.servings.toStringAsFixed(1)} × ${l.food.str('servingDescription')}'),
-                ),
+          return ListView(
+            padding: Spacing.page,
+            children: [
+              Pill(FitnessData.profile(s)?['fitnessGoal'] == 'lose' ? 'Losing' : 'Gaining'),
+              const Text('Quantities for 7 days of the active plan, portions scaled to today’s target. Approximate.'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(onPressed: () => _draft(context, ref), icon: const Icon(Icons.receipt_long_outlined), label: const Text('Create FinTrack grocery draft')),
+              ),
+              for (final e in byCat.entries) ...[
+                SectionHeader(e.key),
+                for (final l in e.value)
+                  ListTile(
+                    dense: true,
+                    title: Text(l.food.str('name')),
+                    trailing: Text(l.quantity >= 1000 ? '${(l.quantity / 1000).toStringAsFixed(1)} ${l.unit == 'ml' ? 'l' : 'kg'}' : '${l.quantity.round()} ${l.unit}'),
+                    subtitle: Text(
+                      '${l.servings == l.servings.roundToDouble() ? l.servings.toStringAsFixed(0) : l.servings.toStringAsFixed(1)} × ${l.food.str('servingDescription')}',
+                    ),
+                  ),
+              ],
             ],
-          ]);
+          );
         },
       ),
     );
@@ -391,19 +507,30 @@ class FoodsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => EntityListScreen(
-        type: EntityType.foodItem,
-        title: 'Foods',
-        emptyIcon: Icons.restaurant_outlined,
-        header: (context, _) => const Padding(padding: EdgeInsets.only(bottom: Spacing.sm), child: Text('Values are approximate – edit them to match your home recipes.')),
-        filters: const [ListFilter('All', _all), ListFilter('Veg', _veg), ListFilter('Egg', _egg), ListFilter('Non-veg', _nonVeg)],
-        groupBy: (f) => f.str('category', 'Other'),
-        tileBuilder: (context, f) => RecordTile(
-          title: f.str('name'),
-          subtitle: '${f.str('servingDescription')} · ≈ ${f.dbl('kcal').round()} kcal · P ${f.dbl('proteinG').toStringAsFixed(1)} · C ${f.dbl('carbsG').toStringAsFixed(0)} · F ${f.dbl('fatG').toStringAsFixed(1)} g',
-          trailing: Pill(dietClassLabels[f['dietClass']] ?? '', color: f['dietClass'] == 'veg' ? AppColors.success : f['dietClass'] == 'egg' ? AppColors.warning : AppColors.danger),
-          onTap: () => openEditor(context, EntityType.foodItem, id: f.id),
-        ),
-      );
+    type: EntityType.foodItem,
+    title: 'Foods',
+    emptyIcon: Icons.restaurant_outlined,
+    header: (context, _) => const Padding(
+      padding: EdgeInsets.only(bottom: Spacing.sm),
+      child: Text('Values are approximate – edit them to match your home recipes.'),
+    ),
+    filters: const [ListFilter('All', _all), ListFilter('Veg', _veg), ListFilter('Egg', _egg), ListFilter('Non-veg', _nonVeg)],
+    groupBy: (f) => f.str('category', 'Other'),
+    tileBuilder: (context, f) => RecordTile(
+      title: f.str('name'),
+      subtitle:
+          '${f.str('servingDescription')} · ≈ ${f.dbl('kcal').round()} kcal · P ${f.dbl('proteinG').toStringAsFixed(1)} · C ${f.dbl('carbsG').toStringAsFixed(0)} · F ${f.dbl('fatG').toStringAsFixed(1)} g',
+      trailing: Pill(
+        dietClassLabels[f['dietClass']] ?? '',
+        color: f['dietClass'] == 'veg'
+            ? AppColors.success
+            : f['dietClass'] == 'egg'
+            ? AppColors.warning
+            : AppColors.danger,
+      ),
+      onTap: () => openEditor(context, EntityType.foodItem, id: f.id),
+    ),
+  );
 }
 
 bool _all(Json _) => true;
@@ -426,8 +553,12 @@ class _LogFoodScreenState extends ConsumerState<LogFoodScreen> {
   Future<void> _log(DataSnapshot s, Json food) async {
     final today = AppTime.today();
     if (forbiddenOn(s, food, today)) {
-      final ok = await confirmDestructive(context,
-          title: 'Not on your plan today', message: '${food.str('name')} is ${dietClassLabels[food['dietClass']]} – your ${weekdayLabels[weekdayOf(today)]} rule avoids it. Log it anyway?', confirm: 'Log anyway');
+      final ok = await confirmDestructive(
+        context,
+        title: 'Not on your plan today',
+        message: '${food.str('name')} is ${dietClassLabels[food['dietClass']]} – your ${weekdayLabels[weekdayOf(today)]} rule avoids it. Log it anyway?',
+        confirm: 'Log anyway',
+      );
       if (!ok) return;
     }
     await ref.read(localStoreProvider).save(EntityType.healthRecord, mealLog(food, _servings, today));
@@ -446,33 +577,47 @@ class _LogFoodScreenState extends ConsumerState<LogFoodScreen> {
         value: snap,
         builder: (s) {
           final today = AppTime.today();
-          final foods = s[EntityType.foodItem].where((f) => _query.isEmpty || f.str('name').toLowerCase().contains(_query.toLowerCase())).toList()..sort((a, b) => a.str('name').compareTo(b.str('name')));
-          return Column(children: [
-            Padding(
-              padding: Spacing.page,
-              child: Column(children: [
-                TextField(decoration: const InputDecoration(labelText: 'Search foods', prefixIcon: Icon(Icons.search)), onChanged: (v) => setState(() => _query = v)),
-                Row(children: [
-                  const Text('Servings'),
-                  Expanded(child: Slider(value: _servings, min: 0.5, max: 5, divisions: 9, label: _servings.toStringAsFixed(1), onChanged: (v) => setState(() => _servings = v))),
-                  Text(_servings.toStringAsFixed(1)),
-                ]),
-              ]),
-            ),
-            Expanded(
-              child: foods.isEmpty
-                  ? const EmptyState(icon: Icons.restaurant_outlined, title: 'No foods', message: 'Run the fitness setup or add foods.')
-                  : ListView(children: [
-                      for (final f in foods)
-                        ListTile(
-                          title: Text(f.str('name')),
-                          subtitle: Text('${f.str('servingDescription')} · ≈ ${f.dbl('kcal').round()} kcal${forbiddenOn(s, f, today) ? ' · not on today’s plan' : ''}'),
-                          trailing: forbiddenOn(s, f, today) ? Icon(Icons.warning_amber_rounded, color: context.dangerText, semanticLabel: 'Not allowed today') : null,
-                          onTap: () => _log(s, f),
+          final foods = s[EntityType.foodItem].where((f) => _query.isEmpty || f.str('name').toLowerCase().contains(_query.toLowerCase())).toList()
+            ..sort((a, b) => a.str('name').compareTo(b.str('name')));
+          return Column(
+            children: [
+              Padding(
+                padding: Spacing.page,
+                child: Column(
+                  children: [
+                    TextField(
+                      decoration: const InputDecoration(labelText: 'Search foods', prefixIcon: Icon(Icons.search)),
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                    Row(
+                      children: [
+                        const Text('Servings'),
+                        Expanded(
+                          child: Slider(value: _servings, min: 0.5, max: 5, divisions: 9, label: _servings.toStringAsFixed(1), onChanged: (v) => setState(() => _servings = v)),
                         ),
-                    ]),
-            ),
-          ]);
+                        Text(_servings.toStringAsFixed(1)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: foods.isEmpty
+                    ? const EmptyState(icon: Icons.restaurant_outlined, title: 'No foods', message: 'Run the fitness setup or add foods.')
+                    : ListView(
+                        children: [
+                          for (final f in foods)
+                            ListTile(
+                              title: Text(f.str('name')),
+                              subtitle: Text('${f.str('servingDescription')} · ≈ ${f.dbl('kcal').round()} kcal${forbiddenOn(s, f, today) ? ' · not on today’s plan' : ''}'),
+                              trailing: forbiddenOn(s, f, today) ? Icon(Icons.warning_amber_rounded, color: context.dangerText, semanticLabel: 'Not allowed today') : null,
+                              onTap: () => _log(s, f),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          );
         },
       ),
     );

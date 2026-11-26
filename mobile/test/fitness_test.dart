@@ -28,6 +28,41 @@ Future<DataSnapshot> snapshotOf(LocalStore store) async => DataSnapshot({for (fi
 void main() {
   setUpAll(() => AppTime.init());
 
+  test('loss target, BMR floor and inclusive trend boundaries', () {
+    final target = DietMath.compute(sex: 'male', weightKg: 60, heightCm: 170, age: 25, activity: 'moderate', fitnessGoal: 'lose');
+    expect(target.bmr, 1542.5);
+    expect(target.targetKcal, 1891);
+    expect(target.proteinG, 120);
+    final floor = DietMath.compute(sex: 'male', weightKg: 60, heightCm: 170, age: 25, activity: 'sedentary', fitnessGoal: 'lose', adjustmentKcal: -500, conditioningKcal: 100);
+    expect(floor.targetKcal, 1543);
+    expect(FitnessFeedback.adjustment('gain', 0.18), 150);
+    expect(FitnessFeedback.adjustment('gain', 0.6), -100);
+    expect(FitnessFeedback.adjustment('lose', -0.25), -100);
+    expect(FitnessFeedback.adjustment('lose', -1), 150);
+    expect(FitnessFeedback.adjustment('lose', -0.5), 0);
+  });
+
+  test('goal switching swaps stable plans and schedules and retains history', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final store = LocalStore(db);
+    await FitnessSeed.run(store, 'switch');
+    await store.save(EntityType.healthRecord, {'id': 'history', 'date': '2026-11-27', 'metric': 'weight', 'value': 60});
+    final before = (await store.all(EntityType.mealSlotItem)).length;
+    await FitnessSeed.selectGoal(store, 'switch', 'lose');
+    var s = await snapshotOf(store);
+    expect(activeMealPlan(s[EntityType.mealPlan])!.str('name'), contains('Weight loss'));
+    final routine = s[EntityType.workoutRoutine].firstWhere((r) => r['name'] == 'Bodyweight circuit');
+    expect(s[EntityType.workoutScheduleSlot].where((r) => r['kind'] == 'strength').every((r) => r['workoutRoutineId'] == routine.id), isTrue);
+    expect(EquipmentCheck.missingFor(RoutineSummary.of(s, routine), []), isEmpty);
+    await FitnessSeed.run(store, 'switch');
+    expect((await store.all(EntityType.mealSlotItem)).length, before);
+    await FitnessSeed.selectGoal(store, 'switch', 'gain');
+    s = await snapshotOf(store);
+    expect(activeMealPlan(s[EntityType.mealPlan])!.str('name'), contains('Weight gain'));
+    expect(await store.get(EntityType.healthRecord, 'history'), isNotNull);
+  });
+
   group('shared vectors', () {
     test('1. routine duration: 14 × 30 s + 13 × 15 s = 615 s (10:15)', () {
       final t = burn100();
@@ -77,10 +112,49 @@ void main() {
     });
 
     test('4. double progression', () {
-      expect(Progression.shouldProgress([[12, 12, 12], [12, 12, 12]], 3, 12), isTrue);
-      expect(Progression.shouldProgress([[12, 11, 12], [12, 12, 12]], 3, 12), isFalse);
-      expect(Progression.shouldProgress([[12, 12, 12]], 3, 12), isFalse);
-      expect(Progression.shouldProgress([[12, 12], [12, 12, 12]], 3, 12), isFalse);
+      expect(
+        Progression.shouldProgress(
+          [
+            [12, 12, 12],
+            [12, 12, 12],
+          ],
+          3,
+          12,
+        ),
+        isTrue,
+      );
+      expect(
+        Progression.shouldProgress(
+          [
+            [12, 11, 12],
+            [12, 12, 12],
+          ],
+          3,
+          12,
+        ),
+        isFalse,
+      );
+      expect(
+        Progression.shouldProgress(
+          [
+            [12, 12, 12],
+          ],
+          3,
+          12,
+        ),
+        isFalse,
+      );
+      expect(
+        Progression.shouldProgress(
+          [
+            [12, 12],
+            [12, 12, 12],
+          ],
+          3,
+          12,
+        ),
+        isFalse,
+      );
       expect(Progression.next(3, false, true), ProgressionRung.addSet);
       expect(Progression.next(4, false, true), ProgressionRung.slowTempo);
       expect(Progression.next(4, true, true), ProgressionRung.harderVariation);
@@ -112,7 +186,12 @@ void main() {
       final fast = GainFeedback.evaluate(series(0.09), today);
       expect(fast.ratePerWeek, 0.63);
       expect(fast.kcalChange, -100);
-      final sparse = GainFeedback.evaluate([(today, 61), (today.subtract(const Duration(days: 5)), 60.8), (today.subtract(const Duration(days: 12)), 60.5), (today.subtract(const Duration(days: 20)), 60)], today);
+      final sparse = GainFeedback.evaluate([
+        (today, 61),
+        (today.subtract(const Duration(days: 5)), 60.8),
+        (today.subtract(const Duration(days: 12)), 60.5),
+        (today.subtract(const Duration(days: 20)), 60),
+      ], today);
       expect(sparse.advice, GainAdvice.weighIn);
       expect(sparse.kcalChange, 0);
     });
@@ -122,7 +201,9 @@ void main() {
       expect(DietRules.isForbidden('egg', 'nonVeg', true), isTrue);
       expect(DietRules.isForbidden('egg', 'nonVeg', false), isFalse);
       expect(DietRules.isForbidden('veg', 'nonVeg', true), isFalse);
-      final rules = [{'dayOfWeek': 'saturday', 'forbiddenClasses': 'nonVeg', 'treatEggAsNonVeg': true}];
+      final rules = [
+        {'dayOfWeek': 'saturday', 'forbiddenClasses': 'nonVeg', 'treatEggAsNonVeg': true},
+      ];
       expect(weekdayOf(DateTime(2026, 11, 28)), 'saturday');
       expect(DietRules.isForbiddenOn('egg', 'saturday', rules), isTrue);
       expect(DietRules.isForbiddenOn('nonVeg', 'friday', rules), isFalse);
@@ -189,7 +270,10 @@ void main() {
       expect(blocks[2].startUtc, utc(30, 6));
       expect(blocks[3].startUtc, utc(30, 17, 20));
       expect(blocks[3].reminderMinutesBefore, isNull);
-      expect(FitnessPlanner.planDay(date, [w], const [], [(utc(30, 16, 30), utc(30, 16, 30).add(const Duration(hours: 8)))], [(utc(30, 2), utc(30, 9))])[0].startUtc, utc(30, 15, 15));
+      expect(
+        FitnessPlanner.planDay(date, [w], const [], [(utc(30, 16, 30), utc(30, 16, 30).add(const Duration(hours: 8)))], [(utc(30, 2), utc(30, 9))])[0].startUtc,
+        utc(30, 15, 15),
+      );
       expect(FitnessPlanner.planDay(date, [w], const [], const [], const [])[0].startUtc, utc(30, 8, 30));
       expect(FitnessPlanner.planDay(date, [w.withMinutes(900)], const [], [dayShift], sleep), isEmpty);
       expect(FitnessPlanner.planDay(date, [const ScheduledWorkout(slotId, 'tuesday', 0, 'strength', null, 'x', 45, false, 0)], const [], const [], const []), isEmpty);
@@ -216,7 +300,7 @@ void main() {
       expect(FitnessSeed.id('user-1', 'routine:burn-100'), FitnessSeed.id('user-1', 'routine:burn-100'));
       expect(FitnessSeed.id('user-1', 'routine:burn-100'), isNot(FitnessSeed.id('user-2', 'routine:burn-100')));
       final routines = await store.all(EntityType.workoutRoutine);
-      expect(routines.map((r) => r.str('name')).toSet(), {'Burn 100 Calories', 'Full Body A', 'Full Body B'});
+      expect(routines.map((r) => r.str('name')).toSet(), {'Burn 100 Calories', 'Full Body A', 'Full Body B', 'Bodyweight circuit'});
       final food = (await store.all(EntityType.foodItem)).first;
       await store.remove(EntityType.foodItem, food.id);
       expect(await FitnessSeed.run(store, 'user-1'), 0);
@@ -228,14 +312,29 @@ void main() {
       await store.save(EntityType.healthRecord, {'date': '2026-11-29', 'metric': 'weight', 'value': 60, 'unit': 'kg'});
       final s = await snapshotOf(store);
       final r = RoutineSummary.of(s, s[EntityType.workoutRoutine].firstWhere((r) => r['name'] == 'Burn 100 Calories'));
-      expect([for (var i = 0; i < 14; i++) r.exerciseName(i)], [
-        'High Stepping', 'Jumping Jacks', 'Mountain Climber', 'Squats', 'Push-Ups', 'Abdominal Crunches', 'Leg Raises', //
-        'High Stepping', 'Jumping Jacks', 'Mountain Climber', 'Squats', 'Push-Ups', 'Abdominal Crunches', 'Leg Raises',
-      ]);
+      expect(
+        [for (var i = 0; i < 14; i++) r.exerciseName(i)],
+        [
+          'High Stepping',
+          'Jumping Jacks',
+          'Mountain Climber',
+          'Squats',
+          'Push-Ups',
+          'Abdominal Crunches',
+          'Leg Raises', //
+          'High Stepping',
+          'Jumping Jacks',
+          'Mountain Climber',
+          'Squats',
+          'Push-Ups',
+          'Abdominal Crunches',
+          'Leg Raises',
+        ],
+      );
       expect(r.durationSeconds, 615);
       expect(r.getReadySeconds, 10);
       expect(r.timeline.where((x) => x.kind == SegmentKind.rest).every((x) => x.seconds == 15), isTrue);
-      expect(r.kcal, inInclusiveRange(40, 70)); // per-exercise MET × 60 kg – an estimate, not a fixed 100
+      expect(r.kcal, 56); // per-exercise MET × 60 kg – an estimate, not a fixed 100
     });
 
     test('Full Body A and B only use 1 × 10 kg and 2 × 5 kg dumbbells', () async {
@@ -277,13 +376,22 @@ void main() {
         if (cls == 'nonVeg') nonVegWeekdays++;
       }
       expect(nonVegWeekdays, greaterThan(0));
-      expect(s[EntityType.mealPlanDay].length, 7);
-      expect(s[EntityType.mealSlot].length, 49);
+      expect(s[EntityType.mealPlanDay].length, 14);
+      expect(s[EntityType.mealSlot].length, 98);
     });
 
     test('today’s plate explains the target, scales scalable foods and logs to the meal log', () async {
       await FitnessSeed.run(store, 'u');
-      final profile = await store.save(EntityType.planningProfile, {'sleepTargetMinutes': 480, 'sex': 'male', 'birthYear': 2001, 'heightCm': 170, 'activityLevel': 'moderate', 'calorieSurplusKcal': 400, 'proteinPerKg': 1.8, 'fatPercent': 25});
+      final profile = await store.save(EntityType.planningProfile, {
+        'sleepTargetMinutes': 480,
+        'sex': 'male',
+        'birthYear': 2001,
+        'heightCm': 170,
+        'activityLevel': 'moderate',
+        'calorieSurplusKcal': 400,
+        'proteinPerKg': 1.8,
+        'fatPercent': 25,
+      });
       await store.save(EntityType.healthRecord, {'date': '2026-11-29', 'metric': 'weight', 'value': 60, 'unit': 'kg'});
       final s = await snapshotOf(store);
       final plate = DayPlate.of(s, DateTime(2026, 11, 30));
@@ -313,7 +421,13 @@ void main() {
       final offStart = workout.utc('startUtc')!;
 
       final (s0, e0) = (DateTime.utc(2030, 12, 2, 3, 30), DateTime.utc(2030, 12, 2, 11, 30)); // 09:00–17:00 IST
-      await store.save(EntityType.workShift, {'shiftDate': '2030-12-02', 'shiftType': 'regular', 'status': 'scheduled', 'startUtc': AppTime.isoUtc(s0), 'endUtc': AppTime.isoUtc(e0)});
+      await store.save(EntityType.workShift, {
+        'shiftDate': '2030-12-02',
+        'shiftType': 'regular',
+        'status': 'scheduled',
+        'startUtc': AppTime.isoUtc(s0),
+        'endUtc': AppTime.isoUtc(e0),
+      });
       events = (await store.all(EntityType.calendarEvent)).where((e) => e['routineDate'] == '2030-12-02').toList();
       final moved = events.firstWhere((e) => e['routineKind'] == 'workout');
       expect(moved.id, workout.id);
@@ -326,9 +440,15 @@ void main() {
       expect((await store.get(EntityType.calendarEvent, breakfast.id))!.utc('startUtc'), DateTime.utc(2030, 12, 2, 4));
 
       final session = await store.save(EntityType.workoutSession, {
-        'workoutRoutineId': moved['linkedEntityId'], 'routineName': 'Full Body A', 'date': '2030-12-02', 'status': 'completed',
-        'startedAtUtc': AppTime.isoUtc(DateTime.utc(2030, 12, 2, 13)), 'endedAtUtc': AppTime.isoUtc(DateTime.utc(2030, 12, 2, 13, 36)),
-        'activeSeconds': 900, 'estimatedKcal': 75, 'results': '[]',
+        'workoutRoutineId': moved['linkedEntityId'],
+        'routineName': 'Full Body A',
+        'date': '2030-12-02',
+        'status': 'completed',
+        'startedAtUtc': AppTime.isoUtc(DateTime.utc(2030, 12, 2, 13)),
+        'endedAtUtc': AppTime.isoUtc(DateTime.utc(2030, 12, 2, 13, 36)),
+        'activeSeconds': 900,
+        'estimatedKcal': 75,
+        'results': '[]',
       });
       final log = await store.get(EntityType.healthRecord, FitnessIds.sessionLog(session.id));
       expect(log!['metric'], 'workout');
@@ -345,10 +465,19 @@ void main() {
       final routine = s[EntityType.workoutRoutine].firstWhere((r) => r['name'] == 'Full Body A');
       final squat = FitnessData.stepsOf(s[EntityType.routineStep], routine.id).first;
       Future<void> session(String date, List<int> reps) => store.save(EntityType.workoutSession, {
-            'workoutRoutineId': routine.id, 'routineName': 'Full Body A', 'date': date, 'status': 'completed', 'rpe': 7,
-            'startedAtUtc': '${date}T12:00:00.000Z', 'endedAtUtc': '${date}T12:35:00.000Z', 'activeSeconds': 600, 'estimatedKcal': 50,
-            'results': jsonEncode([{'stepId': squat.id, 'reps': reps, 'skipped': false}]),
-          });
+        'workoutRoutineId': routine.id,
+        'routineName': 'Full Body A',
+        'date': date,
+        'status': 'completed',
+        'rpe': 7,
+        'startedAtUtc': '${date}T12:00:00.000Z',
+        'endedAtUtc': '${date}T12:35:00.000Z',
+        'activeSeconds': 600,
+        'estimatedKcal': 50,
+        'results': jsonEncode([
+          {'stepId': squat.id, 'reps': reps, 'skipped': false},
+        ]),
+      });
       await session('2026-11-23', [15, 14, 15]);
       s = await snapshotOf(store);
       expect(fitnessInsights(s, utc(26, 6)).where((i) => i.key.startsWith('progress-')), isEmpty);
@@ -372,9 +501,9 @@ void main() {
         await store.save(EntityType.healthRecord, {'date': AppTime.isoDate(today.subtract(Duration(days: 27 - i))), 'metric': 'weight', 'value': 60 + i * 0.026, 'unit': 'kg'});
       }
       s = await snapshotOf(store);
-      final gain = fitnessInsights(s, utc(30, 6)).firstWhere((i) => i.key.startsWith('gain-slow'));
+      final gain = fitnessInsights(s, utc(30, 6)).firstWhere((i) => i.key.startsWith('fitness-gain'));
       expect(gain.explanation, contains('0.18 kg/week'));
-      expect(gain.explanation, contains('peanuts'));
+      expect(gain.explanation, contains('Changes need your approval'));
       expect(gain.action!.record['calorieAdjustmentKcal'], 150);
     });
 
@@ -389,12 +518,12 @@ void main() {
       await v1.close();
 
       final v2 = AppDatabase(NativeDatabase(file));
-      expect(v2.schemaVersion, 2);
+      expect(v2.schemaVersion, 3);
       expect((await LocalStore(v2).all(EntityType.note)).single['title'], 'kept');
       final indexes = await v2.customSelect("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_records_type_parent'").get();
       expect(indexes, hasLength(1));
       final version = await v2.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 2);
+      expect(version.data.values.first, 3);
       await v2.close();
       await dir.delete(recursive: true);
     });
@@ -405,8 +534,28 @@ void main() {
       final now = DateTime.utc(2026, 11, 27, 3); // Fri 08:30 IST
       final data = {
         EntityType.calendarEvent: [
-          {'id': 'w', 'title': 'Workout: Full Body A', 'startUtc': '2026-11-27T09:00:00.000Z', 'endUtc': '2026-11-27T09:35:00.000Z', 'reminderMinutesBefore': 15, 'routineItemId': 's', 'routineKind': 'workout', 'linkedEntityType': 'WorkoutRoutine', 'linkedEntityId': 'r'},
-          {'id': 'm', 'title': 'Dinner', 'startUtc': '2026-11-27T15:00:00.000Z', 'endUtc': '2026-11-27T15:30:00.000Z', 'reminderMinutesBefore': 0, 'routineItemId': 'ms', 'routineKind': 'meal', 'linkedEntityType': 'MealSlot', 'linkedEntityId': 'ms'},
+          {
+            'id': 'w',
+            'title': 'Workout: Full Body A',
+            'startUtc': '2026-11-27T09:00:00.000Z',
+            'endUtc': '2026-11-27T09:35:00.000Z',
+            'reminderMinutesBefore': 15,
+            'routineItemId': 's',
+            'routineKind': 'workout',
+            'linkedEntityType': 'WorkoutRoutine',
+            'linkedEntityId': 'r',
+          },
+          {
+            'id': 'm',
+            'title': 'Dinner',
+            'startUtc': '2026-11-27T15:00:00.000Z',
+            'endUtc': '2026-11-27T15:30:00.000Z',
+            'reminderMinutesBefore': 0,
+            'routineItemId': 'ms',
+            'routineKind': 'meal',
+            'linkedEntityType': 'MealSlot',
+            'linkedEntityId': 'ms',
+          },
         ],
         EntityType.dietRule: [
           {'id': 'sat', 'dayOfWeek': 'saturday', 'forbiddenClasses': 'nonVeg', 'treatEggAsNonVeg': true, 'isActive': true},

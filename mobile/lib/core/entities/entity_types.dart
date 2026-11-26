@@ -8,7 +8,7 @@ enum EntityType {
   insight('Insight', AppModule.platform, 'Insight', ['title', 'explanation'], 'createdAtUtc'),
   signalDay('SignalDay', AppModule.platform, 'Signal day', [], 'date'),
 
-  planningProfile('PlanningProfile', AppModule.life, 'Planning profile', ['notes'], 'updatedAtUtc'),
+  planningProfile('PlanningProfile', AppModule.life, 'Planning profile', ['notes', 'fitnessGoal'], 'updatedAtUtc'),
   goal('Goal', AppModule.life, 'Goal', ['title', 'description'], 'targetDate'),
   goalMilestone('GoalMilestone', AppModule.life, 'Milestone', ['title'], 'dueDate'),
   commitment('Commitment', AppModule.life, 'Commitment', ['name', 'notes'], 'sortOrder'),

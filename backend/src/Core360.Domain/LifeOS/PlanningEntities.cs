@@ -6,6 +6,8 @@ namespace Core360.Domain.LifeOS;
 /// Per-user planning settings that drive shared maths (sleep debt, energy forecast, weekly capacity, safe-to-spend).
 /// One live row per user (validated). Synced like every other record so server and device compute the same numbers.
 /// </summary>
+public enum FitnessGoal { Gain, Lose }
+
 public sealed class PlanningProfile : UserOwnedEntity
 {
     /// <summary>Sleep the user aims for per day (minutes). Drives sleep debt, the energy forecast and weekly capacity.</summary>
@@ -18,6 +20,8 @@ public sealed class PlanningProfile : UserOwnedEntity
     public int? PaydayDayOfMonth { get; set; }
 
     // Weight-gain diet setup (all optional until the user runs the fitness setup). Targets: Common/FitnessServices.cs (DietMath).
+
+    public FitnessGoal? FitnessGoal { get; set; }
 
     public BiologicalSex? Sex { get; set; }
 

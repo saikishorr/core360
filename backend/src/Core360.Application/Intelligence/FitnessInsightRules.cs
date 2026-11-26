@@ -107,20 +107,12 @@ public sealed class GainRateRule : IInsightRule
         var from = ctx.Today.AddDays(-27);
         var readings = (await ctx.Db.Set<HealthRecord>().AsNoTracking().Where(r => !r.IsDeleted && r.Metric == HealthMetric.Weight && r.Date >= from).ToListAsync(ct))
             .GroupBy(r => r.Date).Select(g => (g.Key, g.OrderByDescending(r => r.UpdatedAtUtc).First().Value)).ToList();
-        var check = GainFeedback.Evaluate(readings, ctx.Today, profile.GainRateMinGramsPerWeek / 1000m, profile.GainRateMaxGramsPerWeek / 1000m);
+        var check = FitnessFeedback.Evaluate(readings, ctx.Today, profile.FitnessGoal ?? FitnessGoal.Gain);
         var week = ShiftWork.Week(ctx.Today);
-        return check.Advice switch
-        {
-            GainAdvice.WeighIn => [new InsightCandidate($"weighin:{week}", "life", "Weigh in to check your gain rate",
-                $"{check.WeighIns14} weigh-in(s) in the last 14 days – at least {GainFeedback.MinWeighIns} are needed. No calorie change is suggested.", InsightSeverity.Info)],
-            GainAdvice.IncreaseKcal => [new InsightCandidate($"gain-slow:{week}", "life", "Gaining slower than planned: +150 kcal",
-                $"7-day average {check.MovingAverage:0.00} kg; rate {check.RatePerWeek:0.00} kg/week now and {check.PreviousRatePerWeek:0.00} last week, below {profile.GainRateMinGramsPerWeek / 1000m:0.00}. Approve +150 kcal in the app.",
-                InsightSeverity.Suggestion)],
-            GainAdvice.DecreaseKcal => [new InsightCandidate($"gain-fast:{week}", "life", "Gaining faster than planned: −100 kcal",
-                $"7-day average {check.MovingAverage:0.00} kg; rate {check.RatePerWeek:0.00} kg/week, above {profile.GainRateMaxGramsPerWeek / 1000m:0.00}. Approve −100 kcal in the app.",
-                InsightSeverity.Suggestion)],
-            _ => [],
-        };
+        if (check.Advice == GainAdvice.WeighIn)
+            return [new InsightCandidate($"weighin:{week}", "life", "Weigh in to check your trend", $"{check.WeighIns14} weigh-ins in 14 days; at least 4 needed.", InsightSeverity.Info)];
+        return check.KcalChange == 0 ? [] : [new InsightCandidate($"fitness:{profile.FitnessGoal}:{week}", "life", $"Weight trend: {check.KcalChange:+0;-0} kcal",
+            $"Rate {check.RatePerWeek:0.00} kg/week. Approve this change in the app; loss targets never fall below BMR.", InsightSeverity.Suggestion)];
     }
 }
 

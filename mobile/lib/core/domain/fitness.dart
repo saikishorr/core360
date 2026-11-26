@@ -39,7 +39,16 @@ final class WorkoutSegment {
 
 /// What the timeline needs to know about a routine step.
 final class StepPlan {
-  const StepPlan({required this.timed, required this.sets, this.durationSeconds, this.repMax, this.restSecondsOverride, this.isPerSide = false, this.slowTempo = false, this.met = 3.5});
+  const StepPlan({
+    required this.timed,
+    required this.sets,
+    this.durationSeconds,
+    this.repMax,
+    this.restSecondsOverride,
+    this.isPerSide = false,
+    this.slowTempo = false,
+    this.met = 3.5,
+  });
 
   final bool timed;
   final int sets;
@@ -50,8 +59,16 @@ final class StepPlan {
   final bool slowTempo;
   final double met;
 
-  StepPlan copyWith({int? sets}) =>
-      StepPlan(timed: timed, sets: sets ?? this.sets, durationSeconds: durationSeconds, repMax: repMax, restSecondsOverride: restSecondsOverride, isPerSide: isPerSide, slowTempo: slowTempo, met: met);
+  StepPlan copyWith({int? sets}) => StepPlan(
+    timed: timed,
+    sets: sets ?? this.sets,
+    durationSeconds: durationSeconds,
+    repMax: repMax,
+    restSecondsOverride: restSecondsOverride,
+    isPerSide: isPerSide,
+    slowTempo: slowTempo,
+    met: met,
+  );
 }
 
 abstract final class WorkoutMath {
@@ -88,9 +105,8 @@ abstract final class WorkoutMath {
   }
 
   /// Total planned time excluding the get-ready countdown.
-  static int durationSeconds(List<WorkoutSegment> timeline, List<StepPlan> steps) => timeline
-      .where((s) => s.kind != SegmentKind.getReady)
-      .fold(0, (sum, s) => sum + (s.kind == SegmentKind.work ? plannedSeconds(s, steps[s.stepIndex]) : (s.seconds ?? 0)));
+  static int durationSeconds(List<WorkoutSegment> timeline, List<StepPlan> steps) =>
+      timeline.where((s) => s.kind != SegmentKind.getReady).fold(0, (sum, s) => sum + (s.kind == SegmentKind.work ? plannedSeconds(s, steps[s.stepIndex]) : (s.seconds ?? 0)));
 
   /// MET × body kg × active seconds / 3600, rounded half up. Rest is not counted.
   static int kcal(double met, double bodyKg, int activeSeconds) => activeSeconds <= 0 || bodyKg <= 0 ? 0 : (met * bodyKg * activeSeconds / 3600 + 1e-9).round();
@@ -122,31 +138,31 @@ final class PlayerState {
   final bool done;
 
   PlayerState copyWith({DateTime? targetEndUtc, bool clearTarget = false, bool? paused, int? pausedRemainingMs, bool clearRemaining = false}) => PlayerState(
-        index,
-        segmentStartUtc,
-        clearTarget ? null : (targetEndUtc ?? this.targetEndUtc),
-        paused ?? this.paused,
-        clearRemaining ? null : (pausedRemainingMs ?? this.pausedRemainingMs),
-        done,
-      );
+    index,
+    segmentStartUtc,
+    clearTarget ? null : (targetEndUtc ?? this.targetEndUtc),
+    paused ?? this.paused,
+    clearRemaining ? null : (pausedRemainingMs ?? this.pausedRemainingMs),
+    done,
+  );
 
   Map<String, dynamic> toJson() => {
-        'index': index,
-        'segmentStartUtc': AppTime.isoUtc(segmentStartUtc),
-        'targetEndUtc': targetEndUtc == null ? null : AppTime.isoUtc(targetEndUtc!),
-        'paused': paused,
-        'pausedRemainingMs': pausedRemainingMs,
-        'done': done,
-      };
+    'index': index,
+    'segmentStartUtc': AppTime.isoUtc(segmentStartUtc),
+    'targetEndUtc': targetEndUtc == null ? null : AppTime.isoUtc(targetEndUtc!),
+    'paused': paused,
+    'pausedRemainingMs': pausedRemainingMs,
+    'done': done,
+  };
 
   static PlayerState fromJson(Map<String, dynamic> j) => PlayerState(
-        (j['index'] as num).toInt(),
-        AppTime.parseUtc(j['segmentStartUtc'])!,
-        AppTime.parseUtc(j['targetEndUtc']),
-        j['paused'] == true,
-        (j['pausedRemainingMs'] as num?)?.toInt(),
-        j['done'] == true,
-      );
+    (j['index'] as num).toInt(),
+    AppTime.parseUtc(j['segmentStartUtc'])!,
+    AppTime.parseUtc(j['targetEndUtc']),
+    j['paused'] == true,
+    (j['pausedRemainingMs'] as num?)?.toInt(),
+    j['done'] == true,
+  );
 }
 
 abstract final class PlayerClock {
@@ -217,8 +233,20 @@ abstract final class PlayerClock {
 }
 
 final class DietTarget {
-  const DietTarget(this.bmr, this.activityFactor, this.maintenance, this.surplusKcal, this.adjustmentKcal, this.conditioningKcal, this.targetKcal, this.proteinG, this.fatG, this.carbsG,
-      this.proteinPerKg, this.fatPercent);
+  const DietTarget(
+    this.bmr,
+    this.activityFactor,
+    this.maintenance,
+    this.surplusKcal,
+    this.adjustmentKcal,
+    this.conditioningKcal,
+    this.targetKcal,
+    this.proteinG,
+    this.fatG,
+    this.carbsG,
+    this.proteinPerKg,
+    this.fatPercent,
+  );
 
   final double bmr;
   final double activityFactor;
@@ -239,11 +267,11 @@ abstract final class DietMath {
   static const activityLabels = {'sedentary': 'Sedentary (1.2)', 'light': 'Light (1.375)', 'moderate': 'Moderate (1.55)', 'active': 'Active (1.725)'};
 
   static int factorMilli(String? level) => switch (level) {
-        'sedentary' => 1200,
-        'light' => 1375,
-        'active' => 1725,
-        _ => 1550,
-      };
+    'sedentary' => 1200,
+    'light' => 1375,
+    'active' => 1725,
+    _ => 1550,
+  };
 
   /// Mifflin–St Jeor (male +5, female −161) × activity = maintenance (half up); + surplus + approved adjustment + logged conditioning.
   /// Protein = g/kg × kg, fat = fat % / 9, carbs = rest / 4. Integer arithmetic, same as the server.
@@ -253,6 +281,7 @@ abstract final class DietMath {
     required int heightCm,
     required int age,
     String? activity,
+    String fitnessGoal = 'gain',
     int surplusKcal = 400,
     int adjustmentKcal = 0,
     double proteinPerKg = 1.8,
@@ -263,12 +292,32 @@ abstract final class DietMath {
     final bmrMilli = 10 * grams + 6250 * heightCm - 5000 * age + (sex == 'male' ? 5000 : -161000);
     final factor = factorMilli(activity);
     final maintenance = _div(bmrMilli * factor, 1000000);
-    final target = maintenance + surplusKcal + adjustmentKcal + conditioningKcal;
+    if (fitnessGoal == 'lose') {
+      surplusKcal = -500;
+      proteinPerKg = 2.0;
+      conditioningKcal = 0;
+    }
+    final rawTarget = maintenance + surplusKcal + adjustmentKcal + conditioningKcal;
+    final floor = (bmrMilli / 1000).ceil();
+    final target = rawTarget < floor ? floor : rawTarget;
     final tenths = (proteinPerKg * 10).round();
     final protein = _div(tenths * grams, 10000);
     final fat = _div(target * fatPercent, 900);
     final carbsRaw = _div(target - protein * 4 - fat * 9, 4);
-    return DietTarget(bmrMilli / 1000, factor / 1000, maintenance, surplusKcal, adjustmentKcal, conditioningKcal, target, protein, fat, carbsRaw < 0 ? 0 : carbsRaw, tenths / 10, fatPercent);
+    return DietTarget(
+      bmrMilli / 1000,
+      factor / 1000,
+      maintenance,
+      surplusKcal,
+      adjustmentKcal,
+      conditioningKcal,
+      target,
+      protein,
+      fat,
+      carbsRaw < 0 ? 0 : carbsRaw,
+      tenths / 10,
+      fatPercent,
+    );
   }
 
   /// Portion scale for scalable foods: (target − fixed kcal) / scalable kcal, clamped 0.5–2, rounded to 0.05.
@@ -294,8 +343,10 @@ abstract final class DietRules {
     return dietClass == 'egg' && treatEggAsNonVeg && list.contains('nonveg');
   }
 
-  static bool isForbiddenOn(String dietClass, String weekday, Iterable<Map<String, dynamic>> rules) => rules.any((r) =>
-      r['isActive'] != false && r['isDeleted'] != true && r['dayOfWeek'] == weekday && isForbidden(dietClass, r['forbiddenClasses'] as String?, r['treatEggAsNonVeg'] != false));
+  static bool isForbiddenOn(String dietClass, String weekday, Iterable<Map<String, dynamic>> rules) => rules.any(
+    (r) =>
+        r['isActive'] != false && r['isDeleted'] != true && r['dayOfWeek'] == weekday && isForbidden(dietClass, r['forbiddenClasses'] as String?, r['treatEggAsNonVeg'] != false),
+  );
 }
 
 enum ProgressionRung { none, addSet, slowTempo, harderVariation }
@@ -313,10 +364,10 @@ abstract final class Progression {
   static ProgressionRung next(int sets, bool slowTempo, bool hasHarderVariation) => sets < maxSets
       ? ProgressionRung.addSet
       : !slowTempo
-          ? ProgressionRung.slowTempo
-          : hasHarderVariation
-              ? ProgressionRung.harderVariation
-              : ProgressionRung.none;
+      ? ProgressionRung.slowTempo
+      : hasHarderVariation
+      ? ProgressionRung.harderVariation
+      : ProgressionRung.none;
 
   /// Deload after 6 weeks of training since the last deload, or RPE averaging 9+ over the last 3 rated sessions.
   static String? deloadReason(Iterable<(DateTime, int?)> sessions, DateTime today, DateTime? lastDeloadEnd) {
@@ -371,8 +422,8 @@ abstract final class GainFeedback {
   static GainAdvice decide(double rate, double? previousRate, double minKgPerWeek, double maxKgPerWeek) => rate > maxKgPerWeek
       ? GainAdvice.decreaseKcal
       : rate < minKgPerWeek && previousRate != null && previousRate < minKgPerWeek
-          ? GainAdvice.increaseKcal
-          : GainAdvice.none;
+      ? GainAdvice.increaseKcal
+      : GainAdvice.none;
 
   static GainCheck evaluate(List<(DateTime, double)> readings, DateTime today, {double minKgPerWeek = 0.25, double maxKgPerWeek = 0.5}) {
     final t = _dayNo(today);
@@ -382,7 +433,11 @@ abstract final class GainFeedback {
     final prev = weeklyRate(readings, today.subtract(const Duration(days: 7)));
     if (weighIns < minWeighIns || rate == null) return GainCheck(avg, rate, prev, weighIns, GainAdvice.weighIn, 0);
     final advice = decide(rate, prev, minKgPerWeek, maxKgPerWeek);
-    return GainCheck(avg, rate, prev, weighIns, advice, switch (advice) { GainAdvice.increaseKcal => increaseKcal, GainAdvice.decreaseKcal => -decreaseKcal, _ => 0 });
+    return GainCheck(avg, rate, prev, weighIns, advice, switch (advice) {
+      GainAdvice.increaseKcal => increaseKcal,
+      GainAdvice.decreaseKcal => -decreaseKcal,
+      _ => 0,
+    });
   }
 }
 
@@ -494,7 +549,13 @@ abstract final class FitnessPlanner {
     return best;
   }
 
-  static List<FitnessBlock> planDay(DateTime date, Iterable<ScheduledWorkout> workouts, Iterable<PlannedMealSlot> mealSlots, List<TimeSpanUtc> shifts, List<TimeSpanUtc> sleepBlocks) {
+  static List<FitnessBlock> planDay(
+    DateTime date,
+    Iterable<ScheduledWorkout> workouts,
+    Iterable<PlannedMealSlot> mealSlots,
+    List<TimeSpanUtc> shifts,
+    List<TimeSpanUtc> sleepBlocks,
+  ) {
     final (wake, sleep) = dayFrame(date, sleepBlocks);
     final day = weekdayOf(date);
     final list = <FitnessBlock>[];
@@ -532,8 +593,43 @@ abstract final class FitnessPlanner {
         _ => dayStart,
       };
       final start = anchor.add(Duration(minutes: m.offsetMinutes));
-      list.add(FitnessBlock(mealBlockId(date, m.slotId), m.slotId, mealSource, null, 'meal', m.name, start, start.add(Duration(minutes: m.durationMinutes)), m.reminderEnabled ? 0 : null));
+      list.add(
+        FitnessBlock(mealBlockId(date, m.slotId), m.slotId, mealSource, null, 'meal', m.name, start, start.add(Duration(minutes: m.durationMinutes)), m.reminderEnabled ? 0 : null),
+      );
     }
     return list;
+  }
+}
+
+/// Goal-aware feedback. Boundary values are inclusive, matching the product test vectors.
+abstract final class FitnessFeedback {
+  static int adjustment(String goal, double rate) => goal == 'lose'
+      ? (-rate >= 1.0
+            ? 150
+            : -rate <= 0.25
+            ? -100
+            : 0)
+      : (rate <= 0.18
+            ? 150
+            : rate >= 0.6
+            ? -100
+            : 0);
+
+  static GainCheck evaluate(List<(DateTime, double)> readings, DateTime today, String goal) {
+    final check = GainFeedback.evaluate(readings, today);
+    if (check.advice == GainAdvice.weighIn) return check;
+    final change = adjustment(goal, check.ratePerWeek!);
+    return GainCheck(
+      check.movingAverage,
+      check.ratePerWeek,
+      check.previousRatePerWeek,
+      check.weighIns14,
+      change > 0
+          ? GainAdvice.increaseKcal
+          : change < 0
+          ? GainAdvice.decreaseKcal
+          : GainAdvice.none,
+      change,
+    );
   }
 }

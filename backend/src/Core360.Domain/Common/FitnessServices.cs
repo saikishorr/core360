@@ -232,13 +232,14 @@ public static class DietMath
     /// + approved adjustment + kcal of conditioning logged that day. Protein = g/kg × kg; fat = fat % of kcal / 9; carbs = the rest / 4.
     /// Integer arithmetic (grams, milli-units) so server and device round identically.
     /// </summary>
-    public static DietTarget Compute(BiologicalSex sex, decimal weightKg, int heightCm, int age, ActivityLevel activity, int surplusKcal = 400, int adjustmentKcal = 0, decimal proteinPerKg = 1.8m, int fatPercent = 25, int conditioningKcal = 0)
+    public static DietTarget Compute(BiologicalSex sex, decimal weightKg, int heightCm, int age, ActivityLevel activity, int surplusKcal = 400, int adjustmentKcal = 0, decimal proteinPerKg = 1.8m, int fatPercent = 25, int conditioningKcal = 0, FitnessGoal goal = FitnessGoal.Gain)
     {
         var grams = (long)decimal.Round(weightKg * 1000m, 0, MidpointRounding.AwayFromZero);
         var bmrMilli = 10 * grams + 6250L * heightCm - 5000L * age + (sex == BiologicalSex.Male ? 5000 : -161_000);
         var factor = FactorMilli(activity);
         var maintenance = (int)FitRound.Div(bmrMilli * factor, 1_000_000);
-        var target = maintenance + surplusKcal + adjustmentKcal + conditioningKcal;
+        if (goal == FitnessGoal.Lose) { surplusKcal = -500; proteinPerKg = 2.0m; conditioningKcal = 0; }
+        var target = Math.Max((int)decimal.Ceiling(bmrMilli / 1000m), maintenance + surplusKcal + adjustmentKcal + conditioningKcal);
         var tenths = (long)decimal.Round(proteinPerKg * 10m, 0, MidpointRounding.AwayFromZero);
         var protein = (int)FitRound.Div(tenths * grams, 10_000);
         var fat = (int)FitRound.Div((long)target * fatPercent, 900);
@@ -520,5 +521,21 @@ public static class FitnessPlanner
         }
 
         return list;
+    }
+}
+
+/// <summary>Goal-aware feedback with inclusive product-vector boundaries; approval is required.</summary>
+public static class FitnessFeedback
+{
+    public static int Adjustment(FitnessGoal goal, decimal rate) => goal == FitnessGoal.Lose
+        ? (-rate >= 1m ? 150 : -rate <= 0.25m ? -100 : 0)
+        : (rate <= 0.18m ? 150 : rate >= 0.6m ? -100 : 0);
+
+    public static GainCheck Evaluate(IReadOnlyCollection<(DateOnly Date, decimal Kg)> readings, DateOnly today, FitnessGoal goal)
+    {
+        var check = GainFeedback.Evaluate(readings, today);
+        if (check.Advice == GainAdvice.WeighIn) return check;
+        var change = Adjustment(goal, check.RatePerWeek!.Value);
+        return check with { KcalChange = change, Advice = change > 0 ? GainAdvice.IncreaseKcal : change < 0 ? GainAdvice.DecreaseKcal : GainAdvice.None };
     }
 }

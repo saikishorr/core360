@@ -5962,5 +5962,20 @@ BEGIN
     VALUES ('20261126165036_HomeFitnessAndDiet', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261126183931_GoalAwareFitness') THEN
+    ALTER TABLE planning_profiles ADD "FitnessGoal" character varying(40);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261126183931_GoalAwareFitness') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261126183931_GoalAwareFitness', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 
