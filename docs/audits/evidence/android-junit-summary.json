@@ -1,0 +1,23 @@
+﻿[
+    {
+        "name":  "com.core360.core360.signals.PaymentParserTest",
+        "tests":  "10",
+        "failures":  "0",
+        "errors":  "0",
+        "skipped":  "0"
+    },
+    {
+        "name":  "com.core360.core360.signals.PrivacyAuditTest",
+        "tests":  "4",
+        "failures":  "0",
+        "errors":  "0",
+        "skipped":  "0"
+    },
+    {
+        "name":  "com.core360.core360.signals.SignalMathTest",
+        "tests":  "10",
+        "failures":  "0",
+        "errors":  "0",
+        "skipped":  "0"
+    }
+]

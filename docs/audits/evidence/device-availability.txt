@@ -1,0 +1,28 @@
+Audit date: 2026-11-25
+adb devices -l:
+List of devices attached
+(empty)
+
+emulator -list-avds:
+Medium_Phone_API_37.0
+
+emulator -accel-check:
+accel:
+6
+Android Emulator hypervisor driver is not installed on this machine
+accel
+
+No Android runtime session performed. Software emulation was not attempted.
+Need: accelerated emulator or authorized test device, Google Play services for geofencing,
+synthetic notification fixture, mock locations and dedicated test API account.
+
+Host commands:
+backend: dotnet build; dotnet test --no-build
+Android: gradlew.bat :app:testDebugUnitTest :app:processDebugMainManifest
+Android final: gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+Flutter final: flutter analyze --no-pub; flutter test --no-pub --timeout 60s
+Flutter launcher initially stalled. Final checks used SDK dart.exe with the cached
+flutter_tools.snapshot directly, with approved SDK cache access outside the sandbox.
+
+Evidence logs have workspace/user-profile path prefixes replaced for portability.
+Kotlin evidence summary excludes host-identifying JUnit metadata.

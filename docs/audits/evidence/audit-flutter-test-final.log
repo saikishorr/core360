@@ -1,0 +1,253 @@
+﻿00:00 +0: loading [workspace]/mobile/test/api_workspace_test.dart
+00:00 +0: [workspace]/mobile/test/api_workspace_test.dart: (setUpAll)
+00:00 +0: [workspace]/mobile/test/api_workspace_test.dart: variables, substitution and request resolution with auth and bodies
+00:00 +1: [workspace]/mobile/test/api_workspace_test.dart: masking hides secret values in plain, base64 and URL-encoded form and sensitive headers
+00:00 +2: [workspace]/mobile/test/api_workspace_test.dart: Postman import flattens folders and drops secret values; export keeps secrets out
+00:00 +3: [workspace]/mobile/test/api_workspace_test.dart: device runner sends, records a masked history entry on this device only, and trims history
+00:02 +4: [workspace]/mobile/test/api_workspace_test.dart: device runner sends, records a masked history entry on this device only, and trims history
+00:02 +5: [workspace]/mobile/test/backup_export_test.dart: backup restores missing records into an empty device without duplicates or hook side effects
+WARNING (drift): It looks like you've created the database class AppDatabase multiple times. When these two databases use the same QueryExecutor, race conditions will occur and might corrupt the database. 
+00:02 +6: [workspace]/mobile/test/backup_export_test.dart: backup restores missing records into an empty device without duplicates or hook side effects
+Try to follow the advice at https://drift.simonbinder.eu/faq/#using-the-database or, if you know what you're doing, set driftRuntimeOptions.dontWarnAboutMultipleDatabases = true
+Here is the stacktrace from when the database was opened a second time:
+#0      GeneratedDatabase._handleInstantiated (package:drift/src/runtime/api/db_base.dart:96:30)
+#1      GeneratedDatabase._whenConstructed (package:drift/src/runtime/api/db_base.dart:73:12)
+#2      new GeneratedDatabase (package:drift/src/runtime/api/db_base.dart:64:5)
+#3      new _$AppDatabase (package:core360/core/db/app_database.g.dart:1621:36)
+00:02 +7: [workspace]/mobile/test/backup_export_test.dart: backup restores missing records into an empty device without duplicates or hook side effects
+#4      new AppDatabase (package:core360/core/db/app_database.dart)
+#5      main.<anonymous closure> (file:///[workspace]/mobile/test/backup_export_test.dart:26:31)
+<asynchronous suspension>
+00:02 +8: [workspace]/mobile/test/backup_export_test.dart: backup restores missing records into an empty device without duplicates or hook side effects
+#6      Declarer.test.<anonymous closure>.<anonymous closure> (package:test_api/src/backend/declarer.dart:253:15)
+<asynchronous suspension>
+#7      Declarer.test.<anonymous closure> (package:test_api/src/backend/declarer.dart:250:11)
+<asynchronous suspension>
+#8      Invoker._waitForOutstandingCallbacks.<anonymous closure> (package:test_api/src/backend/invoker.dart:318:9)
+00:02 +9: [workspace]/mobile/test/backup_export_test.dart: backup restores missing records into an empty device without duplicates or hook side effects
+<asynchronous suspension>
+This warning will only appear on debug builds.
+00:02 +10: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:02 +11: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:02 +12: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:02 +13: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:03 +14: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:03 +14: [workspace]/mobile/test/backup_export_test.dart: Excel and PDF exports contain the review and exact amounts
+Helvetica-Bold has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Unable to find a font to draw "–" (U+2013) try to provide a TextStyle.fontFallback
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Unable to find a font to draw "–" (U+2013) try to provide a TextStyle.fontFallback
+00:03 +15: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:04 +15: [workspace]/mobile/test/billing_test.dart: device invoice PDF renders
+Helvetica-Bold has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+00:04 +16: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:05 +17: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:05 +18: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:07 +19: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:07 +20: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:07 +21: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:07 +22: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:07 +23: [workspace]/mobile/test/api_workspace_test.dart: device a DELETE asks before sending; cancelling sends nothing
+00:09 +24: [workspace]/mobile/test/billing_test.dart: device record payment refuses more than is due and records the rest
+00:09 +25: [workspace]/mobile/test/billing_test.dart: device record payment refuses more than is due and records the rest
+00:09 +26: [workspace]/mobile/test/billing_test.dart: device record payment refuses more than is due and records the rest
+00:11 +27: [workspace]/mobile/test/closeout_test.dart: close-out on the device leaving the close-out screen without finishing records nothing
+00:12 +28: [workspace]/mobile/test/closeout_test.dart: close-out on the device leaving the close-out screen without finishing records nothing
+00:12 +29: [workspace]/mobile/test/db_docs_test.dart: device import links references, skips documented tables, exports Markdown
+00:12 +30: [workspace]/mobile/test/db_docs_test.dart: device import links references, skips documented tables, exports Markdown
+00:12 +31: [workspace]/mobile/test/deployment_test.dart: timestamps follow status
+00:12 +32: [workspace]/mobile/test/deployment_test.dart: timestamps follow status
+00:12 +33: [workspace]/mobile/test/db_docs_test.dart: device database screen shows the schema with relationships and backup status
+00:12 +34: [workspace]/mobile/test/db_docs_test.dart: device database screen shows the schema with relationships and backup status
+00:12 +35: [workspace]/mobile/test/db_docs_test.dart: device database screen shows the schema with relationships and backup status
+00:12 +36: [workspace]/mobile/test/db_docs_test.dart: device database screen shows the schema with relationships and backup status
+00:12 +37: [workspace]/mobile/test/db_docs_test.dart: device database screen shows the schema with relationships and backup status
+00:16 +37: [workspace]/mobile/test/devdesk_perf_test.dart: summary, insights and analytics on a large dataset
+DevDesk perf: summary 551ms, insights 208ms, total 1613ms
+00:16 +38: [workspace]/mobile/test/db_docs_test.dart: device database screen shows the schema with relationships and backup status
+00:17 +39: [workspace]/mobile/test/deployment_test.dart: device deployment screen ticks checklist items, warns before success with open items, shows rollback on failure
+00:20 +40: [workspace]/mobile/test/deployment_test.dart: device deployment screen ticks checklist items, warns before success with open items, shows rollback on failure
+00:20 +41: [workspace]/mobile/test/deployment_test.dart: device deployment screen ticks checklist items, warns before success with open items, shows rollback on failure
+00:20 +42: [workspace]/mobile/test/deployment_test.dart: device deployment screen ticks checklist items, warns before success with open items, shows rollback on failure
+00:20 +43: [workspace]/mobile/test/deployment_test.dart: device deployment screen ticks checklist items, warns before success with open items, shows rollback on failure
+00:20 +44: [workspace]/mobile/test/deployment_test.dart: device deployment screen ticks checklist items, warns before success with open items, shows rollback on failure
+00:21 +45: [workspace]/mobile/test/deployment_test.dart: device deployment screen ticks checklist items, warns before success with open items, shows rollback on failure
+00:21 +46: [workspace]/mobile/test/deployment_test.dart: device deployment screen ticks checklist items, warns before success with open items, shows rollback on failure
+00:21 +47: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (light)
+00:21 +48: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (light)
+00:21 +49: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (light)
+00:25 +50: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (light)
+00:26 +51: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (light)
+00:27 +52: [workspace]/mobile/test/devdesk_ui_test.dart: DevDesk dashboard shows real counts, bugs and deadlines, and sections can be hidden
+00:29 +53: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +54: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +55: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +56: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +57: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +58: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +59: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +60: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +61: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +62: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +63: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +64: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +65: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +66: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +67: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +68: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +69: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:29 +70: [workspace]/mobile/test/dev_analytics_test.dart: analytics screen shows figures and "no data" labels
+00:30 +71: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:31 +72: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:31 +73: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:31 +74: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:31 +75: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:31 +76: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:31 +77: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:32 +78: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:32 +79: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:32 +80: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:32 +81: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:32 +82: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:33 +83: [workspace]/mobile/test/devdesk_a11y_test.dart: DevDesk screens meet tap-target, label and contrast guidelines (dark)
+00:33 +84: [workspace]/mobile/test/forecast_test.dart: device dashboard card shows the level and every reason, hidden without shifts
+00:34 +85: [workspace]/mobile/test/forecast_test.dart: device dashboard card shows the level and every reason, hidden without shifts
+00:34 +86: [workspace]/mobile/test/forecast_test.dart: device dashboard card shows the level and every reason, hidden without shifts
+00:34 +87: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:34 +88: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:34 +89: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:34 +90: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:34 +91: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:36 +92: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:36 +93: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:36 +94: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:36 +95: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:36 +96: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:36 +97: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:36 +98: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:36 +99: [workspace]/mobile/test/devdesk_ui_test.dart: snippet detail highlights code, masks secrets and keeps version history
+00:36 +100: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:36 +101: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:36 +102: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:36 +103: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +104: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +105: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +106: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +107: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +108: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +109: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +110: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +111: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +112: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +113: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:37 +114: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:38 +115: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:38 +116: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:38 +117: [workspace]/mobile/test/infra_test.dart: device infrastructure screen shows due renewals, monthly cost and overdue backups
+00:39 +118: [workspace]/mobile/test/monitoring_test.dart: monitor tile shows real status and uptime
+00:40 +119: [workspace]/mobile/test/permission_privacy_audit_test.dart: usage: activation follows missing, restored and revoked access
+00:41 +120: [workspace]/mobile/test/permission_privacy_audit_test.dart: steps: activation follows missing, restored and revoked access
+00:41 +121: [workspace]/mobile/test/permission_privacy_audit_test.dart: location: activation follows missing, restored and revoked access
+00:41 +122: [workspace]/mobile/test/project_finance_test.dart: profit, margin and budget
+00:41 +123: [workspace]/mobile/test/permission_privacy_audit_test.dart: payments: activation follows missing, restored and revoked access
+00:41 +124: [workspace]/mobile/test/permission_privacy_audit_test.dart: payments: activation follows missing, restored and revoked access
+00:41 +125: [workspace]/mobile/test/permission_privacy_audit_test.dart: interruptions: activation follows missing, restored and revoked access
+00:42 +126: [workspace]/mobile/test/permission_privacy_audit_test.dart: AUD-01: sync off currently leaves an already queued signal upload
+00:42 +127: [workspace]/mobile/test/permission_privacy_audit_test.dart: AUD-02: device backup includes signals and drafts with sync off
+00:42 +128: [workspace]/mobile/test/permission_privacy_audit_test.dart: AUD-03: device-only collection does not prevent unrelated task writes
+00:42 +129: [workspace]/mobile/test/permission_privacy_audit_test.dart: (tearDownAll)
+00:42 +129: [workspace]/mobile/test/release_test.dart: (setUpAll)
+00:42 +129: [workspace]/mobile/test/release_test.dart: parses and rejects semantic versions
+00:42 +130: [workspace]/mobile/test/release_test.dart: orders by semver precedence
+00:42 +131: [workspace]/mobile/test/release_test.dart: suggests the next version
+00:42 +132: [workspace]/mobile/test/release_test.dart: changelog groups completed work and known issues
+00:42 +133: [workspace]/mobile/test/release_test.dart: release form requires semver only when a type is chosen
+00:42 +134: [workspace]/mobile/test/release_test.dart: device published time follows the status
+00:43 +135: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:44 +136: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:44 +137: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:44 +138: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:44 +139: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:44 +140: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:45 +141: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:46 +142: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +143: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +144: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +145: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +146: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +147: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +148: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +149: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +150: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +151: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +152: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +153: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +154: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:47 +155: [workspace]/mobile/test/release_test.dart: device release screen: add completed work after confirming, review the draft, publish
+00:50 +156: [workspace]/mobile/test/revision_ui_test.dart: review session: show answer, grade, card rescheduled, done
+00:50 +157: [workspace]/mobile/test/revision_ui_test.dart: review session: show answer, grade, card rescheduled, done
+00:50 +158: [workspace]/mobile/test/revision_ui_test.dart: review session: show answer, grade, card rescheduled, done
+00:50 +159: [workspace]/mobile/test/revision_ui_test.dart: review session: show answer, grade, card rescheduled, done
+00:50 +160: [workspace]/mobile/test/revision_ui_test.dart: review session: show answer, grade, card rescheduled, done
+00:50 +161: [workspace]/mobile/test/revision_ui_test.dart: review session: show answer, grade, card rescheduled, done
+00:50 +162: [workspace]/mobile/test/revision_ui_test.dart: review session: show answer, grade, card rescheduled, done
+00:50 +163: [workspace]/mobile/test/revision_ui_test.dart: review session: show answer, grade, card rescheduled, done
+00:50 +164: [workspace]/mobile/test/revision_ui_test.dart: review session: show answer, grade, card rescheduled, done
+00:50 +165: [workspace]/mobile/test/safe_to_spend_ui_test.dart: card is hidden until a payday is set and flags overspending
+00:52 +166: [workspace]/mobile/test/revision_ui_test.dart: exam screen shows countdown, coverage and pace
+00:52 +167: [workspace]/mobile/test/starter_and_widgets_test.dart: the bundled starter template imports cleanly, skips examples and is idempotent
+00:52 +168: [workspace]/mobile/test/revision_ui_test.dart: due reviews card only appears when cards are due
+00:52 +168: [workspace]/mobile/test/starter_and_widgets_test.dart: starter import converts friendly values and reports invalid entries
+WARNING (drift): It looks like you've created the database class AppDatabase multiple times. When these two databases use the same QueryExecutor, race conditions will occur and might corrupt the database. 
+Try to follow the advice at https://drift.simonbinder.eu/faq/#using-the-database or, if you know what you're doing, set driftRuntimeOptions.dontWarnAboutMultipleDatabases = true
+Here is the stacktrace from when the database was opened a second time:
+#0      GeneratedDatabase._handleInstantiated (package:drift/src/runtime/api/db_base.dart:96:30)
+#1      GeneratedDatabase._whenConstructed (package:drift/src/runtime/api/db_base.dart:73:12)
+#2      new GeneratedDatabase (package:drift/src/runtime/api/db_base.dart:64:5)
+#3      new _$AppDatabase (package:core360/core/db/app_database.g.dart:1621:36)
+#4      new AppDatabase (package:core360/core/db/app_database.dart)
+#5      main.<anonymous closure> (file:///[workspace]/mobile/test/starter_and_widgets_test.dart:49:30)
+#6      Declarer.test.<anonymous closure>.<anonymous closure> (package:test_api/src/backend/declarer.dart:253:25)
+<asynchronous suspension>
+#7      Declarer.test.<anonymous closure> (package:test_api/src/backend/declarer.dart:250:11)
+<asynchronous suspension>
+#8      Invoker._waitForOutstandingCallbacks.<anonymous closure> (package:test_api/src/backend/invoker.dart:318:9)
+<asynchronous suspension>
+This warning will only appear on debug builds.
+00:52 +169: [workspace]/mobile/test/revision_ui_test.dart: due reviews card only appears when cards are due
+00:52 +170: [workspace]/mobile/test/starter_and_widgets_test.dart: home widget summary shows the clean streak, tasks, savings pace and spending
+00:52 +171: [workspace]/mobile/test/starter_and_widgets_test.dart: home widget summary shows the clean streak, tasks, savings pace and spending
+00:52 +172: [workspace]/mobile/test/starter_and_widgets_test.dart: home widget summary shows the clean streak, tasks, savings pace and spending
+00:53 +173: [workspace]/mobile/test/starter_and_widgets_test.dart: home widget summary shows the clean streak, tasks, savings pace and spending
+00:53 +174: [workspace]/mobile/test/starter_and_widgets_test.dart: home widget summary shows the clean streak, tasks, savings pace and spending
+WARNING (drift): It looks like you've created the database class AppDatabase multiple times. When these two databases use the same QueryExecutor, race conditions will occur and might corrupt the database. 
+Try to follow the advice at https://drift.simonbinder.eu/faq/#using-the-database or, if you know what you're doing, set driftRuntimeOptions.dontWarnAboutMultipleDatabases = true
+Here is the stacktrace from when the database was opened a second time:
+#0      GeneratedDatabase._handleInstantiated (package:drift/src/runtime/api/db_base.dart:96:30)
+#1      GeneratedDatabase._whenConstructed (package:drift/src/runtime/api/db_base.dart:73:12)
+#2      new GeneratedDatabase (package:drift/src/runtime/api/db_base.dart:64:5)
+#3      new _$AppDatabase (package:core360/core/db/app_database.g.dart:1621:36)
+#4      new AppDatabase (package:core360/core/db/app_database.dart)
+#5      main.<anonymous closure> (file:///[workspace]/mobile/test/starter_and_widgets_test.dart:91:30)
+#6      Declarer.test.<anonymous closure>.<anonymous closure> (package:test_api/src/backend/declarer.dart:253:25)
+<asynchronous suspension>
+#7      Declarer.test.<anonymous closure> (package:test_api/src/backend/declarer.dart:250:11)
+<asynchronous suspension>
+#8      Invoker._waitForOutstandingCallbacks.<anonymous closure> (package:test_api/src/backend/invoker.dart:318:9)
+<asynchronous suspension>
+This warning will only appear on debug builds.
+00:53 +175: [workspace]/mobile/test/time_tracking_test.dart: device only one timer can be active
+00:53 +176: [workspace]/mobile/test/time_tracking_test.dart: device active timer card pauses and stops; the report counts the session
+00:54 +177: [workspace]/mobile/test/time_tracking_test.dart: device active timer card pauses and stops; the report counts the session
+00:54 +178: [workspace]/mobile/test/time_tracking_test.dart: device active timer card pauses and stops; the report counts the session
+00:54 +179: [workspace]/mobile/test/time_tracking_test.dart: device active timer card pauses and stops; the report counts the session
+00:54 +180: [workspace]/mobile/test/time_tracking_test.dart: device active timer card pauses and stops; the report counts the session
+00:54 +181: [workspace]/mobile/test/time_tracking_test.dart: device active timer card pauses and stops; the report counts the session
+00:54 +182: [workspace]/mobile/test/time_tracking_test.dart: device active timer card pauses and stops; the report counts the session
+00:56 +183: [workspace]/mobile/test/time_tracking_test.dart: device active timer card pauses and stops; the report counts the session
+00:57 +184: [workspace]/mobile/test/time_tracking_test.dart: device active timer card pauses and stops; the report counts the session
+00:57 +185: [workspace]/mobile/test/time_tracking_test.dart: device active timer card pauses and stops; the report counts the session
+00:58 +186: [workspace]/mobile/test/time_tracking_test.dart: (tearDownAll)
+00:58 +186: All tests passed!
+
