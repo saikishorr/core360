@@ -24,4 +24,8 @@
     <ProjectReference Include="..\..\src\Core360.Api\Core360.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../Core360.UnitTests/Fixtures/amfi_nav_sample.txt" Link="amfi_nav_sample.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

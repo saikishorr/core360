@@ -17,6 +17,40 @@ public sealed class PlanningProfile : UserOwnedEntity
     /// <summary>Day of the month salary arrives (1–31, clamped to the month's last day). Drives safe-to-spend.</summary>
     public int? PaydayDayOfMonth { get; set; }
 
+    // Weight-gain diet setup (all optional until the user runs the fitness setup). Targets: Common/FitnessServices.cs (DietMath).
+
+    public BiologicalSex? Sex { get; set; }
+
+    /// <summary>Age for the BMR is the current year minus this (approximate by under a year).</summary>
+    public int? BirthYear { get; set; }
+
+    public int? HeightCm { get; set; }
+
+    public ActivityLevel? ActivityLevel { get; set; }
+
+    /// <summary>Calories above maintenance, +250 to +500 (default +400).</summary>
+    public int CalorieSurplusKcal { get; set; } = 400;
+
+    /// <summary>Approved weight-trend feedback adjustments (−500 to +500), added on top of the surplus.</summary>
+    public int CalorieAdjustmentKcal { get; set; }
+
+    /// <summary>Protein per kg of body weight, 1.6–2.2 g (default 1.8).</summary>
+    public decimal ProteinPerKg { get; set; } = 1.8m;
+
+    /// <summary>Share of calories from fat, 25–30 % (default 25).</summary>
+    public int FatPercent { get; set; } = 25;
+
+    /// <summary>Target gain range per week in grams (default 250–500).</summary>
+    public int GainRateMinGramsPerWeek { get; set; } = 250;
+
+    public int GainRateMaxGramsPerWeek { get; set; } = 500;
+
+    /// <summary>Approved deload week: one fewer set per exercise up to and including this date.</summary>
+    public DateOnly? DeloadUntil { get; set; }
+
+    /// <summary>When the one-time safety note ("Stop if you feel pain…") was acknowledged.</summary>
+    public DateTime? FitnessSafetyAcknowledgedAtUtc { get; set; }
+
     public string? Notes { get; set; }
 }
 

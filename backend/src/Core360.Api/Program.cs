@@ -104,6 +104,16 @@ if (!builder.Environment.IsEnvironment("Testing") && builder.Configuration.GetVa
     builder.Services.AddHostedService<MonitorWorker>();
 }
 
+if (builder.Configuration["MarketData:Amfi:Url"] is { Length: > 0 } amfiUrl)
+{
+    builder.Services.AddSingleton<Core360.Application.Invest.IAmfiFeed>(new Core360.Application.Invest.HttpAmfiFeed(amfiUrl));
+}
+
+if (!builder.Environment.IsEnvironment("Testing") && builder.Configuration.GetValue("MarketData:Amfi:Enabled", true))
+{
+    builder.Services.AddHostedService<NavRefreshWorker>();
+}
+
 var app = builder.Build();
 
 app.UseForwardedHeaders();

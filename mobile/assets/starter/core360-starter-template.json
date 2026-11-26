@@ -127,5 +127,33 @@
   "notes": [
     { "title": "My reasons to quit porn", "category": "Recovery", "content": "1. \n2. \n3. \nRead this when an urge hits." },
     { "example": true, "title": "Anything else", "content": "Free text", "category": "General" }
-  ]
+  ],
+  "equipment": [
+    { "_help": "Home fitness equipment you own. type: dumbbell | kettlebell | band | mat | bench | pullUpBar | other. weightKg is per item. A mat and body weight are always available. Names that already exist (e.g. from the built-in setup) are not added twice.", "name": "Dumbbell 10 kg", "type": "dumbbell", "weightKg": 10, "quantity": 1 },
+    { "name": "Dumbbell 5 kg", "type": "dumbbell", "weightKg": 5, "quantity": 2 },
+    { "example": true, "name": "Resistance band", "type": "band", "quantity": 1 }
+  ],
+
+  "exercises": [
+    { "_help": "kind: timed (seconds) | reps (repMin-repMax). equipment: comma-separated types. cues: 3-5 short lines. met = calorie estimate factor (strength ~3.5-5, cardio ~8).", "example": true, "name": "Wall sit", "kind": "timed", "seconds": 40, "met": 3.5, "muscles": "quads", "cues": ["Back flat on the wall", "Knees at 90 degrees", "Breathe"] }
+  ],
+
+  "routines": [
+    { "_help": "steps refer to exercises by name (built-in or listed above). loadCount x loadKg = dumbbells used. restSeconds overrides the rest between sets. Re-importing never rewrites an existing routine.", "example": true, "name": "Quick legs", "goal": "strength", "restBetweenExercisesSeconds": 15, "restBetweenSetsSeconds": 75, "steps": [ { "exercise": "Goblet squat", "sets": 3, "repMin": 10, "repMax": 15, "loadCount": 1, "loadKg": 10 }, { "exercise": "Wall sit", "sets": 2, "seconds": 40 } ] }
+  ],
+
+  "foods": [
+    { "_help": "Per serving, approximate. dietClass: veg | egg | nonVeg. scalable: true for foods whose portion should follow your calorie target (roti, rice, milk, peanuts).", "example": true, "name": "Idli", "serving": "2 idlis", "servingSize": 100, "unit": "g", "kcal": 140, "protein": 4, "carbs": 30, "fat": 0.5, "dietClass": "veg", "category": "Grains" }
+  ],
+
+  "dietRules": [
+    { "_help": "Days without certain foods. avoid: nonVeg | egg | nonVeg,egg. eggsAsNonVeg: also avoid eggs when non-veg is avoided.", "day": "saturday", "avoid": "nonVeg", "eggsAsNonVeg": true }
+  ],
+
+  "mealPlan": {
+    "_help": "Optional: your own plan. Slots: anchor wake | sleepStart | workoutStart | workoutEnd | shiftStart | shiftEnd with offsetMinutes (negative = before). Items refer to foods by name. The built-in fitness setup already creates a full weight-gain plan.",
+    "example": true,
+    "name": "My plan",
+    "days": [ { "day": "monday", "slots": [ { "name": "Breakfast", "kind": "breakfast", "anchor": "wake", "offsetMinutes": 30, "reminder": true, "items": [ { "food": "Idli", "servings": 2 } ] } ] } ]
+  }
 }

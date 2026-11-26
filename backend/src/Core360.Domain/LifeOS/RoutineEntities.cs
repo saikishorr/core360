@@ -98,6 +98,12 @@ public sealed class DayCloseOut : UserOwnedEntity
 
     public int DraftsConfirmed { get; set; }
 
+    /// <summary>Fitness close-out: how the day's workout went (null = no workout planned or not answered).</summary>
+    public RoutineLogStatus? WorkoutStatus { get; set; }
+
+    /// <summary>Fitness close-out: "Ate to plan" yes / mostly / no.</summary>
+    public DietAdherence? AteToPlan { get; set; }
+
     public string? Notes { get; set; }
 }
 

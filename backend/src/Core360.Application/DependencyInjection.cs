@@ -7,6 +7,7 @@ using Core360.Application.Documents;
 using Core360.Application.Entities;
 using Core360.Application.Finance;
 using Core360.Application.Intelligence;
+using Core360.Application.Invest;
 using Core360.Application.Monitoring;
 using Core360.Application.Revision;
 using Core360.Application.Search;
@@ -40,6 +41,14 @@ public static class DependencyInjection
         services.AddScoped<SearchService>();
         services.AddScoped<IntelligenceEngine>();
         services.AddScoped<DocumentService>();
+
+        // Invest360: market data sources (only documented, authorised ones; unconfigured sources are listed as such).
+        services.AddScoped<InvestService>();
+        services.AddScoped<NavSyncService>();
+        services.AddSingleton<IAmfiFeed>(new HttpAmfiFeed());
+        services.AddSingleton<AmfiNavProvider>();
+        services.AddSingleton<IMarketDataProvider, ManualPriceProvider>();
+        services.AddSingleton<IMarketDataProvider>(sp => sp.GetRequiredService<AmfiNavProvider>());
 
         // Register every validator and hook implementation in this assembly against each interface it implements.
         var openTypes = new[] { typeof(IEntityValidator<>), typeof(IEntityWriteHook<>), typeof(IInsightRule) };

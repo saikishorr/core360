@@ -6,7 +6,7 @@ abstract final class AppColors {
   static const navy = Color(0xFF0B1B3F); // primary – deep navy
   static const navyLight = Color(0xFF1E3A8A);
   static const lifeBlue = Color(0xFF2563EB); // LifeOS – electric blue
-  static const financeGreen = Color(0xFF059669); // FinTrack – emerald
+  static const financeGreen = Color(0xFF047857); // FinTrack – emerald (700: WCAG AA for white text on filled buttons)
   static const careerPurple = Color(0xFF7C3AED); // CareerOS – royal purple
   static const devTeal = Color(0xFF115E59); // DevDesk – teal (800: WCAG AA for small text on light tints)
 

@@ -10,6 +10,8 @@ import '../../core/domain/time_tracking.dart';
 import '../../core/domain/adherence.dart';
 import '../../core/domain/capacity.dart';
 import '../../core/domain/calculators.dart';
+import '../../core/domain/fitness_data.dart';
+import '../../core/domain/invest.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/theme/tokens.dart';
@@ -87,6 +89,8 @@ final class PersonalReview {
     }
     goalsCompleted = s[EntityType.goal].where((g) => inRange(g.utc('completedAtUtc'))).length;
     milestonesCompleted = s[EntityType.goalMilestone].where((m) => inRange(m.utc('completedAtUtc'))).length;
+    invest = InvestReview.of(s, from, to, today);
+    fitness = FitnessReview.of(s, from, to);
     pendingResponsibilities = [
       ...tasks.where((t) => TaskCalc.isOpen(t) && TaskCalc.priorityRank(t) >= 3).map((t) => t.str('title')),
       ...s[EntityType.interview].where((i) => i['outcome'] == 'pending' && (i.utc('scheduledAtUtc')?.isAfter(AppTime.nowUtc()) ?? false)).map((i) => 'Interview: ${i.str('roundName')}'),
@@ -120,6 +124,12 @@ final class PersonalReview {
   late final int milestonesCompleted;
   late final List<String> pendingResponsibilities;
 
+  /// Invest360 summary; null without investment records.
+  late final InvestReview? invest;
+
+  /// Home fitness and diet summary; null without fitness data in the period.
+  late final FitnessReview? fitness;
+
   double get savingsRate => income == 0 ? 0 : (income - expense) / income;
 
   List<String> attentionAreas() => [
@@ -128,6 +138,8 @@ final class PersonalReview {
         if (income > 0 && savingsRate < 0.1) 'Savings rate below 10%',
         if (expense > income && income > 0) 'Spending exceeded income',
         if (applicationsSent > 0 && interviewsReached == 0) 'Applications are not converting to interviews – revisit your resume',
+        ...?invest?.attention(),
+        ...?fitness?.attention(),
       ];
 }
 
@@ -154,6 +166,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             PopupMenuItem(value: 'pdf', child: ListTile(leading: Icon(Icons.picture_as_pdf_outlined), title: Text('Review as PDF'))),
             PopupMenuItem(value: 'xlsx', child: ListTile(leading: Icon(Icons.table_chart_outlined), title: Text('Review + transactions (Excel)'))),
             PopupMenuItem(value: 'csv', child: ListTile(leading: Icon(Icons.description_outlined), title: Text('Transactions (CSV)'))),
+            PopupMenuItem(value: 'fitness-csv', child: ListTile(leading: Icon(Icons.fitness_center), title: Text('Fitness & diet data (CSV)'))),
           ],
         ),
       ]),
@@ -192,6 +205,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ('Days with spending logged', '${r.adherence.daysWithSpending} of ${r.adherence.days}'),
                 ('Close-out streak', '${r.adherence.closeOutStreak} day(s)'),
               ]),
+            if (r.fitness case final f?) _section(context, 'Fitness & diet (estimates)', AppModule.life, f.rows()),
             if (r.commitments.isNotEmpty)
               _section(context, 'Commitments (actual / allocated)', AppModule.life, [
                 for (final c in r.commitments) (c.name, '${DateFmt.duration(c.actualMinutes)} / ${DateFmt.duration(c.allocatedMinutes)}'),
@@ -212,6 +226,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ('Savings rate', '${(r.savingsRate * 100).round()}%'),
               for (final e in top) ('  ${categories[e.key]?.str('name') ?? 'Uncategorised'}', MoneyFmt.format(e.value)),
             ]),
+            if (r.invest case final inv?) ...[
+              _section(context, 'Investments', AppModule.finance, inv.rows()),
+              if (inv.decisions.isNotEmpty || inv.alertsTriggered.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: Spacing.sm),
+                  child: Text([...inv.decisions.map((d) => 'Decision – $d'), ...inv.alertsTriggered.map((a) => 'Alert – $a')].join('\n'), style: Theme.of(context).textTheme.bodySmall),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('Period figures come from transactions dated in the period; the portfolio value is today\'s. Not investment advice.', style: Theme.of(context).textTheme.bodySmall),
+              ),
+            ],
             if (r.achievements.isNotEmpty) ...[const SectionHeader('Achievements'), for (final a in r.achievements) ListTile(dense: true, leading: const Icon(Icons.emoji_events_outlined), title: Text(a))],
             if (r.pendingResponsibilities.isNotEmpty) ...[const SectionHeader('Pending responsibilities'), for (final a in r.pendingResponsibilities) ListTile(dense: true, leading: const Icon(Icons.pending_actions), title: Text(a))],
             const SectionHeader('Needs attention'),
@@ -249,6 +275,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       final file = switch (kind) {
         'pdf' => await saveAndShare(await buildPdf(review, s, ref.read(sessionProvider).displayName), 'core360-review-${_period.name}-$stamp.pdf', 'application/pdf'),
         'xlsx' => await saveAndShare(buildExcel(review, s), 'core360-report-${_period.name}-$stamp.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+        'fitness-csv' => await saveAndShare(Uint8List.fromList(utf8.encode(fitnessCsv(s))), 'core360-fitness-$stamp.csv', 'text/csv'),
         _ => await exportTransactionsCsv(s),
       };
       if (mounted) showSnack(context, 'Saved ${p.basename(file.path)}');

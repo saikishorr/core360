@@ -65,7 +65,8 @@ abstract final class CloseOut {
   }
 
   /// Saves only what the user marked. Unmarked items create nothing, so skipping a close-out never invents data.
-  static Future<void> save(LocalStore store, DateTime date, Map<String, (String, int?)> marks, Map<String, Json> blocks, {String? shiftId, int expenses = 0, int drafts = 0}) async {
+  static Future<void> save(LocalStore store, DateTime date, Map<String, (String, int?)> marks, Map<String, Json> blocks,
+      {String? shiftId, int expenses = 0, int drafts = 0, String? workoutStatus, String? ateToPlan}) async {
     for (final MapEntry(key: id, value: (status, actual)) in marks.entries) {
       final b = blocks[id]!;
       final s = b.utc('startUtc')!;
@@ -91,7 +92,16 @@ abstract final class CloseOut {
       'completedAtUtc': AppTime.isoUtc(AppTime.nowUtc()),
       'expensesLogged': (existing?.integer('expensesLogged') ?? 0) + expenses,
       'draftsConfirmed': (existing?.integer('draftsConfirmed') ?? 0) + drafts,
+      'workoutStatus': workoutStatus ?? existing?['workoutStatus'],
+      'ateToPlan': ateToPlan ?? existing?['ateToPlan'],
     });
+  }
+
+  /// Workout status for the day from logged sessions (completed → done, partial → partial), if any.
+  static String? workoutFromSessions(DataSnapshot s, String iso) {
+    final sessions = s[EntityType.workoutSession].where((w) => w['date'] == iso && w['status'] != 'abandoned').toList();
+    if (sessions.isEmpty) return null;
+    return sessions.any((w) => w['status'] == 'completed') ? 'done' : 'partial';
   }
 }
 
@@ -112,6 +122,8 @@ class _CloseOutScreenState extends ConsumerState<CloseOutScreen> {
   final _marks = <String, (String, int?)>{};
   String? _category;
   int? _energy;
+  String? _workout;
+  String? _ate;
   bool _saving = false;
 
   @override
@@ -154,9 +166,16 @@ class _CloseOutScreenState extends ConsumerState<CloseOutScreen> {
           final nowUtc = AppTime.nowUtc();
           final date = widget.date ?? CloseOut.dateFor(s, nowUtc);
           final iso = AppTime.isoDate(date);
-          final blocks = s[EntityType.calendarEvent].where((e) => e['routineItemId'] != null && e['routineDate'] == iso).toList()
+          final all = s[EntityType.calendarEvent].where((e) => e['routineItemId'] != null && e['routineDate'] == iso).toList()
             ..sort((a, b) => a.str('startUtc').compareTo(b.str('startUtc')));
-          final byId = {for (final b in blocks) b.id: b};
+          bool isWorkout(Json e) => e['routineKind'] == 'workout' && e['linkedEntityType'] != null;
+          final workoutBlocks = all.where(isWorkout).toList();
+          final blocks = all.where((e) => !isWorkout(e)).toList();
+          final existingDay = s.byId(EntityType.dayCloseOut, CloseOutIds.day(date));
+          final workout = _workout ?? existingDay?.strOrNull('workoutStatus') ?? CloseOut.workoutFromSessions(s, iso);
+          final ate = _ate ?? existingDay?.strOrNull('ateToPlan');
+          final hasPlan = s[EntityType.mealPlan].any((p) => p['isActive'] != false);
+          final byId = {for (final b in all) b.id: b};
           final logs = {for (final l in s[EntityType.routineLog]) l['calendarEventId']: l};
           final shift = s[EntityType.workShift].where((x) => x['shiftDate'] == iso && RoutinePlanner.isActiveShift(x)).firstOrNull;
           final done = s.byId(EntityType.dayCloseOut, CloseOutIds.day(date)) != null;
@@ -211,6 +230,40 @@ class _CloseOutScreenState extends ConsumerState<CloseOutScreen> {
 
             for (final section in closeOutExtraSections) ?section(context, ref, s, date),
 
+            if (workoutBlocks.isNotEmpty || workout != null || hasPlan) ...[
+              const SectionHeader('Fitness', icon: Icons.fitness_center),
+              if (workoutBlocks.isNotEmpty || workout != null) ...[
+                Text(workoutBlocks.isEmpty ? 'Workout' : workoutBlocks.map((b) => b.str('title')).join(' · '), style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(height: Spacing.xs),
+                SegmentedButton<String>(
+                  emptySelectionAllowed: true,
+                  segments: const [ButtonSegment(value: 'done', label: Text('Done')), ButtonSegment(value: 'partial', label: Text('Partly')), ButtonSegment(value: 'skipped', label: Text('Skipped'))],
+                  selected: {?workout},
+                  onSelectionChanged: (v) => setState(() {
+                    _workout = v.firstOrNull;
+                    for (final b in workoutBlocks) {
+                      if (_workout == null) {
+                        _marks.remove(b.id);
+                      } else {
+                        _marks[b.id] = (_workout!, _workout == 'skipped' ? null : b.utc('endUtc')!.difference(b.utc('startUtc')!).inMinutes);
+                      }
+                    }
+                  }),
+                ),
+                const SizedBox(height: Spacing.sm),
+              ],
+              if (hasPlan) ...[
+                Text('Ate to plan', style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(height: Spacing.xs),
+                SegmentedButton<String>(
+                  emptySelectionAllowed: true,
+                  segments: const [ButtonSegment(value: 'yes', label: Text('Yes')), ButtonSegment(value: 'mostly', label: Text('Mostly')), ButtonSegment(value: 'no', label: Text('No'))],
+                  selected: {?ate},
+                  onSelectionChanged: (v) => setState(() => _ate = v.firstOrNull),
+                ),
+              ],
+            ],
+
             SectionHeader('Today\'s plan', icon: Icons.checklist, action: blocks.isEmpty ? null : 'All done', onAction: () => setState(() {
                   for (final b in blocks) {
                     _marks[b.id] = ('done', _defaultActual(s, b));
@@ -230,7 +283,13 @@ class _CloseOutScreenState extends ConsumerState<CloseOutScreen> {
                   : () async {
                       setState(() => _saving = true);
                       final store = ref.read(localStoreProvider);
-                      await CloseOut.save(store, date, _marks, byId, shiftId: shift?.id, expenses: _added.length);
+                      if (workout != null && _workout == null) {
+                        // Pre-filled from today's session: record it on the workout blocks too.
+                        for (final b in workoutBlocks) {
+                          _marks.putIfAbsent(b.id, () => (workout, workout == 'skipped' ? null : b.utc('endUtc')!.difference(b.utc('startUtc')!).inMinutes));
+                        }
+                      }
+                      await CloseOut.save(store, date, _marks, byId, shiftId: shift?.id, expenses: _added.length, workoutStatus: workout, ateToPlan: ate);
                       if (_energy != null) await saveEnergyCheckIn(store, _energy!, context: 'closeOut', shiftId: shift?.id);
                       if (context.mounted) {
                         showSnack(context, 'Day closed out');

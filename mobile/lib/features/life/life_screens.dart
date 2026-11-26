@@ -7,6 +7,7 @@ import '../devdesk/time_screens.dart';
 import '../../core/domain/time_tracking.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
+import '../../core/domain/invest.dart';
 import '../../core/domain/routine.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
@@ -59,6 +60,8 @@ class LifeHubScreen extends ConsumerWidget {
       ('Weekly capacity', Icons.donut_large_outlined, '/life/capacity', '${s?[EntityType.commitment].where((c) => c['isActive'] != false).length ?? 0} commitment(s)'),
       ('Habits', Icons.repeat_rounded, '/life/habits', '$doneHabits/${habits.length} today'),
       ('Health', Icons.favorite_outline, '/life/health', 'Sleep, water, workouts'),
+      ('Home fitness', Icons.fitness_center, '/life/fitness', '${s?[EntityType.workoutRoutine].length ?? 0} routine(s)'),
+      ('Diet', Icons.restaurant_menu, '/life/diet', 'Today’s plate, grocery list'),
       ('Goals', Icons.emoji_events_outlined, '/life/goals', '${s?[EntityType.goal].where((g) => g['status'] == 'inProgress').length ?? 0} in progress'),
       ('Notes & journal', Icons.menu_book_outlined, '/life/notes', '${s?[EntityType.note].length ?? 0} entries'),
       ('Recovery', Icons.shield_outlined, '/recovery', 'Clean streak, SOS, Focus Shield'),
@@ -490,7 +493,9 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       blocks.add(_Block(e.utc('startUtc')!, e.utc('endUtc')!, e.str('title'),
           generated ? routineKindIcon(e['routineKind'] as String?) : e['eventType'] == 'timeBlock' ? Icons.timer_outlined : Icons.event_outlined,
           context.accentOf(AppModule.life), () => openEditor(context, EntityType.calendarEvent, id: e.id),
-          tag: generated ? (e.flag('isUserEdited') ? 'Routine · edited' : 'Routine') : null));
+          tag: generated
+              ? '${e['linkedEntityType'] == null ? 'Routine' : e['routineKind'] == 'workout' ? 'Training plan' : 'Meal plan'}${e.flag('isUserEdited') ? ' · edited' : ''}'
+              : null));
     }
     for (final i in s?[EntityType.interview] ?? <Json>[]) {
       final at = i.utc('scheduledAtUtc');
@@ -622,6 +627,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     }
     for (final h in s[EntityType.holiday].where((x) => x['date'] == key)) {
       items.add(('Holiday: ${h.str('name')}', Icons.celebration_outlined, AppColors.success, () => openEditor(context, EntityType.holiday, id: h.id)));
+    }
+    // Invest360 SIP instalments are derived from the plans (never stored as events, so they cannot be duplicated).
+    for (final p in s[EntityType.sipPlan].where((x) => (x['status'] ?? 'active') == 'active' && InvestMath.planDates(x, day, day).isNotEmpty)) {
+      final name = s.byId(EntityType.instrument, p['instrumentId'] as String?)?.str('name') ?? 'SIP';
+      items.add(('SIP: $name · ${MoneyFmt.format(InvestMath.sipAmountOn(p, day))}', Icons.event_repeat_rounded, context.accentOf(AppModule.finance), () => context.push('/invest/sips')));
     }
     return items;
   }
@@ -966,6 +976,8 @@ class HealthScreen extends ConsumerWidget {
             Wrap(spacing: Spacing.sm, children: [
               ActionChip(avatar: const Icon(Icons.bedtime_outlined, size: 18), label: const Text('Log sleep'), onPressed: () => context.push('/life/sleep')),
               ActionChip(avatar: const Icon(Icons.bolt_outlined, size: 18), label: const Text('Energy check-in'), onPressed: () => context.push('/checkin')),
+              ActionChip(avatar: const Icon(Icons.fitness_center, size: 18), label: const Text('Workouts'), onPressed: () => context.push('/life/fitness')),
+              ActionChip(avatar: const Icon(Icons.restaurant_menu, size: 18), label: const Text('Today’s plate'), onPressed: () => context.push('/life/diet')),
               ActionChip(
                 avatar: const Icon(Icons.flag_outlined, size: 18),
                 label: const Text('Weight goal'),

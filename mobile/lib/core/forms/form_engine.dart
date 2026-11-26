@@ -91,7 +91,7 @@ class SliderSpec extends FieldSpec {
 
 /// A complete editor for one entity type.
 class FormDefinition {
-  const FormDefinition({required this.title, required this.fields, this.defaults, this.validate, this.beforeSave, this.prepare, this.beforeDelete});
+  const FormDefinition({required this.title, required this.fields, this.defaults, this.validate, this.beforeSave, this.prepare, this.beforeDelete, this.validateStored, this.deleteWarning});
 
   final String title;
   final List<FieldSpec> fields;
@@ -110,6 +110,12 @@ class FormDefinition {
 
   /// Optional record to save just before deletion (e.g. mark a generated block as user-edited so it is not re-created).
   final Json? Function(Json data)? beforeDelete;
+
+  /// Checks that need other local records (run after [beforeSave], on the record about to be saved): returns field -> message.
+  final Future<Map<String, String>> Function(Json toSave, LocalStore store)? validateStored;
+
+  /// A specific warning shown in the delete confirmation (null = the generic message).
+  final Future<String?> Function(Json data, LocalStore store)? deleteWarning;
 }
 
 String _displayOf(Json r) => r.strOrNull('name') ?? r.strOrNull('title') ?? r.strOrNull('jobTitle') ?? r.strOrNull('roundName') ?? r.str('id');
@@ -170,7 +176,18 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
     setState(() => _saving = true);
     try {
       final toSave = widget.definition.beforeSave?.call(Json.of(data)) ?? data;
-      await ref.read(localStoreProvider).save(widget.type, toSave);
+      final store = ref.read(localStoreProvider);
+      final stored = await widget.definition.validateStored?.call({...toSave, 'id': ?widget.id}, store) ?? const {};
+      if (stored.isNotEmpty) {
+        if (mounted) {
+          setState(() {
+            _saving = false;
+            _errors = stored;
+          });
+        }
+        return;
+      }
+      await store.save(widget.type, toSave);
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
@@ -182,9 +199,11 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
   }
 
   Future<void> _delete() async {
-    final ok = await confirmDestructive(context, title: 'Delete ${widget.type.label.toLowerCase()}?', message: 'This removes it from all your devices after the next sync.');
-    if (!ok) return;
     final store = ref.read(localStoreProvider);
+    final warning = _data == null ? null : await widget.definition.deleteWarning?.call(Json.of(_data!), store);
+    if (!mounted) return;
+    final ok = await confirmDestructive(context, title: 'Delete ${widget.type.label.toLowerCase()}?', message: warning ?? 'This removes it from all your devices after the next sync.');
+    if (!ok) return;
     final mark = _data == null ? null : widget.definition.beforeDelete?.call(Json.of(_data!));
     if (mark != null) await store.save(widget.type, mark, runHooks: false);
     await store.remove(widget.type, widget.id!);

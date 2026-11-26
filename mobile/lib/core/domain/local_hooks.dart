@@ -3,6 +3,9 @@ import '../entities/entity_types.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
 import 'billing.dart';
+import 'fitness.dart';
+import 'fitness_data.dart';
+import 'invest.dart';
 import 'revision.dart';
 import 'routine.dart';
 
@@ -69,6 +72,35 @@ Future<void> runLocalHooks(LocalStore store, EntityType type, Json? previous, Js
     case EntityType.workShift:
       // Creating, moving, cancelling or deleting a shift regenerates that day's routine blocks (server: RoutineShiftHook).
       await reconcileRoutineForShift(store, saved, previous);
+      // Workouts and meals follow the new sleep blocks and the shift (server: FitnessPlanSync from RoutineShiftHook).
+      await reconcileFitnessDays(store, {
+        if (saved.date('shiftDate') != null) saved.date('shiftDate')!,
+        if (previous?.date('shiftDate') != null) previous!.date('shiftDate')!,
+      });
+    case EntityType.workoutScheduleSlot || EntityType.mealSlot || EntityType.mealPlan || EntityType.mealPlanDay || EntityType.workoutRoutine || EntityType.routineStep:
+      // Template, plan or routine-length changes re-plan the coming week (server: WorkoutSlotPlanHook / MealSlotPlanHook).
+      await refreshUpcomingFitness(store);
+    case EntityType.workoutSession:
+      // A new session writes the workout log once, with the server's deterministic id (WorkoutSessionLogHook).
+      if (previous != null || saved['healthRecordId'] != null || saved['isDeleted'] == true) return;
+      final id = FitnessIds.sessionLog(saved.id);
+      final start = saved.utc('startedAtUtc');
+      final end = saved.utc('endedAtUtc');
+      if ((await store.getWithDeleted(EntityType.healthRecord, id)) == null && start != null && end != null) {
+        final minutes = (end.difference(start).inSeconds / 60).round();
+        await store.save(EntityType.healthRecord, {
+          'id': id,
+          'date': saved['date'],
+          'metric': 'workout',
+          'value': minutes < 1 ? 1 : minutes,
+          'unit': 'min',
+          'startUtc': saved['startedAtUtc'],
+          'endUtc': saved['endedAtUtc'],
+          'source': 'manual',
+          'notes': '${saved.str('routineName')} · ≈ ${saved.integer('estimatedKcal')} kcal (estimate)',
+        }, runHooks: false);
+      }
+      await store.save(EntityType.workoutSession, {...saved, 'healthRecordId': id}, runHooks: false);
     case EntityType.cardReview:
       // A new review reschedules its card with SM-2 (server: CardReviewHook).
       if (previous != null) return;
@@ -77,6 +109,12 @@ Future<void> runLocalHooks(LocalStore store, EntityType type, Json? previous, Js
       if (card == null || at == null) return;
       final today = AppTime.dateOnly(AppTime.local(at));
       await store.save(EntityType.reviewCard, Sm2.apply(card, Sm2.review(CardSchedule.of(card), saved.integer('grade'), today), today));
+    case EntityType.researchNote:
+      // Thesis version history (server: ResearchNoteRevisionHook).
+      await keepThesisRevision(store, previous, saved);
+    case EntityType.investmentTransaction:
+      // One FinTrack cash movement per investment transaction, same id as the server (InvestmentCashHook).
+      await syncInvestmentCash(store, previous, saved);
     case EntityType.invoicePayment:
       // One FinTrack income transaction per payment, same id as the server (InvoicePaymentHook).
       await syncPaymentTransaction(store, previous, saved);

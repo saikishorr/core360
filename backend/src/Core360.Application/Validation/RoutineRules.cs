@@ -127,8 +127,11 @@ public sealed class RoutineShiftHook : IEntityWriteHook<WorkShift>
         var templates = await ctx.Db.Set<RoutineTemplate>().AsNoTracking().Where(t => !t.IsDeleted).ToListAsync(ct);
         var existing = await ctx.Db.Set<CalendarEvent>().IgnoreQueryFilters()
             .Where(e => e.UserId == ctx.UserId && e.RoutineShiftId == shift.Id).ToListAsync(ct);
+        var fitnessDates = new[] { shift.ShiftDate, previous?.ShiftDate ?? shift.ShiftDate }.Distinct().ToList();
         if (templates.Count == 0 && existing.Count == 0)
         {
+            // No shift routine: workouts and meals still move with the shift.
+            await FitnessPlanSync.ReplanAsync(ctx, fitnessDates, shift, ct);
             return;
         }
 
@@ -147,10 +150,13 @@ public sealed class RoutineShiftHook : IEntityWriteHook<WorkShift>
             var others = await ctx.Db.Set<WorkShift>().Where(s => s.ShiftDate == date && !s.IsDeleted && s.Id != shift.Id).ToListAsync(ct);
             var hasShift = others.Any(s => s.ShiftDate == date && RoutinePlanner.IsActiveShift(s)) || (shift.ShiftDate == date && RoutinePlanner.IsActiveShift(shift));
             var existingOff = await ctx.Db.Set<CalendarEvent>().IgnoreQueryFilters()
-                .Where(e => e.UserId == ctx.UserId && e.RoutineShiftId == null && e.RoutineItemId != null && e.RoutineDate == date).ToListAsync(ct);
+                .Where(e => e.UserId == ctx.UserId && e.RoutineShiftId == null && e.RoutineItemId != null && e.LinkedEntityType == null && e.RoutineDate == date).ToListAsync(ct);
             var desiredOff = hasShift || offTemplate is null ? [] : RoutinePlanner.Generate(offTemplate, items, null, date, zone);
             Apply(existingOff, desiredOff, null, date, offTemplate, ctx);
         }
+
+        // Workouts and meals are anchored to the (new) sleep blocks and the shift, so they are planned last.
+        await FitnessPlanSync.ReplanAsync(ctx, fitnessDates, shift, ct);
     }
 
     private static void Apply(List<CalendarEvent> existing, IReadOnlyList<PlannedBlock> desired, Guid? shiftId, DateOnly date, RoutineTemplate? template, WriteContext ctx)

@@ -24,6 +24,9 @@ public sealed class ApiFactory : WebApplicationFactory<Core360.Api.Program>
     /// <summary>Monitoring never touches the network in tests: answers are scripted per URL.</summary>
     public FakeProbe Probe { get; } = new();
 
+    /// <summary>AMFI NAV downloads never touch the network in tests.</summary>
+    public FakeAmfiFeed Amfi { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -35,6 +38,7 @@ public sealed class ApiFactory : WebApplicationFactory<Core360.Api.Program>
         {
             services.AddDbContext<AppDbContext>(o => o.UseSqlite(_connection));
             services.AddSingleton<Core360.Application.Monitoring.IEndpointProbe>(Probe);
+            services.AddSingleton<Core360.Application.Invest.IAmfiFeed>(Amfi);
         });
     }
 
@@ -96,4 +100,19 @@ public sealed class FakeProbe : Core360.Application.Monitoring.IEndpointProbe
 
     public Task<Core360.Application.Monitoring.ProbeResult> CheckAsync(Core360.Domain.DevDesk.MonitoredEndpoint endpoint, CancellationToken ct) =>
         Task.FromResult(_answers.TryGetValue(endpoint.TargetUrl, out var q) && q.TryDequeue(out var r) ? r : new Core360.Application.Monitoring.ProbeResult(200, 50, null, null));
+}
+
+public sealed class FakeAmfiFeed : Core360.Application.Invest.IAmfiFeed
+{
+    public string Text { get; set; } = string.Empty;
+
+    public bool Fail { get; set; }
+
+    public int Downloads { get; private set; }
+
+    public Task<string> DownloadAsync(CancellationToken ct)
+    {
+        Downloads++;
+        return Fail ? throw new Core360.Application.Invest.MarketDataUnavailableException("offline") : Task.FromResult(Text);
+    }
 }

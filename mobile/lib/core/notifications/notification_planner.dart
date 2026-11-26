@@ -3,6 +3,7 @@ import '../domain/infra.dart';
 import '../db/local_store.dart';
 import '../domain/calculators.dart';
 import '../domain/forecast.dart';
+import '../domain/invest.dart';
 import '../entities/entity_types.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
@@ -28,7 +29,11 @@ enum NotifyCategory {
   forecast('Pre-shift energy forecast'),
   deployment('Scheduled deployments'),
   infrastructure('Domain, SSL, hosting renewals and backups'),
-  monitoring('Website & API monitoring');
+  monitoring('Website & API monitoring'),
+  investments('Invest360 price alerts & SIP reminders'),
+  workout('Workout reminders'),
+  meals('Meal-slot reminders (slots you chose)'),
+  vegDay('Saturday "veg day" note');
 
   /// Categories that stay off until the user switches them on.
   static const optInOnly = {energy, closeOut, forecast};
@@ -128,16 +133,29 @@ final class PlannedNotification {
   int get id => key.hashCode & 0x7fffffff;
 }
 
+/// Every entity type [planNotifications] reads – the notification service loads exactly these (checked by a test against this file).
+const plannerInputTypes = [
+  EntityType.taskItem, EntityType.reminder, EntityType.calendarEvent, EntityType.workShift, EntityType.interview, EntityType.jobApplication,
+  EntityType.subscription, EntityType.loan, EntityType.certification, EntityType.goal, EntityType.habit, EntityType.dayCloseOut,
+  EntityType.planningProfile, EntityType.energyCheckIn, EntityType.healthRecord, EntityType.deployment, EntityType.infraAsset, EntityType.backupSchedule,
+  EntityType.monitoredEndpoint, EntityType.monitorResult, EntityType.monitorIncident,
+  EntityType.sipPlan, EntityType.instrument, EntityType.priceAlert, EntityType.pricePoint, EntityType.investmentTransaction, EntityType.researchNote,
+  EntityType.dietRule,
+];
+
 /// Pure function from local data to the notifications that should be scheduled in the next [horizon].
+///
+/// [alertTimes] remembers when each price-alert notification was (or will be) shown, keyed by its event key: an alert fires once per
+/// triggering price, so a key whose time has passed is never scheduled again; new keys are added with their scheduled time.
 /// Respects disabled categories and defers anything inside quiet hours to the end of the quiet period.
-List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, NotificationPrefs prefs, DateTime nowUtc, {Duration horizon = const Duration(days: 7)}) {
+List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, NotificationPrefs prefs, DateTime nowUtc, {Duration horizon = const Duration(days: 7), Map<String, DateTime>? alertTimes}) {
   final end = nowUtc.add(horizon);
   final out = <PlannedNotification>[];
 
-  void add(String key, String title, String body, DateTime? when, NotifyCategory category, {String? route}) {
-    if (when == null || !prefs.isEnabled(category)) return;
+  DateTime? add(String key, String title, String body, DateTime? when, NotifyCategory category, {String? route}) {
+    if (when == null || !prefs.isEnabled(category)) return null;
     var at = when.toUtc();
-    if (!at.isAfter(nowUtc) || at.isAfter(end)) return;
+    if (!at.isAfter(nowUtc) || at.isAfter(end)) return null;
     final local = AppTime.local(at);
     if (prefs.isQuiet(local.hour * 60 + local.minute)) {
       final endMin = prefs.quietEndMinutes!;
@@ -146,6 +164,7 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
       at = AppTime.toUtc(target);
     }
     out.add(PlannedNotification(key: key, title: title, body: body, whenUtc: at, category: category, route: route));
+    return at;
   }
 
   DateTime? atLocal(DateTime? date, int hour) => date == null ? null : AppTime.toUtc(DateTime(date.year, date.month, date.day, hour));
@@ -201,7 +220,35 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
     if (start == null || lead == null) continue;
     add('event-${e.id}', e.str('title'), 'Starts ${DateFmt.relative(start)}${e.strOrNull('location') == null ? '' : ' · ${e.str('location')}'}',
         start.subtract(Duration(minutes: lead)),
-        e['routineItemId'] != null ? NotifyCategory.routine : e['eventType'] == 'interview' ? NotifyCategory.interview : NotifyCategory.meeting);
+        e['routineKind'] == 'workout' && e['linkedEntityType'] != null
+            ? NotifyCategory.workout
+            : e['routineKind'] == 'meal' && e['linkedEntityType'] == 'MealSlot'
+                ? NotifyCategory.meals
+                : e['routineItemId'] != null
+                    ? NotifyCategory.routine
+                    : e['eventType'] == 'interview'
+                        ? NotifyCategory.interview
+                        : NotifyCategory.meeting,
+        route: e['routineKind'] == 'workout' && e['linkedEntityType'] == 'WorkoutRoutine'
+            ? '/life/fitness/routines/${e['linkedEntityId']}'
+            : e['linkedEntityType'] == 'MealSlot'
+                ? '/life/diet'
+                : null);
+  }
+  // Saturday-morning "veg day" note when a diet rule forbids food classes that day.
+  for (final r in data[EntityType.dietRule] ?? const <Json>[]) {
+    if (r['isActive'] == false) continue;
+    const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+    final weekday = days.indexOf(r.str('dayOfWeek')) + 1;
+    if (weekday == 0) continue;
+    final today = AppTime.dateOnly(AppTime.local(nowUtc));
+    for (var i = 0; i <= 7; i++) {
+      final d = today.add(Duration(days: i));
+      if (d.weekday != weekday) continue;
+      final eggs = r['treatEggAsNonVeg'] != false && r.str('forbiddenClasses').contains('nonVeg');
+      add('vegday-${r.id}-${AppTime.isoDate(d)}', 'Veg day today', 'Your plan skips ${eggs ? 'non-veg and eggs' : 'non-veg'} today – today’s plate is already vegetarian.',
+          atLocal(d, 8), NotifyCategory.vegDay, route: '/life/diet');
+    }
   }
   for (final s in data[EntityType.workShift] ?? const <Json>[]) {
     if (s['status'] != 'scheduled') continue;
@@ -292,6 +339,41 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
       final day = todayLocal.add(Duration(days: d));
       if (!HabitCalc.isScheduled(h, day)) continue;
       add('habit-${h.id}-${AppTime.isoDate(day)}', h.str('name'), 'Keep your streak going', AppTime.toUtc(DateTime(day.year, day.month, day.day, int.parse(p[0]), int.parse(p[1]))), NotifyCategory.habit);
+    }
+  }
+
+  // Invest360: SIP instalment the day before at 9:00; price alerts once per triggering price (shown shortly after the price arrives).
+  final instruments = {for (final i in data[EntityType.instrument] ?? const <Json>[]) i.id: i};
+  for (final p in data[EntityType.sipPlan] ?? const <Json>[]) {
+    final next = InvestMath.nextSipDate(p, AppTime.dateOnly(AppTime.local(nowUtc)).add(const Duration(days: 1)));
+    if (next == null) continue;
+    add('sip-${p.id}-${AppTime.isoDate(next)}', 'SIP tomorrow: ${instruments[p['instrumentId']]?.str('name') ?? 'SIP'}',
+        '${MoneyFmt.format(InvestMath.sipAmountOn(p, next))} – keep the debit account funded', atLocal(next.subtract(const Duration(days: 1)), 9), NotifyCategory.investments, route: '/invest/sips');
+  }
+  // Research journal: a reminder on the review date of each open thesis.
+  for (final n in data[EntityType.researchNote] ?? const <Json>[]) {
+    if (!JournalMath.isOpen(n.strOrNull('decision'))) continue;
+    final due = JournalMath.nextReview(n);
+    add('journal-${n.id}-${AppTime.isoDate(due)}', 'Review your thesis: ${instruments[n['instrumentId']]?.str('name') ?? n.str('title', 'research note')}',
+        'Has anything you listed under "reconsider if" happened?', atLocal(due, 10), NotifyCategory.investments, route: '/invest/journal/${n.id}');
+  }
+  // Monthly portfolio review on the 1st at 10:00 while there are investment transactions.
+  if ((data[EntityType.investmentTransaction] ?? const <Json>[]).isNotEmpty) {
+    final local = AppTime.local(nowUtc);
+    for (final m in [DateTime(local.year, local.month + 1), if (local.day == 1 && local.hour < 10) DateTime(local.year, local.month)]) {
+      add('invest-review-${AppTime.isoDate(m)}', 'Monthly portfolio review', 'Check prices are current, SIPs were debited and holdings still match your plan', atLocal(m, 10), NotifyCategory.investments, route: '/invest');
+    }
+  }
+  if (alertTimes != null) {
+    for (final (a, ev) in AlertMath.states(data[EntityType.priceAlert] ?? const [], data[EntityType.pricePoint] ?? const [])) {
+      if (!ev.fired) continue;
+      final key = AlertMath.eventKey(a.id, ev.latest!);
+      final known = alertTimes[key];
+      if (known != null && !known.isAfter(nowUtc)) continue; // already shown
+      final name = instruments[a['instrumentId']]?.str('name') ?? 'Instrument';
+      final at = add(key, '$name ${AlertMath.describe(a)}', '${InvestMath.formatPrice(ev.latest!.integer('priceE4'))} (${ev.latest!.str('source')}, ${ev.latest!.str('priceDate')}) – a research alert, not advice',
+          known ?? nowUtc.add(const Duration(seconds: 30)), NotifyCategory.investments, route: '/invest/alerts');
+      if (at != null) alertTimes[key] = at;
     }
   }
 

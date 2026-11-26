@@ -9,13 +9,16 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../db/app_database.dart';
 import '../db/local_store.dart';
-import '../entities/entity_types.dart';
 import '../providers.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
 import 'notification_planner.dart';
 
 const _channelId = 'core360_reminders';
+const _workoutChannelId = 'core360_workout';
+const _workoutOngoingId = 0x3600;
+const _workoutCueBase = 0x3610;
+const _maxWorkoutCues = 40;
 const _snoozeAction = 'snooze_10';
 
 NotificationDetails _details(NotifyCategory category) => NotificationDetails(
@@ -58,6 +61,9 @@ class NotificationService {
   NotificationService(this._db, this._store);
 
   static const prefsKey = 'notify.prefs';
+
+  /// Event key → time a price-alert notification was scheduled (see [planNotifications]).
+  static const alertTimesKey = 'notify.investAlerts';
 
   final AppDatabase _db;
   final LocalStore _store;
@@ -109,14 +115,18 @@ class NotificationService {
 
   Future<void> replan() async {
     if (!_ready) return;
-    const types = [
-      EntityType.taskItem, EntityType.reminder, EntityType.calendarEvent, EntityType.workShift, EntityType.interview, EntityType.jobApplication,
-      EntityType.subscription, EntityType.loan, EntityType.certification, EntityType.goal, EntityType.habit, EntityType.dayCloseOut,
-    ];
-    final data = {for (final t in types) t: await _store.all(t)};
-    final planned = planNotifications(data, await prefs(), AppTime.nowUtc());
+    final data = {for (final t in plannerInputTypes) t: await _store.all(t)};
+    final now = AppTime.nowUtc();
+    // Price alerts fire once per triggering price: remember when each was scheduled (pruned after 60 days).
+    final times = <String, DateTime>{
+      for (final e in jsonDecodeSafe(await _db.getValue(alertTimesKey) ?? '{}').entries)
+        if (DateTime.tryParse('${e.value}') case final t? when now.difference(t).inDays < 60) e.key: t,
+    };
+    final planned = planNotifications(data, await prefs(), now, alertTimes: times);
+    await _db.setValue(alertTimesKey, jsonEncode({for (final e in times.entries) e.key: e.value.toIso8601String()}));
 
     await _plugin.cancelAllPendingNotifications();
+    await _scheduleWorkoutCues();
     for (final n in planned) {
       await _plugin.zonedSchedule(
         id: n.id,
@@ -127,6 +137,86 @@ class NotificationService {
         body: n.body,
         payload: jsonEncode({'title': n.title, 'body': n.body, 'category': n.category.name, 'route': ?n.route}),
       );
+    }
+  }
+
+  // ------------------------------------------------------------------ workout player
+
+  List<(DateTime, String, String)> _workoutCues = const [];
+
+  static const _workoutDetails = AndroidNotificationDetails(
+    _workoutChannelId,
+    'Workout player',
+    channelDescription: 'Current step and time left while a workout runs',
+    importance: Importance.high,
+    priority: Priority.high,
+    category: AndroidNotificationCategory.workout,
+  );
+
+  /// Ongoing notification with the current step and a system-drawn countdown to [endsAtUtc] (exact even when the app is frozen).
+  Future<void> showWorkoutOngoing(String title, String body, {DateTime? endsAtUtc}) async {
+    if (!_ready) return;
+    try {
+      await _plugin.show(
+        id: _workoutOngoingId,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _workoutChannelId,
+            'Workout player',
+            channelDescription: 'Current step and time left while a workout runs',
+            importance: Importance.low,
+            priority: Priority.low,
+            ongoing: true,
+            autoCancel: false,
+            onlyAlertOnce: true,
+            showWhen: endsAtUtc != null,
+            usesChronometer: endsAtUtc != null,
+            chronometerCountDown: endsAtUtc != null,
+            when: endsAtUtc?.millisecondsSinceEpoch,
+            category: AndroidNotificationCategory.workout,
+          ),
+        ),
+        payload: jsonEncode({'route': '/life/fitness/player'}),
+      );
+    } on Object {
+      // Notifications unavailable – the player keeps working.
+    }
+  }
+
+  /// Background fallback: one alert per upcoming transition, so cues still arrive if Android freezes the app. Replaced on every change.
+  Future<void> setWorkoutCues(List<(DateTime, String, String)> cues) async {
+    _workoutCues = cues.take(_maxWorkoutCues).toList();
+    if (!_ready) return;
+    for (var i = 0; i < _maxWorkoutCues; i++) {
+      await _plugin.cancel(id: _workoutCueBase + i);
+    }
+    await _scheduleWorkoutCues();
+  }
+
+  Future<void> _scheduleWorkoutCues() async {
+    final now = AppTime.nowUtc();
+    for (final (i, (at, title, body)) in _workoutCues.indexed) {
+      if (!at.isAfter(now)) continue;
+      await _plugin.zonedSchedule(
+        id: _workoutCueBase + i,
+        scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+        notificationDetails: const NotificationDetails(android: _workoutDetails),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: title,
+        body: body,
+        payload: jsonEncode({'route': '/life/fitness/player'}),
+      );
+    }
+  }
+
+  Future<void> clearWorkout() async {
+    _workoutCues = const [];
+    if (!_ready) return;
+    await _plugin.cancel(id: _workoutOngoingId);
+    for (var i = 0; i < _maxWorkoutCues; i++) {
+      await _plugin.cancel(id: _workoutCueBase + i);
     }
   }
 

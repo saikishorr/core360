@@ -70,7 +70,8 @@ public static class CapacityCalculator
         IEnumerable<RoutineItem> items,
         IEnumerable<TaskItem> tasks,
         DateOnly weekStart,
-        TimeZoneInfo zone)
+        TimeZoneInfo zone,
+        IEnumerable<WorkoutSession>? workouts = null)
     {
         var active = commitments.Where(c => c.IsActive && !c.IsDeleted)
             .OrderBy(c => c.SortOrder).ThenBy(c => c.Name, StringComparer.Ordinal).ToList();
@@ -95,6 +96,15 @@ public static class CapacityCalculator
             if (c is { } id)
             {
                 study[(id, day)] = study.GetValueOrDefault((id, day)) + Math.Max(0, s.DurationMinutes);
+            }
+        }
+
+        // Workout sessions count towards the first active Fitness commitment (session time, like study sessions).
+        if (active.FirstOrDefault(c => c.Kind == CommitmentKind.Fitness) is { } fitness)
+        {
+            foreach (var w in (workouts ?? []).Where(w => !w.IsDeleted && InWeek(w.Date)))
+            {
+                study[(fitness.Id, w.Date)] = study.GetValueOrDefault((fitness.Id, w.Date)) + Math.Max(0, (int)(w.EndedAtUtc - w.StartedAtUtc).TotalMinutes);
             }
         }
 

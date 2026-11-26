@@ -7,6 +7,7 @@ part 'app_database.g.dart';
 /// This mirrors the server's generic entity pipeline and keeps the schema stable as entities evolve.
 @TableIndex(name: 'idx_records_type_sort', columns: {#entityType, #isDeleted, #sortKey})
 @TableIndex(name: 'idx_records_dirty', columns: {#dirty})
+@TableIndex(name: 'idx_records_type_parent', columns: {#entityType, #parentId})
 class Records extends Table {
   TextColumn get entityType => text()();
 
@@ -99,11 +100,15 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          // v2 (home fitness): child lookups by parent (routine steps, meal-plan days/slots/items). Additive – no data is touched.
+          if (from < 2) await m.createIndex(idxRecordsTypeParent);
+        },
         beforeOpen: (details) async {
           // Fails fast if the key is wrong (encrypted file cannot be read).
           await customSelect('SELECT count(*) FROM sqlite_master').get();

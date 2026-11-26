@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/entities/entity_types.dart';
@@ -5,13 +6,16 @@ import '../../core/theme/tokens.dart';
 import '../common/entity_list_screen.dart';
 
 final class QuickAction {
-  const QuickAction(this.label, this.icon, this.type, this.module, [this.initial]);
+  const QuickAction(this.label, this.icon, this.type, this.module, [this.initial, this.route]);
 
   final String label;
   final IconData icon;
   final EntityType type;
   final AppModule module;
   final Map<String, dynamic>? initial;
+
+  /// Opens a screen instead of the generic editor.
+  final String? route;
 }
 
 const quickActions = [
@@ -23,6 +27,8 @@ const quickActions = [
   QuickAction('Reminder', Icons.alarm_add_outlined, EntityType.reminder, AppModule.life),
   QuickAction('Event', Icons.event_outlined, EntityType.calendarEvent, AppModule.life),
   QuickAction('Habit', Icons.repeat_rounded, EntityType.habit, AppModule.life),
+  QuickAction('Log food', Icons.restaurant_outlined, EntityType.healthRecord, AppModule.life, null, '/life/diet/log'),
+  QuickAction('Workout', Icons.fitness_center, EntityType.workoutSession, AppModule.life, null, '/life/fitness'),
   QuickAction('Note', Icons.sticky_note_2_outlined, EntityType.note, AppModule.life),
   QuickAction('Shift', Icons.schedule_rounded, EntityType.workShift, AppModule.life),
   QuickAction('Job application', Icons.send_outlined, EntityType.jobApplication, AppModule.career),
@@ -62,7 +68,11 @@ Future<void> showQuickAdd(BuildContext context, int branchIndex) {
                   borderRadius: BorderRadius.circular(Radii.md),
                   onTap: () {
                     Navigator.pop(sheet);
-                    openEditor(context, a.type, initial: a.initial);
+                    if (a.route != null) {
+                      context.push(a.route!);
+                    } else {
+                      openEditor(context, a.type, initial: a.initial);
+                    }
                   },
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Container(

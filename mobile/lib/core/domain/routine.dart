@@ -150,7 +150,7 @@ Future<void> _reconcileOffDay(LocalStore store, DateTime date, List<Json> templa
   final iso = AppTime.isoDate(date);
   final hasShift = shifts.any((s) => s['shiftDate'] == iso && RoutinePlanner.isActiveShift(s));
   final offTemplate = RoutinePlanner.resolve(templates, null);
-  final existing = events.where((e) => e['routineShiftId'] == null && e['routineItemId'] != null && e['routineDate'] == iso).toList();
+  final existing = events.where((e) => e['routineShiftId'] == null && e['routineItemId'] != null && e['linkedEntityType'] == null && e['routineDate'] == iso).toList();
   final desired = hasShift || offTemplate == null ? const <PlannedBlock>[] : RoutinePlanner.generate(offTemplate, items, null, date);
   await _apply(store, existing, desired, null, date, offTemplate);
 }

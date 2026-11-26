@@ -66,6 +66,24 @@ public class SafeToSpendTests
         SafeToSpend.Compute(payday, today, Ist, tx, Recurring, Subscriptions, Emis, Investments, Goals, Contributions);
 
     [Fact]
+    public void Invest360_sip_instalments_of_the_cycle_stay_reserved_and_purchases_are_not_spending()
+    {
+        var tx = Transactions();
+        tx.Add(new Transaction { TransactionType = TransactionType.Investment, AmountMinor = -400_000, OccurredAtUtc = U("2026-03-05T06:30:00Z"), Status = TransactionStatus.Cleared });
+        var plans = new[]
+        {
+            new SipPlan { AmountMinor = 400_000, Frequency = SipFrequency.Monthly, DayOfMonth = 5, StartDate = new(2025, 3, 5), StepUpBps = 1000, Status = SipStatus.Active }, // stepped up once: 440,000
+            new SipPlan { AmountMinor = 100_000, Frequency = SipFrequency.Weekly, StartDate = new(2026, 3, 2), Status = SipStatus.Active }, // 2, 9, 16, 23, 30 March
+            new SipPlan { AmountMinor = 999_999, Frequency = SipFrequency.Monthly, DayOfMonth = 10, StartDate = new(2026, 1, 1), Status = SipStatus.Paused },
+        };
+        var baseline = Run(new(2026, 3, 11), Transactions());
+        var r = SafeToSpend.Compute(1, new(2026, 3, 11), Ist, tx, Recurring, Subscriptions, Emis, Investments, Goals, Contributions, plans);
+        Assert.Equal(baseline.SpentMinor, r.SpentMinor); // the SIP debit is an investment movement, not spending
+        Assert.Equal(baseline.CommittedMinor + 440_000 + 5 * 100_000, r.CommittedMinor);
+        Assert.Equal(6, r.Upcoming.Count(i => i.Kind == "sip" && i.Name == "SIP instalment"));
+    }
+
+    [Fact]
     public void Mid_cycle()
     {
         var r = Run(new(2026, 3, 11), Transactions());

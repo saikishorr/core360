@@ -20,9 +20,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
     private static readonly Dictionary<string, int> LongText = new()
     {
         ["Content"] = 200_000,
+        ["Results"] = 20_000,
+        ["Cues"] = 2_000,
         ["Description"] = 20_000,
         ["JobDescription"] = 20_000,
         ["Notes"] = 20_000,
+        ["Strategy"] = 20_000,
+        ["Rationale"] = 20_000,
         ["PreparationNotes"] = 20_000,
         ["Questions"] = 20_000,
         ["Feedback"] = 20_000,
@@ -74,6 +78,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         ["RollbackInstructions"] = 20_000,
         ["BreakingChanges"] = 4_000,
         ["KnownIssues"] = 4_000,
+        ["Thesis"] = 20_000,
+        ["SupportingData"] = 20_000,
+        ["ExpectedDevelopments"] = 20_000,
+        ["Risks"] = 20_000,
+        ["ValuationAssumptions"] = 20_000,
+        ["ReconsiderIf"] = 20_000,
+        ["ReviewNotes"] = 20_000,
     };
 
     /// <summary>Evaluated per query, so every query is automatically scoped to the signed-in user.</summary>
@@ -221,6 +232,23 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<SavingsContribution, SavingsGoal>(b, x => x.SavingsGoalId);
         Fk<SavingsContribution, Transaction>(b, x => x.TransactionId);
         Fk<Investment, FinancialAccount>(b, x => x.AccountId);
+        Fk<InvestmentAccount, FinancialAccount>(b, x => x.CashAccountId);
+        Fk<PricePoint, Instrument>(b, x => x.InstrumentId);
+        Fk<WatchlistItem, Watchlist>(b, x => x.WatchlistId);
+        Fk<WatchlistItem, Instrument>(b, x => x.InstrumentId);
+        Fk<PriceAlert, Instrument>(b, x => x.InstrumentId);
+        Fk<ResearchNote, Instrument>(b, x => x.InstrumentId);
+        Fk<ResearchNoteRevision, ResearchNote>(b, x => x.ResearchNoteId);
+        Fk<PaperTrade, PaperPortfolio>(b, x => x.PaperPortfolioId);
+        Fk<PaperTrade, Instrument>(b, x => x.InstrumentId);
+        Fk<SipPlan, InvestmentAccount>(b, x => x.InvestmentAccountId);
+        Fk<SipPlan, Instrument>(b, x => x.InstrumentId);
+        Fk<SipPlan, FinancialAccount>(b, x => x.CashAccountId);
+        Fk<SipPlan, SavingsGoal>(b, x => x.SavingsGoalId);
+        Fk<InvestmentTransaction, InvestmentAccount>(b, x => x.InvestmentAccountId);
+        Fk<InvestmentTransaction, Instrument>(b, x => x.InstrumentId);
+        Fk<InvestmentTransaction, FinancialAccount>(b, x => x.CashAccountId);
+        Fk<InvestmentTransaction, SipPlan>(b, x => x.SipPlanId);
         Fk<Loan, FinancialAccount>(b, x => x.AccountId);
         Fk<LoanPayment, Loan>(b, x => x.LoanId);
         Fk<LoanPayment, Transaction>(b, x => x.TransactionId);
@@ -316,6 +344,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         Fk<SnippetRevision, CodeSnippet>(b, x => x.SnippetId);
         Fk<SnippetRevision, SnippetFile>(b, x => x.SnippetFileId);
 
+        Fk<ExerciseDefinition, ExerciseDefinition>(b, x => x.HarderVariationId);
+        Fk<RoutineStep, WorkoutRoutine>(b, x => x.WorkoutRoutineId);
+        Fk<RoutineStep, ExerciseDefinition>(b, x => x.ExerciseId);
+        Fk<WorkoutSession, WorkoutRoutine>(b, x => x.WorkoutRoutineId);
+        Fk<WorkoutScheduleSlot, WorkoutRoutine>(b, x => x.WorkoutRoutineId);
+        Fk<MealPlanDay, MealPlan>(b, x => x.MealPlanId);
+        Fk<MealSlot, MealPlanDay>(b, x => x.MealPlanDayId);
+        Fk<MealSlotItem, MealSlot>(b, x => x.MealSlotId);
+        Fk<MealSlotItem, FoodItem>(b, x => x.FoodItemId);
+
         // Query-shaped indexes.
         b.Entity<Transaction>().HasIndex(t => new { t.UserId, t.OccurredAtUtc });
         b.Entity<Transaction>().HasIndex(t => new { t.UserId, t.SourceType, t.SourceId }).IsUnique().HasFilter("\"SourceId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
@@ -328,6 +366,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         b.Entity<EnergyCheckIn>().HasIndex(x => new { x.UserId, x.AtUtc });
         b.Entity<RoutineLog>().HasIndex(x => new { x.UserId, x.Date });
         b.Entity<DayCloseOut>().HasIndex(x => new { x.UserId, x.Date });
+        b.Entity<WorkoutSession>().HasIndex(x => new { x.UserId, x.Date });
+        b.Entity<WorkoutSession>().HasIndex(x => new { x.UserId, x.WorkoutRoutineId, x.StartedAtUtc });
+        b.Entity<RoutineStep>().HasIndex(x => new { x.WorkoutRoutineId, x.SortOrder });
+        b.Entity<MealSlotItem>().HasIndex(x => new { x.MealSlotId, x.SortOrder });
         b.Entity<Deployment>().HasIndex(x => new { x.UserId, x.ProjectId, x.ScheduledAtUtc });
         b.Entity<DevTimeEntry>().HasIndex(x => new { x.UserId, x.StartedAtUtc });
         b.Entity<DevTimeEntry>().HasIndex(x => new { x.UserId, x.State });
@@ -335,6 +377,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         b.Entity<MonitorResult>().HasIndex(x => new { x.EndpointId, x.CheckedAtUtc });
         b.Entity<MonitorIncident>().HasIndex(x => new { x.EndpointId, x.ResolvedAtUtc });
         b.Entity<Invoice>().HasIndex(x => new { x.UserId, x.Number });
+        b.Entity<InvestmentTransaction>().HasIndex(x => new { x.UserId, x.InvestmentAccountId, x.InstrumentId, x.TradeDate });
+        b.Entity<InvestmentTransaction>().HasIndex(x => new { x.UserId, x.ExternalRef });
+        b.Entity<PricePoint>().HasIndex(x => new { x.UserId, x.InstrumentId, x.PriceDate });
+        b.Entity<PriceAlert>().HasIndex(x => new { x.UserId, x.InstrumentId });
+        b.Entity<ResearchNote>().HasIndex(x => new { x.UserId, x.InstrumentId });
+        b.Entity<ResearchNoteRevision>().HasIndex(x => new { x.ResearchNoteId, x.CapturedAtUtc });
+        b.Entity<PaperTrade>().HasIndex(x => new { x.UserId, x.PaperPortfolioId, x.TradeDate });
+        b.Entity<Instrument>().HasIndex(x => new { x.UserId, x.Isin });
+        b.Entity<Instrument>().HasIndex(x => new { x.UserId, x.SchemeCode });
         b.Entity<Quotation>().HasIndex(x => new { x.UserId, x.Number });
         b.Entity<DevIssue>().HasIndex(x => new { x.UserId, x.ProjectId, x.Status });
         b.Entity<TaskItem>().HasIndex(t => new { t.UserId, t.ProjectId, t.DevStage });

@@ -1,6 +1,6 @@
 # Core360 – Database Schema
 
-* **Server:** PostgreSQL (tested with 17/18). Migrations: `backend/src/Core360.Infrastructure/Persistence/Migrations`. Generated idempotent SQL: [`docs/sql/initial_schema.sql`](docs/sql/initial_schema.sql) – **92 tables (+ `__ef_migrations_history`)**. Migrations: `InitialSchema`, `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts`, `PlanningAndForecast`, `Commitments`, `RevisionEngine`, `SafeToSpend`, `DevDeskFoundation`, `ReleaseManagement`, `Deployments`, `DevTimeTracking`, `ApiWorkspace`, `DatabaseDocs`, `Infrastructure`, `Monitoring`, `Freelance`, `ProjectFinance`, `Portfolio`.
+* **Server:** PostgreSQL (tested with 17/18). Migrations: `backend/src/Core360.Infrastructure/Persistence/Migrations`. Generated idempotent SQL: [`docs/sql/initial_schema.sql`](docs/sql/initial_schema.sql) – **117 tables (+ `__ef_migrations_history`)**. Migrations: `InitialSchema`, `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts`, `PlanningAndForecast`, `Commitments`, `RevisionEngine`, `SafeToSpend`, `DevDeskFoundation`, `ReleaseManagement`, `Deployments`, `DevTimeTracking`, `ApiWorkspace`, `DatabaseDocs`, `Infrastructure`, `Monitoring`, `Freelance`, `ProjectFinance`, `Portfolio`, `Invest360Foundation`, `InvestWatchlistsAndAlerts`, `InvestResearchJournal`, `InvestPaperPortfolio`, `HomeFitnessAndDiet`.
 * **Device:** SQLite (Drift) encrypted with SQLite3MultipleCiphers – generic `records` table + `outbox` + `key_values` (see below).
 
 ## Conventions (all user-owned tables)
@@ -123,22 +123,50 @@ erDiagram
 | `routine_templates` | `Name`, `AppliesTo` (ShiftDay/OffDay), `ShiftTemplateId?` (FK), `IsActive`, `MinSleepMinutes`, `RecoveryBufferMinutes`. |
 | `routine_items` | `RoutineTemplateId` (FK), `Title`, `Kind` (Sleep/Meal/Study/Workout/Custom), `Anchor` (ShiftStart/ShiftEnd/DayStart), `OffsetMinutes`, `DurationMinutes`, `ReminderMinutesBefore`, `SortOrder`, `IsActive`. |
 | `routine_logs` | `Date` (routine date), `CalendarEventId`, `RoutineItemId` (plain ids – blocks may be regenerated), `Kind`, `Title`, `Status` (Done/Partial/Skipped), `PlannedMinutes`, `ActualMinutes`, `PlannedStartUtc`. Index `(UserId, Date)`. |
-| `day_close_outs` | `Date` (one per day, validated), `WorkShiftId`, `CompletedAtUtc`, `ExpensesLogged`, `DraftsConfirmed`. |
+| `day_close_outs` | `Date` (one per day, validated), `WorkShiftId`, `CompletedAtUtc`, `ExpensesLogged`, `DraftsConfirmed`, `WorkoutStatus?` (Done/Partial/Skipped), `AteToPlan?` (Yes/Mostly/No). |
 | `energy_check_ins` | `AtUtc`, `Level` 1–5, `Context`, `WorkShiftId`, `Note`. Index `(UserId, AtUtc)`. |
-| `planning_profiles` | One live row per user (validated): `SleepTargetMinutes` (default 480), `CommuteMinutes?`, `PaydayDayOfMonth?` (1–31, clamped to the month's last day). |
+| `planning_profiles` | One live row per user (validated): `SleepTargetMinutes` (default 480), `CommuteMinutes?`, `PaydayDayOfMonth?` (1–31, clamped to the month's last day). Diet setup: `Sex?`, `BirthYear?`, `HeightCm?` (120–230), `ActivityLevel?` (Sedentary/Light/Moderate/Active = 1.2/1.375/1.55/1.725), `CalorieSurplusKcal` (250–500, default 400), `CalorieAdjustmentKcal` (approved feedback, ±500), `ProteinPerKg` (1.6–2.2, default 1.8), `FatPercent` (25–30), `GainRateMin/MaxGramsPerWeek` (250/500), `DeloadUntil?`, `FitnessSafetyAcknowledgedAtUtc?`. |
 | `commitments` | `Name`, `Kind`, `WeeklyMinutes`, `IsActive`, `GoalId?` (FK), `RoadmapId?`/`SkillId?`/`ProjectId?` (plain ids, validated – commitments are registered before CareerOS so children can reference them), `SortOrder`. `study_sessions`, `routine_items` and `task_items` have `CommitmentId?` (FK). |
 | `notes` | `Kind` (note/journal), Markdown `Content`, `Category`, `Tags`, `IsFavorite`, `EntryDate`, `Mood`. |
+
+### LifeOS – home fitness and weight-gain diet (migration `HomeFitnessAndDiet`)
+
+Body weight stays in `health_records` (`Metric = Weight`, kg); sessions and ticked foods are also written there (`Workout` minutes, `Meal` kcal) so health history, reviews and the weight-goal card keep working. Equipment loads are **integer grams**. Calorie and nutrition values are estimates.
+
+| Table | Notes |
+|---|---|
+| `equipment_items` | `Name`, `Type` (Dumbbell/Kettlebell/Band/Mat/Bench/PullUpBar/Other), `LoadGrams?` (per item, required for dumbbells/kettlebells), `Quantity` (1–50), `IsBuiltIn`, `Notes`. A mat and body weight are always available. |
+| `exercise_definitions` | `Name`, `Kind` (Timed/Reps), `MuscleGroups`, `RequiredEquipment` (comma-separated types), `DefaultDurationSeconds?` / `RepMin?`–`RepMax?`, `Met` (1–20), `Cues` (≤ 5 lines, 2 000), `IsPerSide`, `IllustrationKey`, `DefaultLoadCount?` × `DefaultLoadGrams?`, `HarderVariationId?` (FK → exercise_definitions, the variation ladder), `IsBuiltIn`. |
+| `workout_routines` | `Name`, `Goal` (Conditioning/Strength/Hypertrophy/Mobility), `GetReadySeconds` (default 10), `RestBetweenExercisesSeconds` (15), `RestBetweenSetsSeconds` (75), `Rounds` (1–10), `Tags`, `IsBuiltIn` (read-only except approved step progression). Rests 0–600 s. |
+| `routine_steps` | `WorkoutRoutineId` (FK), `ExerciseId` (FK), `SortOrder`, `Sets` (1–10), `DurationSeconds?` (> 0, timed) or `RepMin?`/`RepMax?` (reps), `LoadCount?` × `LoadGrams?`, `RestSecondsOverride?` (0–600, between sets), `IsPerSide`, `SlowTempo`. Index `(WorkoutRoutineId, SortOrder)`. |
+| `workout_sessions` | `WorkoutRoutineId?` (FK), `RoutineName`, `Date`, `StartedAtUtc`/`EndedAtUtc` (≤ 6 h), `Status` (Completed/Partial/Abandoned), `ActiveSeconds`, `Rpe?` (1–10), `EstimatedKcal`, `BodyWeightKg?`, `Results` (JSON array per step: `stepId`, `exerciseId`, `name`, `actualSeconds`, `reps[]`, `loadCount`, `loadGrams`, `skipped`; 20 000), `HealthRecordId?` (plain id = UUIDv5 `core360:fitness:session-log:{id}`, not an FK so the log may sync after the session). Indexes `(UserId, Date)`, `(UserId, WorkoutRoutineId, StartedAtUtc)`. |
+| `workout_schedule_slots` | Weekly template: `DayOfWeek` (Weekday), `WeekParity` (0 every week, 1 week A, 2 week B – weeks counted from Monday 2024-01-01), `Kind` (Strength/Conditioning/Walk), `WorkoutRoutineId?` (FK, required unless Walk), `IsOptional`, `DurationMinutes?` (walks), `IsActive`, `SortOrder`. Conditioning at most twice a week (validated). |
+| `food_items` | `Name`, `ServingDescription`, `ServingSize` + `ServingUnit` (g/ml), `Kcal`, `ProteinG`, `CarbsG`, `FatG` (per serving, numeric), `DietClass` (Veg/Egg/NonVeg), `IsScalable` (portion follows the target), `Category` (grocery section), `IsBuiltIn`. |
+| `meal_plans` → `meal_plan_days` → `meal_slots` → `meal_slot_items` | Plan (`Name`, `IsActive`, `IsBuiltIn`); one day per weekday (unique, validated against diet rules); slots (`Name`, `Kind`, `Anchor` Wake/SleepStart/WorkoutStart/WorkoutEnd/ShiftStart/ShiftEnd/DayStart, `OffsetMinutes` ±1440, `DurationMinutes` 5–240, `ReminderEnabled`, `SortOrder`); items (`FoodItemId` FK, `Servings` 0.25–20). Index `(MealSlotId, SortOrder)`. |
+| `diet_rules` | `DayOfWeek`, `ForbiddenClasses` (e.g. `nonVeg`), `TreatEggAsNonVeg` (default on), `IsActive`. One active rule per weekday. Seeded: Saturday → no non-veg (and eggs). |
+
+Generated planner blocks are ordinary `events` rows: `RoutineKind` Workout/Meal, `RoutineItemId` = the schedule slot or meal slot (not an FK), `LinkedEntityType` = `WorkoutRoutine` (with the routine id) / `WorkoutScheduleSlot` (walks) / `MealSlot`, `RoutineDate`, deterministic ids `core360:fitness:{workout|meal}:{date}:{slotId}`, `IsUserEdited` respected.
 
 ### FinTrack
 | Table | Key columns / rules |
 |---|---|
 | `financial_accounts` | `AccountType`, `Currency`, `OpeningBalanceMinor`, `OpeningDate`, `AccountNumberLast4` (only last 4 digits), `CreditLimitMinor`, `IncludeInNetWorth`. **Balances are derived**, never stored. |
 | `financial_categories` | `Kind` (Income/Expense), one level of `ParentCategoryId`. 20 editable defaults are seeded per user. |
-| `transactions` | `TransactionType` (Income/Expense/**Transfer**/Adjustment), `Status` (Cleared/Pending/Expected), `AmountMinor`, `AccountId`, `ToAccountId`, `CategoryId`, `OccurredAtUtc`, `Merchant`, `PaymentMethod`, `Tags`, `RecurringTransactionId`, `SourceType`/`SourceId` (unique when set → no duplicate generated income). Index `(UserId, OccurredAtUtc)`. |
+| `transactions` | `TransactionType` (Income/Expense/**Transfer**/Adjustment/**Investment** – signed Invest360 cash movement, never income or expense), `Status` (Cleared/Pending/Expected), `AmountMinor`, `AccountId`, `ToAccountId`, `CategoryId`, `OccurredAtUtc`, `Merchant`, `PaymentMethod`, `Tags`, `RecurringTransactionId`, `SourceType`/`SourceId` (unique when set → no duplicate generated income). Index `(UserId, OccurredAtUtc)`. |
 | `recurring_transactions` | Templates with `Frequency`, `Interval`, `NextDueDate`, `AutoPost`. Postings use deterministic ids. |
 | `budgets` | `CategoryId?` (null = overall), `LimitMinor`, `Month?` (null = every month), `AlertThresholdPercent`. |
 | `savings_goals`, `savings_contributions` | Target/date; contributions ± with optional transaction link. |
-| `investments` | `InvestedAmountMinor`, `CurrentValueMinor` (manual valuation), `Units`, `InterestRateBps`, `SipAmountMinor`, maturity. |
+| `investments` | "Other investments" (FDs, gold, PPF…): `InvestedAmountMinor`, `CurrentValueMinor` (manual valuation), `Units`, `InterestRateBps`, `SipAmountMinor`, maturity. |
+| `investment_profiles` | One per user: `RiskTolerance`, `HorizonMonths`, `MaxPositionBps`, `MaxSectorBps`, `EmergencyFundMonths`, `PreferredSectors`. |
+| `investment_accounts` | Broker / platform / folio: `Platform`, `Kind`, `CashAccountId?` → financial_accounts, `ReferenceLast4`. |
+| `instruments` | `AssetClass`, `Exchange`, `Symbol`, `Isin` (check digit validated), `Sector`, `Industry`, `MarketCap`, fund fields (`Amc`, `SchemeCode`, `FundPlan`, `FundOption`, `FundCategory`, `ExpenseRatioBps`, `ExitLoad`), `Benchmark`. Indexes `(UserId, Isin)`, `(UserId, SchemeCode)`. |
+| `investment_transactions` | Single source of truth for holdings: `InvestmentAccountId`, `InstrumentId`, `TxType` (Buy/Sell/Dividend/Split/Bonus), `TradeDate`, `QuantityE4`, `PriceE4?`, `AmountMinor`, `ChargesMinor`, `RatioNew`/`RatioOld`, `CashAccountId?`, `SipPlanId?`, `ExternalRef` (duplicate-import guard), `Source`, `Purpose`. Indexes `(UserId, InvestmentAccountId, InstrumentId, TradeDate)`, `(UserId, ExternalRef)`. Holdings, FIFO cost and gains are **derived**, never stored. |
+| `price_points` | Quotes, history and NAV history: `InstrumentId`, `PriceDate` (market date), `PriceE4`, `Basis` (RealTime/Delayed/EndOfDay/Nav/Manual), `Source`, `RetrievedAtUtc`. Index `(UserId, InstrumentId, PriceDate)`. |
+| `watchlists`, `watchlist_items` | Followed instruments with `AddedOn`, optional `AddedPriceE4`, `Note`. |
+| `price_alerts` | `InstrumentId`, `Kind`, `ThresholdE4` / `RangeLowE4`+`RangeHighE4` / `MoveBps`, `IsActive`. No trigger state is stored: crossings are evaluated from price points (index `(UserId, InstrumentId)`). |
+| `research_notes`, `research_note_revisions` | Journal entries (thesis, data, risks, assumptions, horizon, reconsider-if, decision, price snapshot, review dates, outcome) and previous versions of the thesis fields (`ResearchNoteId`, `CapturedAtUtc`). |
+| `paper_portfolios`, `paper_trades` | Notional practice portfolios (starting cash, start date, strategy, closed) and their trades (side, date, units, entry price, charges, recorded-price date, rationale). Not linked to FinTrack or the real portfolio. |
+| `sip_plans` | `AmountMinor`, `Frequency`, `DayOfMonth`, `StartDate`, `EndDate?`, `Status`, `StepUpBps`, `CashAccountId?`, `SavingsGoalId?`. |
 | `loans`, `loan_payments` | `Direction` (Borrowed/Lent), `PrincipalMinor`, `InterestRateBps`, `TenureMonths`, `EmiAmountMinor`, `EmiDayOfMonth`; payments split principal/interest. Outstanding = principal − paid principal. |
 | `subscriptions` | `AmountMinor`, `BillingCycle`, `NextRenewalDate`, `Status`, `ReminderDaysBefore`, `Kind` (Subscription/Recharge/Bill, existing rows `Subscription`), `ValidityDays?`, `LastPaidOn?` (recharges: next due = last + validity). |
 | `transaction_drafts` | Parsed payment notifications awaiting confirmation: `Status`, `Direction`, `Kind`, `AmountMinor`, `Currency`, `Merchant`, `OccurredAtUtc`, `SourceApp`, `DedupeKey`, `TransactionId`. Never part of balances. Index `(UserId, Status, OccurredAtUtc)`. |
@@ -188,11 +216,11 @@ erDiagram
 
 | Table | Columns |
 |---|---|
-| `records` | PK `(entityType, id)`, `data` (JSON in server format), `version` (last server-acknowledged, 0 = never synced), `isDeleted`, `dirty`, `sortKey`, `searchText`, `parentId`, `updatedAtMs`. Indexes `(entityType, isDeleted, sortKey)`, `(dirty)`. |
+| `records` | PK `(entityType, id)`, `data` (JSON in server format), `version` (last server-acknowledged, 0 = never synced), `isDeleted`, `dirty`, `sortKey`, `searchText`, `parentId`, `updatedAtMs`. Indexes `(entityType, isDeleted, sortKey)`, `(dirty)`, `(entityType, parentId)` (schema v2). |
 | `outbox` | `seq`, `mutationId`, `entityType`, `entityId`, `operation`, `baseVersion`, `payload`, `status` (pending/rejected/conflict), `lastError`, `serverPayload`, `serverVersion`, `attempts`. |
 | `key_values` | Sync cursor, session, settings, dashboard layout, search history, dismissed insights, signal settings (`signals.settings`), payday checklist. |
 
-The new entities need no new Drift tables (they live in `records`). `SignalDay` and `TransactionDraft` are **device-only** by default: `LocalStore.deviceOnly` writes them without outbox entries until the user enables "Sync signal data", which queues the existing rows.
+The new entities need no new Drift tables (they live in `records`). **Schema version 2** (home fitness) adds the index `idx_records_type_parent (entityType, parentId)` for routine-step and meal-plan child lookups; the upgrade only creates the index and keeps every row (tested v1 → v2). Built-in rows keep a local tombstone when deleted so re-seeding never brings them back; the player's running state is `workout.player` and cue settings `workout.cues` in `key_values`. `SignalDay` and `TransactionDraft` are **device-only** by default: `LocalStore.deviceOnly` writes them without outbox entries until the user enables "Sync signal data", which queues the existing rows.
 
 **Android-side store (Kotlin, `SharedPreferences` `core360_signals`, app-private, excluded from backups):** signal settings, the plan pushed by the app (sleep/study/shift windows), the streaming carry state (screen on/off, current foreground app, step-counter baseline), daily aggregates (pruned after 60 days), per-hour notification counts (`notif:{date}`), parsed payment drafts (kept 2 days for de-duplication) and the workplace geofence centre. Raw usage events and notification text are never stored.
 

@@ -84,6 +84,11 @@
         style="@style/WidgetLine"
         android:visibility="gone" />
 
+    <TextView
+        android:id="@+id/today_workout"
+        style="@style/WidgetLine"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

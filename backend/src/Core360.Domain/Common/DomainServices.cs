@@ -81,7 +81,7 @@ public static class BalanceCalculator
         {
             TransactionType.Income when tx.AccountId == accountId => tx.AmountMinor,
             TransactionType.Expense when tx.AccountId == accountId => -tx.AmountMinor,
-            TransactionType.Adjustment when tx.AccountId == accountId => tx.AmountMinor,
+            TransactionType.Adjustment or TransactionType.Investment when tx.AccountId == accountId => tx.AmountMinor,
             TransactionType.Transfer when tx.AccountId == accountId => -tx.AmountMinor,
             TransactionType.Transfer when tx.ToAccountId == accountId => tx.AmountMinor,
             _ => 0,

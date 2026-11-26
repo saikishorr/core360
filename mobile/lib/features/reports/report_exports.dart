@@ -27,6 +27,7 @@ List<(String, String, String)> reviewRows(PersonalReview r, DataSnapshot s) {
     ('Productivity', 'Overtime', DateFmt.duration(r.overtimeMinutes)),
     ('Productivity', 'Goals completed', '${r.goalsCompleted}'),
     ('Productivity', 'Milestones completed', '${r.milestonesCompleted}'),
+    if (r.fitness case final f?) ...[for (final (label, value) in f.rows()) ('Fitness & diet', label, value)],
     ('Career', 'Learning time', DateFmt.duration(r.learningMinutes)),
     ('Career', 'Applications sent', '${r.applicationsSent}'),
     ('Career', 'Reached interview', '${r.interviewsReached}'),
@@ -38,6 +39,11 @@ List<(String, String, String)> reviewRows(PersonalReview r, DataSnapshot s) {
     ('Finance', 'Net savings', MoneyFmt.format(r.income - r.expense)),
     ('Finance', 'Savings rate', '${(r.savingsRate * 100).round()}%'),
     for (final e in top) ('Spending by category', categories[e.key]?.str('name') ?? 'Uncategorised', MoneyFmt.format(e.value)),
+    if (r.invest case final inv?) ...[
+      for (final (label, value) in inv.rows()) ('Investments', label, value),
+      for (final d in inv.decisions) ('Investments', 'Decision', d),
+      for (final a in inv.alertsTriggered) ('Investments', 'Price alert', a),
+    ],
   ];
 }
 
@@ -81,8 +87,42 @@ Uint8List buildExcel(PersonalReview r, DataSnapshot s) {
       IntCellValue(b.integer('alertThresholdPercent', 80)),
     ]);
   }
+  // Home fitness and diet: one sheet per entity type, every field.
+  for (final type in fitnessExportTypes) {
+    final rows = s[type];
+    if (rows.isEmpty) continue;
+    final cols = exportColumns(rows);
+    final sheet = book[type.label.length > 30 ? type.label.substring(0, 30) : type.label];
+    sheet.appendRow(cols.map(TextCellValue.new).toList());
+    for (final r in rows) {
+      sheet.appendRow([for (final c in cols) TextCellValue(r[c] == null ? '' : '${r[c]}')]);
+    }
+  }
   book.delete('Sheet1');
   return Uint8List.fromList(book.encode()!);
+}
+
+/// The home fitness and diet entity types included in the Excel and CSV exports.
+const fitnessExportTypes = [
+  EntityType.equipmentItem, EntityType.exerciseDefinition, EntityType.workoutRoutine, EntityType.routineStep, EntityType.workoutSession,
+  EntityType.workoutScheduleSlot, EntityType.foodItem, EntityType.mealPlan, EntityType.mealPlanDay, EntityType.mealSlot, EntityType.mealSlotItem, EntityType.dietRule,
+];
+
+/// Columns of a record set: id first, then every other field in a stable order (sync bookkeeping left out).
+List<String> exportColumns(Iterable<Map<String, dynamic>> rows) {
+  final keys = <String>{for (final r in rows) ...r.keys}..removeAll(const {'id', 'userId', 'version', 'isDeleted', 'deletedAtUtc'});
+  return ['id', ...keys.toList()..sort()];
+}
+
+/// One CSV with every fitness and diet record (type column + all fields).
+String fitnessCsv(DataSnapshot s) {
+  String q(Object? v) => v == null ? '' : '"${'$v'.replaceAll('"', '""')}"';
+  final all = [for (final t in fitnessExportTypes) for (final r in s[t]) (t, r)];
+  final cols = exportColumns(all.map((e) => e.$2));
+  return [
+    ['type', ...cols].join(','),
+    for (final (t, r) in all) [t.typeName, for (final c in cols) q(r[c])].join(','),
+  ].join('\n');
 }
 
 /// One-page-or-more PDF of the personal review.

@@ -1,6 +1,54 @@
 # Core360 – Development Progress
 
-Last updated: 2026-11-25. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-11-26. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+## Home workout player, weight-gain program and home diet (2026-11-26) ✅ (🟡 device) – released with Invest360 phase 1 as app version 0.6.0+10
+
+| Check | Result |
+|---|---|
+| Scope | Equipment inventory, exercise library, timed player (wall clock, cues, restore), routine builder, "Burn 100 Calories" + Full Body A/B, weekly A/B template in shift-free windows, progressive overload + deload (approval only), diet target with explained inputs, Indian home-food plan with a vegetarian Saturday, today's plate, grocery list → FinTrack draft, weight-gain feedback, dashboard/planner/close-out/reviews/notifications/widget/exports/starter import |
+| Entities | 12 new (100 → 112): `EquipmentItem`, `ExerciseDefinition`, `WorkoutRoutine`, `RoutineStep`, `WorkoutSession`, `WorkoutScheduleSlot`, `FoodItem`, `MealPlan`, `MealPlanDay`, `MealSlot`, `MealSlotItem`, `DietRule`; `PlanningProfile` (diet setup) and `DayCloseOut` (workout/ate-to-plan) extended; workouts and meals still log to `HealthRecord`, blocks are `CalendarEvent` routine blocks |
+| Backend | Build 0 errors; **215 unit + 73 integration passed** (baseline 200 + 69; new `FitnessTests` = the 7 shared vectors + planner/ids/capacity, `FitnessApiTests` = validation, Saturday rule, conditioning cap, shift-moves-workout, session log + sync order) |
+| Flutter | Analysis clean; **265 tests passed** (baseline 236; new `fitness_test.dart` 23, `fitness_ui_test.dart` 6 incl. light/dark accessibility of 14 screens and player restore-after-kill) |
+| Kotlin | **27 passed** (24 + 3 `WorkoutCuesTest`) |
+| Database | Migration `HomeFitnessAndDiet` (additive, defaults for existing profiles) applied to local PostgreSQL 18 on API start, 0 errors; `docs/sql/initial_schema.sql` regenerated (117 tables); device schema v2 (index only, v1 → v2 upgrade tested) |
+| Not verified | On a phone: TTS voice/language, beeps and vibration, keep-screen-on, the ongoing countdown notification and background cue alerts (inexact alarms – may arrive late while the app is frozen), drag-to-reorder ergonomics, home-widget line rendering |
+
+Decisions (spec unclear): see `CHANGELOG.md` 0.6.0 and the final report – integer grams for loads, enum values in camelCase (`pullUpBar`, `nonVeg`), generic `records` table instead of new Drift tables, `HealthRecordId` as a plain id, birth year instead of age, base plan ≈ 3,300 kcal scaled to the target, workout placement nearest wake + 7 h, water target 2.5 l (+500 ml on workout days).
+
+## Invest360 phase 1 – portfolio foundation (2026-11-26)
+
+| Check | Result |
+|---|---|
+| Scope | Investment accounts, instruments, buy/sell/dividend/split/bonus, FIFO P&L, XIRR, allocation & exposure alerts, SIPs + calculator, AMFI NAV sync, FinTrack cash mirror / net worth / safe-to-spend. Details: `PROGRESS_INVEST360.md` |
+| Backend | Build 0 errors; 184 unit + 64 integration passed (baseline 156 + 58); live AMFI test passed with `CORE360_NET_TESTS=1` |
+| Flutter | Analysis clean; 200 tests passed (186 + 14) |
+| Database | Migration `Invest360Foundation` (additive, 6 tables) applied to local PostgreSQL 18; smoke run with a live AMFI refresh, 0 server errors; SQL script regenerated |
+| Audit | `docs/invest360/` – evidence-based safety score 53/100 (not ready for financial decision-making: research/IPO/integrations not built, no device testing) |
+| Not verified | On-device screens; backup/restore of the new tables; performance |
+| Phase 2 step (same day) | CSV/xlsx trade import with duplicate detection and holdings reconciliation (device); Flutter 208 tests passed, analyze clean |
+| Watchlists & alerts (same day) | Watchlists, price alerts (crossing rule shared server/device), SIP reminders; migration `InvestWatchlistsAndAlerts` applied; backend 191 + 65, Flutter 215 passed |
+| Bug fix | Device reminders for monitoring, infrastructure, deployments and energy/forecast were never scheduled (records not loaded by the notification service) – fixed with a regression test |
+| Hardening (same day) | Editor over-sell check, price retention, SIP dates in the calendar, monthly review reminder, a11y tests for all Invest360 screens (fixed FinTrack accent contrast); backend 192 + 66, Flutter 220 passed |
+| Research journal (same day) | Thesis entries with version history, then-vs-now and review reminders; migration `InvestResearchJournal` applied; backend 194 + 67, Flutter 224 passed |
+| Periodic review (same day) | Investments section in day/week/month/quarter/year reviews and exports; Flutter 226 passed |
+| Value history (same day) | Month-end values, returns and drawdown derived from recorded trades and prices (no migration); backend 198 + 68, Flutter 231 passed |
+| Paper portfolio (same day) | Notional practice portfolios with fixed entry prices and no backdating; migration `InvestPaperPortfolio` applied; backend 200 + 69, Flutter 236 passed |
+| Note | One synthetic smoke-test user (`smoke…@example.com`) remains in the local dev database |
+
+## Android sensitive-access audit (2026-11-25)
+
+| Check | Result |
+|---|---|
+| Audit report | [Permission inventory, regression matrix, findings, device steps and recommendations](docs/audits/android-sensitive-access-2026-11-25.md) |
+| Provisional privacy-readiness score | 4/10 under the report's explicit rubric; privacy sign-off withheld |
+| Production behavior | Unchanged; only audit docs and synthetic regression tests added |
+| Backend | Build passed (2 existing xUnit analyzer warnings); 156 unit + 58 integration tests passed |
+| Flutter | Analysis clean; 186 tests passed (178 existing + 8 audit tests) |
+| Kotlin / APK | 24 tests passed (20 existing + 4 audit tests); debug APK built; merged manifest regenerated (0.5.0+9, min 24, target 36) |
+| Android device testing | Not Run: adb has no devices; AVD hypervisor driver missing; software emulation not attempted |
+| Main findings | Pending uploads survive sync opt-out; native signals survive sign-out; usage can backfill consent gaps; disclosure/retention/export defects; no production fixes applied |
+| Evidence | Sanitized logs, manifest merger inventory, JUnit summary and APK hash in docs/audits/evidence |
 
 ## Verification log – DevDesk phases 2–5 (2026-11-25)
 
@@ -143,6 +191,8 @@ Navigation (Dev tab), DevDesk dashboard, project workspace on the existing proje
 7. Energy/close-out notifications: enable the opt-in categories; tapping a prompt opens the check-in / close-out screen (also from a cold start).
 
 ## Known issues / remaining work (prioritised)
+-2. Home fitness: verify the player on a phone (voice, beeps, vibration, screen-on, countdown notification, lock/background/kill-and-reopen), and consider a foreground service if background cues arrive too late on the device.
+-1. Invest360: next items in `PROGRESS_INVEST360.md` (phase 2 imports, Groww read-only once API access is provided, alerts).
 0. Shift-worker features: run the device checks above; commute time is not derived (a single workplace geofence cannot tell when you leave home) – consider a home geofence or manual commute field.
 1. Verify on a device: install the emulator hypervisor driver (admin) or sideload `dist/Core360-0.3.0-universal.apk` – check Focus Shield blocking, Always-on VPN, widgets; create the release keystore.
 2. Verify document upload, sharing and WorkManager on a device.

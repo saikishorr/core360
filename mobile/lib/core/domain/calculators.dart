@@ -61,7 +61,7 @@ abstract final class FinanceCalc {
     return switch (tx['transactionType']) {
       'income' when from => amount,
       'expense' when from => -amount,
-      'adjustment' when from => amount,
+      'adjustment' || 'investment' when from => amount, // investment: signed cash movement into/out of Invest360 holdings
       'transfer' when from => -amount,
       'transfer' when tx['toAccountId'] == accountId => amount,
       _ => 0,

@@ -13,10 +13,12 @@ class MainActivity : FlutterFragmentActivity() {
 
     private var pendingStart: MethodChannel.Result? = null
     private var signals: SignalsChannel? = null
+    private var workout: WorkoutChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         signals = SignalsChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        workout = WorkoutChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "core360/focus_shield").setMethodCallHandler { call, result ->
             val prefs = FocusShieldVpnService.prefs(this)
             when (call.method) {
@@ -54,6 +56,12 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onDestroy() {
+        workout?.dispose()
+        workout = null
+        super.onDestroy()
     }
 
     private fun startShield() {

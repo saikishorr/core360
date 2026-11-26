@@ -25,6 +25,20 @@ enum EntityType {
   healthRecord('HealthRecord', AppModule.life, 'Health record', ['notes'], 'date'),
   energyCheckIn('EnergyCheckIn', AppModule.life, 'Energy check-in', ['note'], 'atUtc'),
 
+  /// Home fitness and weight-gain diet (after health records: a session links the workout log it wrote).
+  equipmentItem('EquipmentItem', AppModule.life, 'Equipment', ['name', 'notes'], 'name'),
+  exerciseDefinition('ExerciseDefinition', AppModule.life, 'Exercise', ['name', 'muscleGroups', 'cues', 'notes'], 'name'),
+  workoutRoutine('WorkoutRoutine', AppModule.life, 'Workout routine', ['name', 'tags', 'notes'], 'name'),
+  routineStep('RoutineStep', AppModule.life, 'Routine step', ['notes'], 'sortOrder'),
+  workoutSession('WorkoutSession', AppModule.life, 'Workout session', ['routineName', 'notes'], 'startedAtUtc'),
+  workoutScheduleSlot('WorkoutScheduleSlot', AppModule.life, 'Training day', ['notes'], 'sortOrder'),
+  foodItem('FoodItem', AppModule.life, 'Food', ['name', 'servingDescription', 'category', 'notes'], 'name'),
+  mealPlan('MealPlan', AppModule.life, 'Meal plan', ['name', 'notes'], 'name'),
+  mealPlanDay('MealPlanDay', AppModule.life, 'Meal plan day', ['notes'], 'dayOfWeek'),
+  mealSlot('MealSlot', AppModule.life, 'Meal slot', ['name'], 'sortOrder'),
+  mealSlotItem('MealSlotItem', AppModule.life, 'Meal item', ['notes'], 'sortOrder'),
+  dietRule('DietRule', AppModule.life, 'Diet rule', ['notes'], 'dayOfWeek'),
+
   company('Company', AppModule.career, 'Company', ['name', 'industry', 'location'], 'name'),
   employment('Employment', AppModule.career, 'Employment', ['companyName', 'role'], 'startDate'),
   salaryRecord('SalaryRecord', AppModule.career, 'Salary record', ['title', 'notes'], 'effectiveDate'),
@@ -100,6 +114,21 @@ enum EntityType {
   loanPayment('LoanPayment', AppModule.finance, 'Loan payment', ['notes'], 'dueDate'),
   subscription('Subscription', AppModule.finance, 'Subscription', ['name', 'notes'], 'nextRenewalDate'),
   transactionDraft('TransactionDraft', AppModule.finance, 'Payment draft', ['merchant'], 'occurredAtUtc'),
+
+  /// Invest360 (after accounts and savings goals).
+  investmentProfile('InvestmentProfile', AppModule.finance, 'Investment profile', ['preferredSectors', 'notes'], 'updatedAtUtc'),
+  investmentAccount('InvestmentAccount', AppModule.finance, 'Investment account', ['name', 'platform', 'notes'], 'name'),
+  instrument('Instrument', AppModule.finance, 'Instrument', ['name', 'symbol', 'isin', 'sector', 'industry', 'amc', 'schemeCode', 'fundCategory'], 'name'),
+  pricePoint('PricePoint', AppModule.finance, 'Price', ['source'], 'priceDate'),
+  watchlist('Watchlist', AppModule.finance, 'Watchlist', ['name', 'notes'], 'sortOrder'),
+  watchlistItem('WatchlistItem', AppModule.finance, 'Watchlist item', ['note'], 'addedOn'),
+  priceAlert('PriceAlert', AppModule.finance, 'Price alert', ['note'], 'updatedAtUtc'),
+  researchNote('ResearchNote', AppModule.finance, 'Research note', ['title', 'thesis', 'supportingData', 'expectedDevelopments', 'risks', 'valuationAssumptions', 'reconsiderIf', 'reviewNotes'], 'researchDate'),
+  researchNoteRevision('ResearchNoteRevision', AppModule.finance, 'Research note version', [], 'capturedAtUtc'),
+  paperPortfolio('PaperPortfolio', AppModule.finance, 'Paper portfolio', ['name', 'strategy', 'notes'], 'name'),
+  paperTrade('PaperTrade', AppModule.finance, 'Paper trade', ['rationale'], 'tradeDate'),
+  sipPlan('SipPlan', AppModule.finance, 'SIP', ['notes'], 'startDate'),
+  investmentTransaction('InvestmentTransaction', AppModule.finance, 'Investment transaction', ['externalRef', 'purpose', 'notes'], 'tradeDate'),
 
   /// After accounts (a payment names the account it was received in).
   invoicePayment('InvoicePayment', AppModule.dev, 'Invoice payment', ['method', 'reference'], 'receivedOn');

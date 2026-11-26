@@ -10,9 +10,9 @@
 
 ## Overview
 
-Core360 joins three connected modules: **LifeOS** (time and wellbeing), **FinTrack** (money) and **CareerOS** (work and learning). It also has a customisable dashboard and a rule-based "Personal Intelligence Engine". The Flutter app stores everything in an encrypted on-device database and works fully offline, with no account needed. If you deploy the ASP.NET Core backend, you can sign in and sync across devices: every record is versioned, conflicts are detected, and you resolve them yourself instead of having changes overwritten silently.
+Core360 joins four connected modules: **LifeOS** (time and wellbeing), **FinTrack** (money, including the **Invest360** portfolio tracker), **CareerOS** (work and learning) and **DevDesk** (developer workspace). It also has a customisable dashboard and a rule-based "Personal Intelligence Engine". The Flutter app stores everything in an encrypted on-device database and works fully offline, with no account needed. If you deploy the ASP.NET Core backend, you can sign in and sync across devices: every record is versioned, conflicts are detected, and you resolve them yourself instead of having changes overwritten silently.
 
-Version **0.4.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
+Version **0.6.0** (build 10, unreleased): Invest360 phase 1 and home fitness. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
@@ -21,7 +21,7 @@ Version **0.4.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
 - Tasks with subtasks, checklists, dependencies (cycle-checked), priorities, tags, recurrence rules and reminders, in list, Kanban and calendar views
 - Daily planner with time blocks; rotational and overnight shifts with templates, bulk rota scheduling, overtime, leave and holidays
 - A month calendar and agenda covering tasks, shifts, events, interviews, renewals, leave and holidays
-- Habits (streaks, consistency), health tracking (sleep, water, weight, workouts, meals, steps, mood), goals and milestones, notes and a journal
+- Habits (streaks, consistency), health tracking (sleep, water, weight, workouts, meals, steps, mood), goals and milestones, notes and a journal – plus home fitness and a weight-gain diet (below)
 - Recovery: a clean-day streak, daily check-in, SOS screen and a journal of urges and slips
 
 ### For late, overnight and rotating shifts
@@ -31,6 +31,14 @@ Version **0.4.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
 - **Shift-end close-out:** about 30 seconds for expenses, payments to confirm, plan done/partly/skipped and energy. Plan adherence appears on the dashboard and in your reviews.
 - **Passive signals (Android, opt-in):** screen and unlock totals, phone-free stretches and a sleep estimate, distraction and study-app time in study blocks, steps, and workplace arrival and departure. Only daily totals are kept, on the phone unless you choose to sync them.
 - **Payment capture (Android, opt-in):** payment, bank, UPI and food-app notifications become draft transactions that you confirm, with meal suggestions, subscription suggestions and a payday checklist.
+
+### Home fitness and weight gain
+
+- **Timed workout player:** full screen, offline, wall-clock timing (correct after the screen locks, the app goes to the background or the process restarts). Get ready → exercise → rest, countdown ring, cue lines, "Next: …", 3-2-1 beeps, on-device voice and vibration (each can be turned off), pause, skip, previous, +10 s rest, "switch sides" on per-side moves, an ongoing notification with the time left and a "Done set" flow for rep sets pre-filled from your last session. Finishing saves a session (RPE, notes, kcal estimate) and a workout log.
+- **Built-in routines:** "Burn 100 Calories" (14 × 30 s, 15 s rest, 10:15 + 10 s get ready, calories estimated from your weight) and a dumbbell weight-gain program (Full Body A/B) that uses only your 1 × 10 kg and 2 × 5 kg dumbbells. Equipment inventory, an exercise library with cues, and a routine builder (duplicate, drag to reorder, time/reps, sets, load, rest) that offers only what your equipment allows.
+- **Weekly template:** Mon/Wed/Fri strength alternating A/B, optional conditioning at most twice a week, rest-day walks – placed in shift-free time as planner blocks and counted as the Fitness commitment.
+- **Progressive overload (approval only):** top of the rep range on every set twice in a row → one more set → slow tempo → a harder variation, with the reason shown; deload weeks after 6 weeks or high RPE.
+- **Weight-gain diet:** Mifflin–St Jeor target with every input shown, Indian home-food plan with a vegetarian Saturday (eggs optional), shift-anchored meal times, today's plate with kcal/protein rings, swaps, hydration (+500 ml on workout days), a grocery list (CSV, FinTrack draft) and a weight-trend feedback loop (+150 / −100 kcal suggestions). All figures are estimates; no medical advice.
 
 ### Planning, revision and money for this week
 
@@ -45,6 +53,7 @@ Version **0.4.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
 - Income, expenses, transfers and adjustments with validation, plus recurring transactions that post automatically
 - Budgets with alert thresholds, savings goals with a savings-pace calculator, investments, loans and EMI (principal/interest split), subscriptions
 - Financial dashboard: savings rate, category breakdown, 6-month cash flow, net worth
+- **Invest360** (in progress): investment accounts and folios, stocks/ETFs/funds, FIFO holdings with XIRR and allocation, SIP plans and calculator, AMFI NAV refresh, value history and drawdown, paper portfolios, research journal, watchlists and price alerts, and CSV/Excel trade import with reconciliation
 
 ### CareerOS
 
@@ -76,7 +85,7 @@ Version **0.4.0** (unreleased). See [CHANGELOG.md](CHANGELOG.md).
 
 ### Backend API
 
-- A generic, validated REST pipeline for 60 synchronisable entity types (`/api/v1/{resource}`)
+- A generic, validated REST pipeline for 112 synchronisable entity types (`/api/v1/{resource}`)
 - JWT authentication with rotating refresh tokens and reuse detection, account lockout, rate limiting and an audit log
 - Data export and account deletion, a health check (`/health`) and Swagger/OpenAPI
 
@@ -322,7 +331,7 @@ cd mobile  && flutter analyze && flutter test --timeout 60s
 cd mobile/android && ./gradlew :app:testDebugUnitTest   # Kotlin (JAVA_HOME = Android Studio JBR)
 ```
 
-Last recorded run (2026-11-25, v0.4.0): backend 103/103 passed (61 unit, 42 integration), mobile 108/108 passed with the analyzer clean, and Kotlin 20/20 passed. The app hasn't been run on a physical device or emulator yet, so passive signals, notification capture, geofencing and widgets haven't been verified on a phone. The Docker build hasn't been run locally. [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) has the verification log and the remaining work.
+Last recorded run (2026-11-26, v0.6.0): backend 288/288 passed (215 unit, 73 integration), mobile 265/265 passed with the analyzer clean, and Kotlin 27/27 passed. The app hasn't been run on a physical device or emulator yet, so passive signals, notification capture, geofencing and widgets haven't been verified on a phone. The Docker build hasn't been run locally. [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) has the verification log and the remaining work.
 
 ## Contributing
 

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../../core/domain/fitness_data.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/safe_to_spend.dart';
 import '../../core/domain/shiftwork_summary.dart';
@@ -16,6 +17,16 @@ import '../quick_add/quick_add_sheet.dart';
 import '../recovery/recovery_screens.dart';
 
 /// Text shown by the Android home-screen widgets (TodayWidgetProvider / StreakWidgetProvider in HomeWidgets.kt).
+/// "Workout: Full Body A · 35 min" for today's planned workout; empty (hidden) when none is planned or it is done.
+String workoutWidgetLine(DataSnapshot s, DateTime nowUtc) {
+  final w = todaysWorkout(s, nowUtc);
+  if (w == null) return '';
+  final (block, routine) = w;
+  if (routine != null && s[EntityType.workoutSession].any((x) => x['date'] == block['routineDate'] && x['workoutRoutineId'] == routine.id && x['status'] == 'completed')) return '';
+  final minutes = routine == null ? block.utc('endUtc')!.difference(block.utc('startUtc')!).inMinutes : RoutineSummary.of(s, routine).blockMinutes;
+  return '${routine == null ? block.str('title') : 'Workout: ${routine.str('name')}'} · $minutes min';
+}
+
 abstract final class HomeWidgetSummary {
   static Map<String, String> compute(DataSnapshot s, DateTime today, {DateTime? now}) {
     final out = <String, String>{};
@@ -63,6 +74,7 @@ abstract final class HomeWidgetSummary {
     out['signals_line'] = sw.phoneFreeLine;
     out['drafts_line'] = sw.draftsLine;
     out['safe_line'] = SafeToSpend.widgetLine(SafeToSpend.of(s, AppTime.dateOnly(now ?? AppTime.now())));
+    out['workout_line'] = workoutWidgetLine(s, (now ?? AppTime.now()).toUtc());
 
     out['updated_line'] = 'Updated ${DateFmt.time(now ?? AppTime.now())}';
     return out;
@@ -100,7 +112,7 @@ void handleWidgetLaunch(GoRouter router, Uri? uri) {
   if (uri == null || uri.scheme != 'core360') return;
   final target = '/${uri.host}${uri.path}';
   switch (target) {
-    case '/recovery' || '/recovery/sos' || '/checkin' || '/life/sleep' || '/closeout' || '/finance/drafts' || '/finance/safe-to-spend':
+    case '/recovery' || '/recovery/sos' || '/checkin' || '/life/sleep' || '/closeout' || '/finance/drafts' || '/finance/safe-to-spend' || '/life/fitness':
       router.go('/home');
       router.push(target);
     case '/quickadd':

@@ -47,9 +47,9 @@ public sealed class TransactionValidator : IEntityValidator<Transaction>
     public async Task ValidateAsync(Transaction e, Transaction? previous, WriteContext ctx, CancellationToken ct)
     {
         var err = ctx.Errors;
-        if (e.TransactionType == TransactionType.Adjustment)
+        if (e.TransactionType is TransactionType.Adjustment or TransactionType.Investment)
         {
-            err.When(e.AmountMinor == 0, nameof(e.AmountMinor), "Adjustment amount cannot be zero.");
+            err.When(e.AmountMinor == 0, nameof(e.AmountMinor), "Amount cannot be zero.");
         }
         else
         {
@@ -84,6 +84,13 @@ public sealed class TransactionValidator : IEntityValidator<Transaction>
                 }
 
                 err.When(e.CategoryId is not null, nameof(e.CategoryId), "Transfers cannot have an income or expense category.");
+                break;
+
+            case TransactionType.Investment:
+                err.When(e.SourceType != nameof(InvestmentTransaction) || e.SourceId is null, nameof(e.TransactionType),
+                    "Investment cash movements are created from Invest360 transactions only.");
+                err.When(e.ToAccountId is not null, nameof(e.ToAccountId), "Only transfers have a destination account.");
+                err.When(e.CategoryId is not null, nameof(e.CategoryId), "Investment cash movements cannot have a category.");
                 break;
 
             case TransactionType.Adjustment:
@@ -122,7 +129,7 @@ public sealed class RecurringTransactionValidator : IEntityValidator<RecurringTr
         err.When(e.AmountMinor <= 0, nameof(e.AmountMinor), "Amount must be greater than zero.");
         err.When(e.Interval is < 1 or > 365, nameof(e.Interval), "Interval must be between 1 and 365.");
         err.When(e.EndDate is { } end && end < e.StartDate, nameof(e.EndDate), "End date must be after the start date.");
-        err.When(e.TransactionType == TransactionType.Adjustment, nameof(e.TransactionType), "Adjustments cannot recur.");
+        err.When(e.TransactionType is TransactionType.Adjustment or TransactionType.Investment, nameof(e.TransactionType), "Adjustments and investment movements cannot recur.");
         err.When(e.TransactionType == TransactionType.Transfer && (e.ToAccountId is null || e.ToAccountId == e.AccountId), nameof(e.ToAccountId), "A different destination account is required for transfers.");
         return Task.CompletedTask;
     }

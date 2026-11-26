@@ -49,6 +49,20 @@ public static class EntityRegistry
         new("health-records", typeof(HealthRecord), "life", ["Notes"]),
         new("energy-check-ins", typeof(EnergyCheckIn), "life", ["Note"]),
 
+        // LifeOS home fitness and weight-gain diet (after health records: a session links the workout log it wrote)
+        new("equipment-items", typeof(EquipmentItem), "life", ["Name", "Notes"]),
+        new("exercise-definitions", typeof(ExerciseDefinition), "life", ["Name", "MuscleGroups", "Cues", "Notes"]),
+        new("workout-routines", typeof(WorkoutRoutine), "life", ["Name", "Tags", "Notes"]),
+        new("routine-steps", typeof(RoutineStep), "life", ["Notes"]),
+        new("workout-sessions", typeof(WorkoutSession), "life", ["RoutineName", "Notes"]),
+        new("workout-schedule-slots", typeof(WorkoutScheduleSlot), "life", ["Notes"]),
+        new("food-items", typeof(FoodItem), "life", ["Name", "ServingDescription", "Category", "Notes"]),
+        new("meal-plans", typeof(MealPlan), "life", ["Name", "Notes"]),
+        new("meal-plan-days", typeof(MealPlanDay), "life", ["Notes"]),
+        new("meal-slots", typeof(MealSlot), "life", ["Name"]),
+        new("meal-slot-items", typeof(MealSlotItem), "life", ["Notes"]),
+        new("diet-rules", typeof(DietRule), "life", ["Notes"]),
+
         // CareerOS (before tasks because tasks reference projects, applications and interviews)
         new("companies", typeof(Company), "career", ["Name", "Industry", "Location"]),
         new("employments", typeof(Employment), "career", ["CompanyName", "Role"]),
@@ -124,6 +138,21 @@ public static class EntityRegistry
         new("loan-payments", typeof(LoanPayment), "finance", ["Notes"]),
         new("subscriptions", typeof(Subscription), "finance", ["Name", "Notes"]),
         new("transaction-drafts", typeof(TransactionDraft), "finance", ["Merchant"]),
+
+        // Invest360 (after accounts and savings goals: investment accounts, SIPs and transactions reference them)
+        new("investment-profiles", typeof(InvestmentProfile), "finance", ["PreferredSectors", "Notes"]),
+        new("investment-accounts", typeof(InvestmentAccount), "finance", ["Name", "Platform", "Notes"]),
+        new("instruments", typeof(Instrument), "finance", ["Name", "Symbol", "Isin", "Sector", "Industry", "Amc", "SchemeCode", "FundCategory"]),
+        new("price-points", typeof(PricePoint), "finance", ["Source"]),
+        new("watchlists", typeof(Watchlist), "finance", ["Name", "Notes"]),
+        new("watchlist-items", typeof(WatchlistItem), "finance", ["Note"]),
+        new("price-alerts", typeof(PriceAlert), "finance", ["Note"]),
+        new("research-notes", typeof(ResearchNote), "finance", ["Title", "Thesis", "SupportingData", "ExpectedDevelopments", "Risks", "ValuationAssumptions", "ReconsiderIf", "ReviewNotes"]),
+        new("research-note-revisions", typeof(ResearchNoteRevision), "finance", []),
+        new("paper-portfolios", typeof(PaperPortfolio), "finance", ["Name", "Strategy", "Notes"]),
+        new("paper-trades", typeof(PaperTrade), "finance", ["Rationale"]),
+        new("sip-plans", typeof(SipPlan), "finance", ["Notes"]),
+        new("investment-transactions", typeof(InvestmentTransaction), "finance", ["ExternalRef", "Purpose", "Notes"]),
 
         // Freelance payments (after accounts: a payment names the account it was received in)
         new("invoice-payments", typeof(InvoicePayment), "dev", ["Method", "Reference"]),

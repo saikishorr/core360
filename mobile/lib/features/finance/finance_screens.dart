@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
+import '../../core/domain/invest.dart';
 import '../../core/domain/safe_to_spend.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
@@ -111,6 +112,7 @@ class _FinanceHubScreenState extends ConsumerState<FinanceHubScreen> {
           final accounts = s[EntityType.financialAccount].where((a) => a['isArchived'] != true).toList();
           final cash = accounts.where((a) => a['includeInNetWorth'] != false).fold(0, (sum, a) => sum + FinanceCalc.balance(a, txs));
           final investments = s[EntityType.investment].where((i) => !i.flag('isClosed')).fold(0, (sum, i) => sum + i.integer('currentValueMinor'));
+          final portfolio = PortfolioMath.build(s[EntityType.investmentTransaction], s[EntityType.pricePoint], AppTime.today()).totals;
           final loans = s[EntityType.loan].where((l) => l['status'] == 'active');
           final liabilities = loans.where((l) => l['direction'] == 'borrowed').fold(0, (sum, l) => sum + FinanceCalc.loanOutstanding(l, s[EntityType.loanPayment]));
           final receivable = loans.where((l) => l['direction'] == 'lent').fold(0, (sum, l) => sum + FinanceCalc.loanOutstanding(l, s[EntityType.loanPayment]));
@@ -131,7 +133,7 @@ class _FinanceHubScreenState extends ConsumerState<FinanceHubScreen> {
                 StatTile(label: 'Savings', value: MoneyFmt.format(m.savings, compact: true), icon: Icons.savings_outlined, color: c, caption: 'Rate ${(m.savingsRate * 100).toStringAsFixed(0)}%'),
                 StatTile(
                   label: 'Net worth',
-                  value: MoneyFmt.format(cash + investments + receivable - liabilities, compact: true),
+                  value: MoneyFmt.format(cash + investments + portfolio.valueMinor + receivable - liabilities, compact: true),
                   icon: Icons.account_balance_outlined,
                   color: AppColors.navyLight,
                   caption: liabilities > 0 ? 'Liabilities ${MoneyFmt.format(liabilities, compact: true)}' : 'Accounts + investments',
@@ -163,7 +165,14 @@ class _FinanceHubScreenState extends ConsumerState<FinanceHubScreen> {
                 HubTile(icon: Icons.receipt_long_outlined, label: 'Transactions', caption: '${txs.length} recorded', color: c, onTap: () => context.push('/finance/transactions')),
                 HubTile(icon: Icons.pie_chart_outline, label: 'Budgets', caption: '${budgets.length} active', color: c, onTap: () => context.push('/finance/budgets')),
                 HubTile(icon: Icons.savings_outlined, label: 'Savings goals', caption: '${s[EntityType.savingsGoal].length} goals', color: c, onTap: () => context.push('/finance/savings')),
-                HubTile(icon: Icons.trending_up_rounded, label: 'Investments', caption: MoneyFmt.format(investments, compact: true), color: c, onTap: () => context.push('/finance/investments')),
+                HubTile(
+                  icon: Icons.candlestick_chart_outlined,
+                  label: 'Invest360',
+                  caption: portfolio.openHoldings == 0 ? 'Stocks, funds & SIPs' : '${MoneyFmt.format(portfolio.valueMinor, compact: true)}${portfolio.unpricedHoldings > 0 ? ' · ${portfolio.unpricedHoldings} at cost' : ''}',
+                  color: c,
+                  onTap: () => context.push('/invest'),
+                ),
+                HubTile(icon: Icons.trending_up_rounded, label: 'Other investments', caption: MoneyFmt.format(investments, compact: true), color: c, onTap: () => context.push('/finance/investments')),
                 HubTile(icon: Icons.account_balance_outlined, label: 'Loans & EMI', caption: MoneyFmt.format(liabilities, compact: true), color: c, onTap: () => context.push('/finance/loans')),
                 HubTile(icon: Icons.autorenew_rounded, label: 'Subscriptions', caption: '${MoneyFmt.format(s[EntityType.subscription].where((x) => x['status'] == 'active').fold(0, (a, x) => a + FinanceCalc.monthlyCost(x)), compact: true)}/mo', color: c, onTap: () => context.push('/finance/subscriptions')),
                 HubTile(icon: Icons.event_repeat_outlined, label: 'Recurring', caption: '${s[EntityType.recurringTransaction].length} templates', color: c, onTap: () => context.push('/finance/recurring')),
@@ -369,6 +378,7 @@ class TransactionsScreen extends ConsumerWidget {
         ListFilter('Expenses', (t) => inScope(t) && t['transactionType'] == 'expense'),
         ListFilter('Income', (t) => inScope(t) && t['transactionType'] == 'income'),
         ListFilter('Transfers', (t) => inScope(t) && t['transactionType'] == 'transfer'),
+        ListFilter('Investments', (t) => inScope(t) && t['sourceType'] == 'InvestmentTransaction'),
         ListFilter('Expected', (t) => inScope(t) && t['status'] == 'expected'),
       ],
       sort: (a, b) => b.str('occurredAtUtc').compareTo(a.str('occurredAtUtc')),
@@ -380,6 +390,7 @@ class TransactionsScreen extends ConsumerWidget {
         final title = switch (type) {
           'transfer' => '${accounts[t['accountId']]?.str('name') ?? '?'} → ${accounts[t['toAccountId']]?.str('name') ?? '?'}',
           'adjustment' => 'Balance adjustment',
+          'investment' => '${(t.integer('amountMinor') < 0 ? 'Invested in' : 'From')} ${t.strOrNull('merchant') ?? 'investments'}',
           _ => t.strOrNull('merchant') ?? cat?.str('name') ?? type.toString().capitalized,
         };
         return RecordTile(
@@ -393,7 +404,10 @@ class TransactionsScreen extends ConsumerWidget {
               .where((x) => x.isNotEmpty)
               .join(' · '),
           trailing: AmountText(type == 'transfer' && accountId == null ? t.integer('amountMinor') : signed, colored: type != 'transfer' || accountId != null, signed: true, style: Theme.of(context).textTheme.titleSmall),
-          onTap: () => openEditor(context, EntityType.transaction, id: t.id),
+          // Invest360 cash movements are edited through their investment transaction (single source of truth).
+          onTap: () => t['sourceType'] == 'InvestmentTransaction' && t['sourceId'] != null
+              ? openEditor(context, EntityType.investmentTransaction, id: t['sourceId'] as String)
+              : openEditor(context, EntityType.transaction, id: t.id),
         );
       },
     );
@@ -491,7 +505,7 @@ class InvestmentsScreen extends StatelessWidget {
         type: EntityType.investment,
         title: 'Investments',
         emptyIcon: Icons.trending_up_rounded,
-        emptyMessage: 'Track mutual funds, SIPs, stocks, FDs and gold manually. No live market data is used.',
+        emptyMessage: 'FDs, RDs, gold, PPF, NPS and other manually valued investments. Track stocks, ETFs, mutual funds and SIPs in Invest360 instead – entering them in both counts them twice in net worth.',
         filters: [ListFilter('Open', (i) => !i.flag('isClosed')), ListFilter('Closed', (i) => i.flag('isClosed'))],
         header: (context, all) {
           final open = all.where((i) => !i.flag('isClosed'));

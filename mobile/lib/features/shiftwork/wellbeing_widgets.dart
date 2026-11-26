@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/signals_model.dart';
 import '../../core/domain/snapshot.dart';
+import '../../core/domain/fitness.dart';
 import '../../core/domain/wellbeing.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/platform/signals.dart';
@@ -249,9 +250,17 @@ class WeightGoalCard extends StatelessWidget {
                       : 'At this rate: ${DateFmt.date(trend.projectedDate!)}',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.mutedText),
         ),
+        // Weight-gain feedback: 7-day moving averages (same maths as the gain-rate suggestions).
+        if (GainFeedback.movingAverage(readings, AppTime.today()) case final avg?)
+          Text(
+            '7-day average ${avg.toStringAsFixed(2)} kg${_rateText(GainFeedback.weeklyRate(readings, AppTime.today()))}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.mutedText),
+          ),
       ]),
     );
   }
+
+  static String _rateText(double? r) => r == null ? '' : ' · ${r >= 0 ? '+' : ''}${r.toStringAsFixed(2)} kg/week vs 2 weeks ago';
 
   Widget _kv(BuildContext context, String k, String v) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(k, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: context.mutedText)),

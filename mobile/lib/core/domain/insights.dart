@@ -5,6 +5,7 @@ import '../utils/formatters.dart';
 import '../utils/json.dart';
 import 'calculators.dart';
 import 'dev_insights.dart';
+import 'fitness_insights.dart';
 import 'shift_insights.dart';
 import 'snapshot.dart';
 
@@ -250,6 +251,7 @@ List<LocalInsight> computeInsights(DataSnapshot s, DateTime nowUtc) {
   // Shift-worker rules (energy, sleep drift, screen time, study, weight, food pace, interruptions, subscriptions).
   out.addAll(shiftWorkInsights(s, nowUtc));
   out.addAll(devInsights(s, nowUtc));
+  out.addAll(fitnessInsights(s, nowUtc));
 
   const order = {InsightLevel.warning: 0, InsightLevel.suggestion: 1, InsightLevel.info: 2};
   out.sort((a, b) => order[a.level]!.compareTo(order[b.level]!));

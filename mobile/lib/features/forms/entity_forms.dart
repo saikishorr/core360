@@ -6,6 +6,7 @@ import '../../core/domain/billing.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/db_docs.dart';
 import '../../core/domain/infra.dart';
+import '../../core/domain/invest.dart';
 import '../../core/domain/monitoring.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/release.dart';
@@ -16,6 +17,7 @@ import '../../core/entities/entity_types.dart';
 import '../../core/forms/form_engine.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
+import '../fitness/fitness_forms.dart';
 
 // Enum values match the server's camelCase JSON enum names.
 const priorities = ['none', 'low', 'medium', 'high', 'urgent'];
@@ -40,9 +42,64 @@ Map<String, String> _authRefError(Json d) {
 
 const _commitmentRef = RefSpec('commitmentId', 'Counts towards commitment (optional)', EntityType.commitment);
 
-Json _planningDefaults() => {'sleepTargetMinutes': 480};
+Json _planningDefaults() => {'sleepTargetMinutes': 480, 'calorieSurplusKcal': 400, 'proteinPerKg': 1.8, 'fatPercent': 25, 'gainRateMinGramsPerWeek': 250, 'gainRateMaxGramsPerWeek': 500};
 
 String _today() => AppTime.isoDate(AppTime.today());
+
+/// Same rules as the server's PriceAlertValidator.
+Map<String, String> priceAlertErrors(Json d) {
+  int? p(String k) => InvestMath.parseScaled(d.strOrNull(k));
+  return switch (d.str('kind')) {
+    'atOrAbove' || 'atOrBelow' => (p('_price') ?? 0) <= 0 ? {'_price': 'Enter the alert price'} : const {},
+    'entersRange' => (p('_low') ?? 0) <= 0 || (p('_high') ?? 0) <= 0
+        ? {'_low': 'Enter both ends of the range'}
+        : p('_low')! > p('_high')!
+            ? {'_high': 'Must not be below the lower end'}
+            : const {},
+    'movesBy' => switch (InvestMath.parseScaled(d.strOrNull('_move'), decimals: 2)) {
+        final v? when v >= 10 && v <= 10000 => const {},
+        _ => {'_move': 'Enter 0.1–100'},
+      },
+    _ => const {},
+  };
+}
+
+/// Same rules as the server's InvestmentTransactionValidator, except over-selling (it needs the other trades: the server rejects it
+/// and the holding shows a warning).
+Map<String, String> investmentTxErrors(Json d) {
+  final type = d.str('txType', 'buy');
+  final qty = InvestMath.parseScaled(d.strOrNull('_qty'));
+  final priceText = d.strOrNull('_price')?.trim() ?? '';
+  final price = priceText.isEmpty ? null : InvestMath.parseScaled(priceText);
+  var amount = d.intOrNull('amountMinor') ?? 0;
+  final charges = d.integer('chargesMinor');
+  final e = <String, String>{};
+  if (type == 'buy' || type == 'sell') {
+    if (qty == null || qty <= 0) e['_qty'] = 'Enter a positive quantity (up to 4 decimals)';
+    if (priceText.isNotEmpty && (price == null || price <= 0)) e['_price'] = 'Enter a price, e.g. 1234.50';
+    if (amount == 0 && qty != null && price != null) amount = InvestMath.tradeValueMinor(qty, price);
+    if (amount <= 0) e['amountMinor'] = 'Enter the amount or a price';
+    if (qty != null && price != null && amount > 0 && (InvestMath.tradeValueMinor(qty, price) - amount).abs() > (amount ~/ 200 > 100 ? amount ~/ 200 : 100)) {
+      e['_price'] = 'Quantity × price does not match the amount';
+    }
+    if (type == 'sell' && charges > amount) e['chargesMinor'] = 'Charges cannot exceed the sale value';
+  } else if (type == 'dividend') {
+    if (amount <= 0) e['amountMinor'] = 'Enter the dividend amount';
+    if (charges > amount) e['chargesMinor'] = 'Tax deducted cannot exceed the dividend';
+  } else {
+    final n = d.intOrNull('ratioNew'), o = d.intOrNull('ratioOld');
+    if (n == null || o == null || n < 1 || o < 1 || n > 1000 || o > 1000) {
+      e['ratioNew'] = 'Enter both ratio parts (1–1000)';
+    } else if (type == 'split' && n == o) {
+      e['ratioNew'] = 'A 1:1 split changes nothing';
+    }
+  }
+  if (charges < 0) e['chargesMinor'] = 'Charges cannot be negative';
+  final date = d.date('tradeDate');
+  if (date != null && date.isAfter(AppTime.today().add(const Duration(days: 1)))) e['tradeDate'] = 'The date cannot be in the future';
+  return e;
+}
+
 
 String _nowUtc() => AppTime.isoUtc(AppTime.nowUtc());
 
@@ -94,7 +151,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       const TextSpec('notes', 'Notes', lines: 2),
     ],
   ),
-  EntityType.planningProfile: const FormDefinition(
+  EntityType.planningProfile: FormDefinition(
     title: 'planning settings',
     defaults: _planningDefaults,
     fields: [
@@ -102,8 +159,10 @@ final Map<EntityType, FormDefinition> entityForms = {
           helper: 'Used for sleep debt, the energy forecast and weekly capacity (480 = 8 h)'),
       IntSpec('commuteMinutes', 'Commute per shift day (round trip)', min: 0, max: 600, suffix: 'min', helper: 'Used by the weekly capacity planner'),
       IntSpec('paydayDayOfMonth', 'Payday (day of the month)', min: 1, max: 31, helper: 'Turns on safe-to-spend. 31 = last day of every month'),
+      ...dietProfileFields,
       TextSpec('notes', 'Notes', lines: 2),
     ],
+    validate: dietProfileErrors,
   ),
   EntityType.taskItem: FormDefinition(
     title: 'task',
@@ -501,6 +560,316 @@ final Map<EntityType, FormDefinition> entityForms = {
       const DateSpec('startDate', 'Start date', required: true),
       const DateSpec('maturityDate', 'Maturity date'),
       const BoolSpec('isClosed', 'Closed / redeemed'),
+      const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.researchNote: FormDefinition(
+    title: 'research note',
+    defaults: () => {'researchDate': _today(), 'decision': 'researching'},
+    validate: (d) => {
+      if (d.date('nextReviewOn') != null && d.date('researchDate') != null && d.date('nextReviewOn')!.isBefore(d.date('researchDate')!)) 'nextReviewOn': 'Must be on or after the research date',
+      if (d.date('researchDate') != null && d.date('researchDate')!.isAfter(AppTime.today().add(const Duration(days: 1)))) 'researchDate': 'Cannot be in the future',
+      if (d.date('decisionDate') != null && d.date('researchDate') != null && d.date('decisionDate')!.isBefore(d.date('researchDate')!)) 'decisionDate': 'Must be on or after the research date',
+    },
+    fields: [
+      RefSpec('instrumentId', 'Company or fund', EntityType.instrument, required: true),
+      const TextSpec('title', 'Title', hint: 'Capacity expansion thesis'),
+      const TextSpec('thesis', 'Investment thesis', required: true, lines: 5, maxLength: 20000, hint: 'Why this business could be worth more than its price – in your own words'),
+      const DateSpec('researchDate', 'Research date', required: true),
+      const TextSpec('supportingData', 'Supporting data (with source and date)', lines: 4, maxLength: 20000, hint: 'Revenue +18 % FY26 (annual report, May 2026)…'),
+      const TextSpec('expectedDevelopments', 'Expected business developments', lines: 3, maxLength: 20000),
+      const TextSpec('risks', 'Identified risks', lines: 3, maxLength: 20000),
+      const TextSpec('valuationAssumptions', 'Valuation assumptions', lines: 3, maxLength: 20000),
+      const IntSpec('plannedHorizonMonths', 'Planned investment duration', min: 1, max: 600, suffix: 'months'),
+      const TextSpec('reconsiderIf', 'Reconsider if…', lines: 3, maxLength: 20000, hint: 'Conditions that would invalidate the thesis'),
+      const EnumSpec('decision', 'Decision', ['researching', 'watching', 'invested', 'rejected', 'exited']),
+      DateSpec('decisionDate', 'Decision date', visibleWhen: (d) => d['decision'] != 'researching'),
+      const DateSpec('nextReviewOn', 'Next review', helper: 'Default: 90 days after the research date or last review'),
+      const TextSpec('reviewNotes', 'What actually happened', lines: 4, maxLength: 20000),
+    ],
+  ),
+  EntityType.paperPortfolio: FormDefinition(
+    title: 'paper portfolio',
+    defaults: () => {'startDate': _today(), 'isClosed': false},
+    validateStored: paperPortfolioStoredErrors,
+    fields: const [
+      TextSpec('name', 'Name', required: true, hint: 'Capex ideas, Dividend test'),
+      MoneySpec('startingCashMinor', 'Notional starting cash', required: true, helper: 'Pretend money – never added to FinTrack, net worth or your real portfolio. Fixed once you trade.'),
+      DateSpec('startDate', 'Start date', required: true),
+      TextSpec('strategy', 'Idea being tested', lines: 3, maxLength: 20000, hint: 'Buy capital goods companies after large order wins, hold 2 years'),
+      BoolSpec('isClosed', 'Closed', helper: 'No new trades; results stay visible'),
+      TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.paperTrade: FormDefinition(
+    title: 'paper trade',
+    defaults: () => {'side': 'buy', 'chargesMinor': 0},
+    prepare: (d) => {
+      ...d,
+      if (d.intOrNull('quantityE4') case final q? when q > 0) '_qty': InvestMath.formatQuantity(q),
+      if (d.intOrNull('priceE4') case final p? when p > 0) '_price': InvestMath.formatQuantity(p),
+    },
+    validate: (d) => d['id'] != null
+        ? const {}
+        : {
+            if ((InvestMath.parseScaled(d.strOrNull('_qty')) ?? 0) <= 0) '_qty': 'Enter the number of units',
+            if ((InvestMath.parseScaled(d.strOrNull('_price')) ?? 0) <= 0) '_price': 'Enter the price',
+          },
+    validateStored: paperTradeStoredErrors,
+    beforeSave: (d) {
+      final qty = InvestMath.parseScaled(d.strOrNull('_qty'));
+      final price = InvestMath.parseScaled(d.strOrNull('_price'));
+      final recorded = d.intOrNull('_recordedPriceE4');
+      final out = Json.of(d)
+        ..remove('_qty')
+        ..remove('_price')
+        ..remove('_recordedPriceE4');
+      if (d['id'] != null) return out; // only the rationale and notes can change
+      out['quantityE4'] = qty ?? 0;
+      out['priceE4'] = price ?? 0;
+      out['tradeDate'] = _today();
+      out['chargesMinor'] ??= 0;
+      if (price == null || price != recorded) out['priceDate'] = null;
+      return out;
+    },
+    fields: [
+      RefSpec('paperPortfolioId', 'Paper portfolio', EntityType.paperPortfolio, required: true, visibleWhen: (d) => d['id'] == null),
+      RefSpec('instrumentId', 'Instrument', EntityType.instrument, required: true, visibleWhen: (d) => d['id'] == null,
+          display: (r) => [r.str('name'), if (r.strOrNull('symbol') != null) r.str('symbol')].join(' · ')),
+      EnumSpec('side', 'Side', const ['buy', 'sell'], visibleWhen: (d) => d['id'] == null),
+      TextSpec('_qty', 'Units', keyboard: const TextInputType.numberWithOptions(decimal: true), visibleWhen: (d) => d['id'] == null),
+      TextSpec('_price', 'Price (₹)', keyboard: const TextInputType.numberWithOptions(decimal: true),
+          helper: "Today's trade at today's price. Pre-filled from your latest recorded price; fixed once saved.", visibleWhen: (d) => d['id'] == null),
+      MoneySpec('chargesMinor', 'Assumed charges', allowZero: true, visibleWhen: (d) => d['id'] == null),
+      const TextSpec('rationale', 'Why this trade', lines: 3, maxLength: 20000, hint: 'What you expect to happen, and what would prove it wrong'),
+    ],
+  ),
+  EntityType.watchlist: FormDefinition(
+    title: 'watchlist',
+    defaults: () => {'sortOrder': 0},
+    fields: const [
+      TextSpec('name', 'Name', required: true, hint: 'Research, Dividend ideas, IPO follow-ups'),
+      TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.watchlistItem: FormDefinition(
+    title: 'watchlist item',
+    defaults: () => {'addedOn': _today()},
+    fields: [
+      const RefSpec('watchlistId', 'Watchlist', EntityType.watchlist, required: true),
+      RefSpec('instrumentId', 'Instrument', EntityType.instrument, required: true, display: (r) => [r.str('name'), if (r.strOrNull('symbol') != null) r.str('symbol')].join(' · ')),
+      const DateSpec('addedOn', 'Added on', required: true),
+      const TextSpec('note', 'Why it is on the list', lines: 3, hint: 'What would make it worth researching further – and what would rule it out'),
+    ],
+  ),
+  EntityType.priceAlert: FormDefinition(
+    title: 'price alert',
+    defaults: () => {'kind': 'atOrBelow', 'isActive': true},
+    prepare: (d) => {
+      ...d,
+      if (d.intOrNull('thresholdE4') case final v?) '_price': InvestMath.formatQuantity(v),
+      if (d.intOrNull('rangeLowE4') case final v?) '_low': InvestMath.formatQuantity(v),
+      if (d.intOrNull('rangeHighE4') case final v?) '_high': InvestMath.formatQuantity(v),
+      if (d.intOrNull('moveBps') case final v?) '_move': (v / 100).toString().replaceFirst(RegExp(r'\.0$'), ''),
+    },
+    validate: priceAlertErrors,
+    beforeSave: (d) {
+      final kind = d.str('kind');
+      final out = Json.of(d)
+        ..remove('_price')
+        ..remove('_low')
+        ..remove('_high')
+        ..remove('_move');
+      final threshold = kind == 'atOrAbove' || kind == 'atOrBelow';
+      out['thresholdE4'] = threshold ? InvestMath.parseScaled(d.strOrNull('_price')) : null;
+      out['rangeLowE4'] = kind == 'entersRange' ? InvestMath.parseScaled(d.strOrNull('_low')) : null;
+      out['rangeHighE4'] = kind == 'entersRange' ? InvestMath.parseScaled(d.strOrNull('_high')) : null;
+      out['moveBps'] = kind == 'movesBy' ? InvestMath.parseScaled(d.strOrNull('_move'), decimals: 2) : null;
+      return out;
+    },
+    fields: [
+      RefSpec('instrumentId', 'Instrument', EntityType.instrument, required: true),
+      const EnumSpec('kind', 'Alert when the price', ['atOrBelow', 'atOrAbove', 'entersRange', 'movesBy'],
+          labels: {'atOrBelow': 'falls to or below', 'atOrAbove': 'rises to or above', 'entersRange': 'enters my research range', 'movesBy': 'moves by at least'}),
+      TextSpec('_price', 'Price (₹)', keyboard: const TextInputType.numberWithOptions(decimal: true), visibleWhen: (d) => d['kind'] == 'atOrAbove' || d['kind'] == 'atOrBelow'),
+      TextSpec('_low', 'Range from (₹)', keyboard: const TextInputType.numberWithOptions(decimal: true), helper: 'Your own valuation range – not a recommendation', visibleWhen: (d) => d['kind'] == 'entersRange'),
+      TextSpec('_high', 'Range to (₹)', keyboard: const TextInputType.numberWithOptions(decimal: true), visibleWhen: (d) => d['kind'] == 'entersRange'),
+      TextSpec('_move', 'Move (%)', keyboard: const TextInputType.numberWithOptions(decimal: true), helper: 'Between two consecutive recorded prices', visibleWhen: (d) => d['kind'] == 'movesBy'),
+      const BoolSpec('isActive', 'Active', helper: 'Notifies once each time a newly recorded price makes the condition true'),
+      const TextSpec('note', 'Note', lines: 2, hint: 'What to check when it fires'),
+    ],
+  ),
+  EntityType.investmentProfile: FormDefinition(
+    title: 'investment profile',
+    defaults: () => {'riskTolerance': 'moderate', 'horizonMonths': 60, 'maxPositionBps': 2000, 'maxSectorBps': 3500, 'emergencyFundMonths': 6},
+    prepare: (d) => _bpsToPct(_bpsToPct(d, 'maxPositionBps', '_maxPos'), 'maxSectorBps', '_maxSector'),
+    validate: (d) => {
+      if ((d['_maxPos'] as num?) case final v? when v < 1 || v > 100) '_maxPos': 'Enter 1–100',
+      if ((d['_maxSector'] as num?) case final v? when v < 1 || v > 100) '_maxSector': 'Enter 1–100',
+    },
+    beforeSave: (d) => _pctToBps(_pctToBps(d, '_maxPos', 'maxPositionBps'), '_maxSector', 'maxSectorBps'),
+    fields: const [
+      EnumSpec('riskTolerance', 'Risk tolerance', ['conservative', 'moderate', 'aggressive']),
+      IntSpec('horizonMonths', 'Investment horizon', min: 1, max: 600, suffix: 'months'),
+      DecimalSpec('_maxPos', 'Alert when one holding exceeds', suffix: '% of portfolio'),
+      DecimalSpec('_maxSector', 'Alert when one sector exceeds', suffix: '% of portfolio'),
+      IntSpec('emergencyFundMonths', 'Emergency fund kept outside investments', min: 0, max: 36, suffix: 'months of expenses'),
+      TextSpec('preferredSectors', 'Preferred sectors', hint: 'Banking, IT, Capital goods'),
+      TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.investmentAccount: FormDefinition(
+    title: 'investment account',
+    defaults: () => {'kind': 'demat', 'isArchived': false},
+    validate: (d) => d.strOrNull('referenceLast4') != null && !RegExp(r'^[A-Za-z0-9]{1,4}$').hasMatch(d.str('referenceLast4')) ? {'referenceLast4': 'At most the last 4 letters or digits'} : const {},
+    fields: const [
+      TextSpec('name', 'Name', required: true, hint: 'Groww demat, NJ Wealth folio'),
+      TextSpec('platform', 'Platform / broker', hint: 'Groww, NJ Wealth, Zerodha, CAMS'),
+      EnumSpec('kind', 'Type', ['demat', 'mutualFundPlatform', 'mutualFundFolio', 'other'], labels: {'demat': 'Demat / broking', 'mutualFundPlatform': 'Mutual fund platform', 'mutualFundFolio': 'Mutual fund folio'}),
+      RefSpec('cashAccountId', 'Usually paid from', EntityType.financialAccount, helper: 'Default FinTrack account for purchases and proceeds'),
+      TextSpec('referenceLast4', 'Client code / folio (last 4 only)', helper: 'Never enter passwords, PINs or full account numbers'),
+      BoolSpec('isArchived', 'Archived'),
+      TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.instrument: FormDefinition(
+    title: 'instrument',
+    defaults: () => {'assetClass': 'equity', 'exchange': 'nse', 'marketCap': 'unknown'},
+    prepare: (d) => _bpsToPct(d, 'expenseRatioBps', '_ter'),
+    validate: (d) {
+      final isin = d.strOrNull('isin')?.trim().toUpperCase();
+      final code = d.strOrNull('schemeCode')?.trim();
+      return {
+        if (isin != null && isin.isNotEmpty && !InvestMath.isValidIsin(isin)) 'isin': 'Not a valid ISIN (12 characters, valid check digit)',
+        if (d['exchange'] != 'none' && (d.strOrNull('symbol')?.trim() ?? '').isEmpty) 'symbol': 'Enter the trading symbol',
+        if (code != null && code.isNotEmpty && !RegExp(r'^\d{1,10}$').hasMatch(code)) 'schemeCode': 'The AMFI scheme code is numeric',
+        if ((d['_ter'] as num?) case final v? when v < 0 || v > 10) '_ter': 'Enter 0–10',
+      };
+    },
+    beforeSave: (d) {
+      for (final k in ['isin', 'symbol']) {
+        final v = d.strOrNull(k)?.trim().toUpperCase();
+        d[k] = v == null || v.isEmpty ? null : v;
+      }
+      if (d['assetClass'] != 'mutualFund') {
+        for (final k in ['schemeCode', 'amc', 'fundPlan', 'fundOption', 'fundCategory', 'exitLoad', '_ter']) {
+          d.remove(k);
+        }
+        d['expenseRatioBps'] = null;
+      }
+      return _pctToBps(d, '_ter', 'expenseRatioBps');
+    },
+    fields: [
+      const TextSpec('name', 'Name', required: true, helper: 'Your own reference record – Core360 does not fill in company or fund data'),
+      const EnumSpec('assetClass', 'Asset class', ['equity', 'etf', 'mutualFund', 'bond', 'reit', 'other'], labels: {'etf': 'ETF', 'mutualFund': 'Mutual fund', 'reit': 'REIT / InvIT'}),
+      const EnumSpec('exchange', 'Exchange', ['nse', 'bse', 'none'], labels: {'nse': 'NSE', 'bse': 'BSE', 'none': 'Not exchange-listed'}),
+      TextSpec('symbol', 'Trading symbol', hint: 'NSE symbol or BSE code', visibleWhen: (d) => d['exchange'] != 'none'),
+      const TextSpec('isin', 'ISIN', hint: 'INE…, INF…'),
+      TextSpec('sector', 'Sector', visibleWhen: (d) => d['assetClass'] != 'mutualFund'),
+      TextSpec('industry', 'Industry', visibleWhen: (d) => d['assetClass'] != 'mutualFund'),
+      EnumSpec('marketCap', 'Market cap', const ['unknown', 'large', 'mid', 'small', 'micro'], visibleWhen: (d) => d['assetClass'] != 'mutualFund'),
+      TextSpec('amc', 'AMC', visibleWhen: (d) => d['assetClass'] == 'mutualFund'),
+      TextSpec('schemeCode', 'AMFI scheme code', keyboard: TextInputType.number, helper: 'Used to fetch the published NAV', visibleWhen: (d) => d['assetClass'] == 'mutualFund'),
+      EnumSpec('fundPlan', 'Plan', const ['direct', 'regular'], required: false, visibleWhen: (d) => d['assetClass'] == 'mutualFund'),
+      EnumSpec('fundOption', 'Option', const ['growth', 'idcw'], required: false, labels: const {'idcw': 'IDCW'}, visibleWhen: (d) => d['assetClass'] == 'mutualFund'),
+      TextSpec('fundCategory', 'Category', hint: 'Flexi cap, Liquid…', visibleWhen: (d) => d['assetClass'] == 'mutualFund'),
+      DecimalSpec('_ter', 'Expense ratio', suffix: '%', visibleWhen: (d) => d['assetClass'] == 'mutualFund'),
+      TextSpec('exitLoad', 'Exit load', hint: '1 % if redeemed within 1 year', visibleWhen: (d) => d['assetClass'] == 'mutualFund'),
+      const TextSpec('benchmark', 'Benchmark'),
+      const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.investmentTransaction: FormDefinition(
+    title: 'investment transaction',
+    defaults: () => {'txType': 'buy', 'tradeDate': _today(), 'chargesMinor': 0, 'source': 'manual'},
+    prepare: (d) => {
+      ...d,
+      if (d.intOrNull('quantityE4') case final q? when q > 0) '_qty': InvestMath.formatQuantity(q),
+      if (d.intOrNull('priceE4') case final p?) '_price': InvestMath.formatQuantity(p),
+    },
+    validate: investmentTxErrors,
+    validateStored: investmentTxStoredErrors,
+    deleteWarning: investmentTxDeleteWarning,
+    beforeSave: (d) {
+      final type = d.str('txType');
+      final qty = InvestMath.parseScaled(d.strOrNull('_qty'));
+      final price = InvestMath.parseScaled(d.strOrNull('_price'));
+      final out = Json.of(d)
+        ..remove('_qty')
+        ..remove('_price');
+      final trade = type == 'buy' || type == 'sell';
+      out['quantityE4'] = trade ? qty ?? 0 : 0;
+      out['priceE4'] = trade ? price : null;
+      if (trade && (out.intOrNull('amountMinor') ?? 0) == 0 && qty != null && price != null) out['amountMinor'] = InvestMath.tradeValueMinor(qty, price);
+      if (type == 'split' || type == 'bonus') {
+        out['amountMinor'] = 0;
+        out['chargesMinor'] = 0;
+        out['cashAccountId'] = null;
+      } else {
+        out['ratioNew'] = null;
+        out['ratioOld'] = null;
+      }
+      if (type != 'buy') out['sipPlanId'] = null;
+      out['chargesMinor'] ??= 0;
+      return out;
+    },
+    fields: [
+      const RefSpec('investmentAccountId', 'Account', EntityType.investmentAccount, required: true),
+      RefSpec('instrumentId', 'Instrument', EntityType.instrument, required: true, display: (r) => [r.str('name'), if (r.strOrNull('symbol') != null) r.str('symbol')].join(' · ')),
+      const EnumSpec('txType', 'Type', ['buy', 'sell', 'dividend', 'split', 'bonus'], labels: {'split': 'Stock split', 'bonus': 'Bonus issue'}),
+      const DateSpec('tradeDate', 'Date', required: true),
+      TextSpec('_qty', 'Quantity (units)', keyboard: const TextInputType.numberWithOptions(decimal: true), helper: 'Up to 4 decimals for fund units', visibleWhen: (d) => d['txType'] == 'buy' || d['txType'] == 'sell'),
+      TextSpec('_price', 'Price / NAV per unit (₹)', keyboard: const TextInputType.numberWithOptions(decimal: true), helper: 'Optional – fills the amount if left empty', visibleWhen: (d) => d['txType'] == 'buy' || d['txType'] == 'sell'),
+      MoneySpec('amountMinor', 'Amount', helper: 'Trade value or gross dividend, before charges', visibleWhen: (d) => d['txType'] == 'buy' || d['txType'] == 'sell' || d['txType'] == 'dividend'),
+      MoneySpec('chargesMinor', 'Charges / tax deducted', allowZero: true, helper: 'Brokerage, STT, GST, stamp duty – or TDS on a dividend', visibleWhen: (d) => d['txType'] == 'buy' || d['txType'] == 'sell' || d['txType'] == 'dividend'),
+      IntSpec('ratioNew', 'New units', min: 1, max: 1000, helper: 'Split 1→5: new 5, old 1 · Bonus 1:2: new 1, old 2', visibleWhen: (d) => d['txType'] == 'split' || d['txType'] == 'bonus'),
+      IntSpec('ratioOld', 'For every … held', min: 1, max: 1000, visibleWhen: (d) => d['txType'] == 'split' || d['txType'] == 'bonus'),
+      RefSpec('cashAccountId', 'Paid from / received in (FinTrack)', EntityType.financialAccount,
+          helper: 'Records the cash side in FinTrack once. Leave empty if you already entered this payment there.', visibleWhen: (d) => d['txType'] != 'split' && d['txType'] != 'bonus'),
+      RefSpec('sipPlanId', 'SIP instalment of', EntityType.sipPlan,
+          display: (r) => 'SIP ${MoneyFmt.format(r.integer('amountMinor'))} · ${r.str('frequency')}', filter: (r, f) => r['instrumentId'] == f['instrumentId'], visibleWhen: (d) => d['txType'] == 'buy'),
+      const TextSpec('externalRef', 'Order / contract note reference', helper: 'Prevents the same trade being recorded twice'),
+      const TextSpec('purpose', 'Purpose', hint: 'Retirement, child education, long-term growth'),
+      const TextSpec('notes', 'Notes', lines: 2),
+    ],
+  ),
+  EntityType.pricePoint: FormDefinition(
+    title: 'price',
+    defaults: () => {'priceDate': _today(), 'basis': 'manual', 'source': 'manual'},
+    prepare: (d) => {...d, if (d.intOrNull('priceE4') case final p?) '_price': InvestMath.formatQuantity(p)},
+    validate: (d) => (InvestMath.parseScaled(d.strOrNull('_price')) ?? 0) <= 0 ? {'_price': 'Enter the price, e.g. 1234.50'} : const {},
+    beforeSave: (d) => (Json.of(d)..remove('_price'))
+      ..['priceE4'] = InvestMath.parseScaled(d.strOrNull('_price'))
+      ..['basis'] = 'manual'
+      ..['source'] = 'manual'
+      ..['retrievedAtUtc'] = AppTime.isoUtc(AppTime.nowUtc()),
+    fields: const [
+      RefSpec('instrumentId', 'Instrument', EntityType.instrument, required: true),
+      DateSpec('priceDate', 'Market date', required: true, helper: 'The trading day or NAV date the price belongs to'),
+      TextSpec('_price', 'Price / NAV per unit (₹)', required: true, keyboard: TextInputType.numberWithOptions(decimal: true), helper: 'Recorded as a manual price with this date'),
+    ],
+  ),
+  EntityType.sipPlan: FormDefinition(
+    title: 'SIP',
+    defaults: () => {'frequency': 'monthly', 'dayOfMonth': 5, 'startDate': _today(), 'status': 'active', 'stepUpBps': 0},
+    prepare: (d) => _bpsToPct(d, 'stepUpBps', '_stepUp'),
+    validate: (d) => {
+      if (d.date('endDate') != null && d.date('startDate') != null && d.date('endDate')!.isBefore(d.date('startDate')!)) 'endDate': 'Must be after the start date',
+      if ((d['_stepUp'] as num?) case final v? when v < 0 || v > 100) '_stepUp': 'Enter 0–100',
+    },
+    beforeSave: (d) => _pctToBps(d, '_stepUp', 'stepUpBps'),
+    fields: [
+      const RefSpec('investmentAccountId', 'Account / folio', EntityType.investmentAccount, required: true),
+      RefSpec('instrumentId', 'Scheme', EntityType.instrument, required: true, filter: (r, _) => r['assetClass'] == 'mutualFund' || r['assetClass'] == 'etf'),
+      const MoneySpec('amountMinor', 'Instalment', required: true),
+      const EnumSpec('frequency', 'Frequency', ['monthly', 'weekly', 'quarterly']),
+      IntSpec('dayOfMonth', 'Instalment day', min: 1, max: 28, visibleWhen: (d) => d['frequency'] != 'weekly'),
+      const DateSpec('startDate', 'Start date', required: true),
+      const DateSpec('endDate', 'End date'),
+      const EnumSpec('status', 'Status', ['active', 'paused', 'cancelled', 'completed']),
+      const DecimalSpec('_stepUp', 'Annual step-up', suffix: '%'),
+      const RefSpec('cashAccountId', 'Debited from', EntityType.financialAccount),
+      const RefSpec('savingsGoalId', 'Linked goal', EntityType.savingsGoal),
       const TextSpec('notes', 'Notes', lines: 2),
     ],
   ),
@@ -1286,6 +1655,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       RefSpec('skillId', 'Related skill', EntityType.skill),
     ],
   ),
+  ...fitnessForms,
 };
 
 String _employmentLabel(Json r) => '${r.str('role')} · ${r.str('companyName')}';

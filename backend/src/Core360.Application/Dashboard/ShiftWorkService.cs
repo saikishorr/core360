@@ -110,7 +110,8 @@ public sealed class ShiftWorkService(IAppDbContext db, ICurrentUser currentUser,
         var items = await db.Set<RoutineItem>().AsNoTracking().Where(i => i.CommitmentId != null).ToListAsync(ct);
         var tasks = await db.Set<TaskItem>().AsNoTracking()
             .Where(t => !t.IsDeleted && t.Status == TaskItemStatus.Done && t.CompletedAtUtc >= fromUtc && t.CompletedAtUtc < toUtc).ToListAsync(ct);
-        return new CapacityDto(capacity, CapacityCalculator.Actuals(commitments, sessions, logs, items, tasks, weekStart, zone));
+        var workouts = await db.Set<WorkoutSession>().AsNoTracking().Where(w => !w.IsDeleted && w.Date >= weekStart && w.Date < weekEnd).ToListAsync(ct);
+        return new CapacityDto(capacity, CapacityCalculator.Actuals(commitments, sessions, logs, items, tasks, weekStart, zone, workouts));
     }
 
     private async Task<TimeZoneInfo> ZoneAsync(CancellationToken ct)

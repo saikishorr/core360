@@ -37,6 +37,11 @@ const Map<EntityType, String> _parentField = {
   EntityType.salaryRecord: 'employmentId',
   EntityType.workShift: 'shiftTemplateId',
   EntityType.routineItem: 'routineTemplateId',
+  EntityType.routineStep: 'workoutRoutineId',
+  EntityType.workoutSession: 'workoutRoutineId',
+  EntityType.mealPlanDay: 'mealPlanId',
+  EntityType.mealSlot: 'mealPlanDayId',
+  EntityType.mealSlotItem: 'mealSlotId',
   EntityType.syllabusTopic: 'examId',
   EntityType.mockTest: 'examId',
   EntityType.reviewCard: 'deckId',
@@ -53,6 +58,14 @@ const Map<EntityType, String> _parentField = {
   EntityType.dbChangeRecord: 'databaseId',
   EntityType.dnsRecord: 'domainAssetId',
   EntityType.invoicePayment: 'invoiceId',
+  EntityType.pricePoint: 'instrumentId',
+  EntityType.watchlistItem: 'watchlistId',
+  EntityType.priceAlert: 'instrumentId',
+  EntityType.researchNote: 'instrumentId',
+  EntityType.researchNoteRevision: 'researchNoteId',
+  EntityType.paperTrade: 'paperPortfolioId',
+  EntityType.sipPlan: 'instrumentId',
+  EntityType.investmentTransaction: 'instrumentId',
   EntityType.paymentMilestone: 'clientId',
   EntityType.monitorResult: 'endpointId',
   EntityType.monitorIncident: 'endpointId',
@@ -214,8 +227,8 @@ class LocalStore {
       final now = AppTime.nowUtc();
       if (existing.version == 0) {
         await (db.delete(db.outbox)..where((o) => o.entityType.equals(type.typeName) & o.entityId.equals(id))).go();
-        if (removed!['routineItemId'] != null) {
-          // Generated records keep a local tombstone so the routine generator respects the deletion.
+        if (removed!['routineItemId'] != null || removed!['isBuiltIn'] == true) {
+          // Generated and built-in records keep a local tombstone so the routine generator and the seeder respect the deletion.
           await (db.update(db.records)..where((r) => r.entityType.equals(type.typeName) & r.id.equals(id)))
               .write(RecordsCompanion(isDeleted: const Value(true), dirty: const Value(false), updatedAtMs: Value(now.millisecondsSinceEpoch)));
         } else {

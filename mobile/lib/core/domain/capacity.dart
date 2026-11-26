@@ -111,7 +111,8 @@ abstract final class Capacity {
     });
 
   /// Allocated vs actual per active commitment for the week starting [weekStart] (local dates).
-  static List<CommitmentWeek> actuals(Iterable<Json> commitments, Iterable<Json> sessions, Iterable<Json> logs, Iterable<Json> items, Iterable<Json> tasks, DateTime weekStart) {
+  static List<CommitmentWeek> actuals(Iterable<Json> commitments, Iterable<Json> sessions, Iterable<Json> logs, Iterable<Json> items, Iterable<Json> tasks, DateTime weekStart,
+      {Iterable<Json> workouts = const []}) {
     final active = activeCommitments(commitments);
     final ids = {for (final c in active) c.id};
     final w0 = _dayNo(weekStart);
@@ -136,6 +137,19 @@ abstract final class Capacity {
       if (c == null) continue;
       final m = s.integer('durationMinutes');
       study[k(c, day)] = (study[k(c, day)] ?? 0) + (m < 0 ? 0 : m);
+    }
+
+    // Workout sessions count towards the first active Fitness commitment (session time, like study sessions).
+    final fitness = active.where((c) => c['kind'] == 'fitness').firstOrNull?.id;
+    if (fitness != null) {
+      for (final w in workouts) {
+        final date = w.date('date');
+        final a = w.utc('startedAtUtc');
+        final b = w.utc('endedAtUtc');
+        if (date == null || a == null || b == null || !inWeek(_dayNo(date))) continue;
+        final m = b.difference(a).inMinutes;
+        study[k(fitness, _dayNo(date))] = (study[k(fitness, _dayNo(date))] ?? 0) + (m < 0 ? 0 : m);
+      }
     }
 
     final itemCommitment = {for (final i in items) if (i['commitmentId'] != null) i.id: i.str('commitmentId')};
@@ -200,7 +214,7 @@ abstract final class Capacity {
     final allocated = commitments.where(_active).fold(0, (a, c) => a + c.integer('weeklyMinutes'));
     final profile = Planning.profile(s);
     final capacity = compute(start, fromUtc, toUtc, shifts, meals, Planning.sleepTarget(s), profile?.intOrNull('commuteMinutes'), allocated);
-    final weekly = actuals(commitments, s[EntityType.studySession], s[EntityType.routineLog], s[EntityType.routineItem], s[EntityType.taskItem], start);
+    final weekly = actuals(commitments, s[EntityType.studySession], s[EntityType.routineLog], s[EntityType.routineItem], s[EntityType.taskItem], start, workouts: s[EntityType.workoutSession]);
     return (capacity, weekly);
   }
 }

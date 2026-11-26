@@ -1,0 +1,15 @@
+Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date
+ 
+Open Ended Schemes(Children’s Fund - Childrens' Fund)
+135762;INF846K01WO1;-;Axis Children's Fund;Direct Plan;Growth Option;31.6224;25-Nov-2026
+135765;INF846K01WP8;-;Axis Children's Fund;Direct Plan;IDCW Option;29.1299;25-Nov-2026
+135760;INF846K01WK9;-;Axis Children's Fund;Regular Plan;IDCW Option;25.3621;25-Nov-2026
+135764;INF846K01WR4;-;Axis Children's Fund;Direct Plan;Growth Option;32.2272;25-Nov-2026
+135763;INF846K01WS2;INF846K01WQ6;Axis Children's Fund;Direct Plan;IDCW Option;29.1850;25-Nov-2026
+135766;INF846K01WM5;-;Axis Children's Fund;Regular Plan;Growth Option;27.4870;25-Nov-2026
+ 
+ICICI Prudential Mutual Fund
+ 
+150685;INF109KC12K1;-;ICICI PRUDENTIAL TRANSPORTATION AND LOGISTICS FUND;Direct Plan;Growth;24.22;25-Nov-2026
+150684;INF109KC19J8;-;ICICI PRUDENTIAL TRANSPORTATION AND LOGISTICS FUND;Regular Plan;Growth;23.06;25-Nov-2026
+999999;-;-;Test fund with no NAV;Direct Plan;Growth;N.A.;25-Nov-2026

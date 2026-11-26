@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/local_store.dart';
+import '../../core/domain/fitness_data.dart';
 import '../../core/domain/routine.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
@@ -42,6 +43,7 @@ String describeRoutineItem(Json item) {
 /// Re-applies routines to the coming week after a template or item change (generated, unedited blocks only).
 Future<void> applyRoutineChanges(BuildContext context, WidgetRef ref) async {
   await refreshUpcomingRoutine(ref.read(localStoreProvider), days: 14);
+  await refreshUpcomingFitness(ref.read(localStoreProvider), days: 14);
   if (context.mounted) showSnack(context, 'Plan for the next 14 days updated. Blocks you edited were left alone.');
 }
 

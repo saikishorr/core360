@@ -56,7 +56,9 @@ public sealed class FinancialCategory : UserOwnedEntity
 /// Income and Expense change one account. Transfer moves money between two of the user's accounts and is
 /// never counted as income or expense. Adjustment corrects a balance (signed amount) and is excluded from reports.
 /// </summary>
-public enum TransactionType { Income, Expense, Transfer, Adjustment }
+/// Investment = cash moved into (negative) or out of (positive) Invest360 holdings: signed like an adjustment, never income or
+/// expense, generated only from an InvestmentTransaction (SourceType "InvestmentTransaction").
+public enum TransactionType { Income, Expense, Transfer, Adjustment, Investment }
 
 public enum TransactionStatus { Cleared, Pending, Expected }
 

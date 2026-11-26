@@ -3,6 +3,7 @@ import '../entities/entity_types.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
 import 'forecast.dart';
+import 'invest.dart';
 import 'snapshot.dart';
 
 /// Safe-to-spend today within the pay cycle. Mirrors backend Domain/Common/SafeToSpendServices.cs – same test vectors.
@@ -130,6 +131,7 @@ abstract final class SafeToSpend {
     Iterable<Json> investments = const [],
     Iterable<Json> goals = const [],
     Iterable<Json> contributions = const [],
+    Iterable<Json> sipPlans = const [],
   }) {
     final t = _date(today);
     final (start, next) = cycle(paydayDay, t);
@@ -173,6 +175,13 @@ abstract final class SafeToSpend {
     for (final i in investments) {
       final sip = i.integer('sipAmountMinor');
       if (i['isClosed'] != true && sip > 0) items.add(CashItem('sip', i.str('name'), start, sip));
+    }
+    // Invest360 SIPs: every instalment of the cycle stays reserved (purchases are investment movements, never "spent").
+    for (final p in sipPlans) {
+      if ((p['status'] ?? 'active') != 'active' || p['isDeleted'] == true) continue;
+      for (final d in InvestMath.planDates(p, start, next.subtract(const Duration(days: 1)))) {
+        items.add(CashItem('sip', 'SIP instalment', d, InvestMath.sipAmountOn(p, d)));
+      }
     }
     for (final g in goals) {
       final target = g.date('targetDate');
@@ -222,6 +231,7 @@ abstract final class SafeToSpend {
       subscriptions: s[EntityType.subscription],
       loanPayments: s[EntityType.loanPayment],
       investments: s[EntityType.investment],
+      sipPlans: s[EntityType.sipPlan],
       goals: s[EntityType.savingsGoal],
       contributions: s[EntityType.savingsContribution],
     );

@@ -23,7 +23,9 @@ public sealed record MonthSummaryDto(
     IReadOnlyList<CategoryTotalDto> IncomeByCategory,
     IReadOnlyList<BudgetStatusDto> Budgets);
 
-public sealed record NetWorthDto(long AccountsMinor, long InvestmentsMinor, long LiabilitiesMinor, long ReceivablesMinor, long NetWorthMinor);
+/// <param name="InvestmentsMinor">Manually valued investments (FDs, gold, PPF… in the Investments list).</param>
+/// <param name="PortfolioMinor">Invest360 holdings at their latest recorded price (unpriced holdings at cost – see <c>GET /invest/portfolio</c>).</param>
+public sealed record NetWorthDto(long AccountsMinor, long InvestmentsMinor, long LiabilitiesMinor, long ReceivablesMinor, long NetWorthMinor, long PortfolioMinor = 0);
 
 public sealed record CashFlowPointDto(int Year, int Month, long IncomeMinor, long ExpenseMinor, long NetMinor);
 
@@ -54,7 +56,7 @@ public sealed class FinanceService(IAppDbContext db, ICurrentUser currentUser)
             {
                 balance += row.TransactionType switch
                 {
-                    TransactionType.Income or TransactionType.Adjustment => row.Sum,
+                    TransactionType.Income or TransactionType.Adjustment or TransactionType.Investment => row.Sum,
                     TransactionType.Expense or TransactionType.Transfer => -row.Sum,
                     _ => 0,
                 };
@@ -129,7 +131,19 @@ public sealed class FinanceService(IAppDbContext db, ICurrentUser currentUser)
         var outstanding = await OutstandingByDirectionAsync(ct);
         var liabilities = outstanding.GetValueOrDefault(LoanDirection.Borrowed);
         var receivables = outstanding.GetValueOrDefault(LoanDirection.Lent);
-        return new NetWorthDto(accounts, investments, liabilities, receivables, accounts + investments + receivables - liabilities);
+        var portfolio = await PortfolioValueAsync(ct);
+        return new NetWorthDto(accounts, investments, liabilities, receivables, accounts + investments + portfolio + receivables - liabilities, portfolio);
+    }
+
+    /// <summary>Current value of Invest360 holdings (same rules as the portfolio endpoint).</summary>
+    public async Task<long> PortfolioValueAsync(CancellationToken ct)
+    {
+        var txs = await db.Set<InvestmentTransaction>().AsNoTracking().Where(t => !t.IsDeleted).ToListAsync(ct);
+        if (txs.Count == 0) return 0;
+        var ids = txs.Select(t => t.InstrumentId).Distinct().ToList();
+        var prices = await Invest.InvestService.RecentPricesAsync(db, ids, ct);
+        var today = TimeZoneHelper.LocalDate(DateTime.UtcNow, await ZoneAsync(ct));
+        return PortfolioMath.Build(txs, prices, today).Totals.ValueMinor;
     }
 
     /// <summary>Outstanding loan principal = principal minus principal components of paid instalments.</summary>
@@ -191,7 +205,8 @@ public sealed class FinanceService(IAppDbContext db, ICurrentUser currentUser)
         var goals = await db.Set<SavingsGoal>().AsNoTracking().Where(g => !g.IsDeleted && g.Status == SavingsGoalStatus.Active && g.TargetDate > today).ToListAsync(ct);
         var goalIds = goals.Select(g => g.Id).ToList();
         var contributions = await db.Set<SavingsContribution>().AsNoTracking().Where(c => !c.IsDeleted && goalIds.Contains(c.SavingsGoalId)).ToListAsync(ct);
-        return new SafeToSpendDto(true, SafeToSpend.Compute(day, today, zone, txs, recurring, subs, emis, investments, goals, contributions));
+        var sipPlans = await db.Set<SipPlan>().AsNoTracking().Where(p => !p.IsDeleted && p.Status == SipStatus.Active).ToListAsync(ct);
+        return new SafeToSpendDto(true, SafeToSpend.Compute(day, today, zone, txs, recurring, subs, emis, investments, goals, contributions, sipPlans));
     }
 
     private async Task<TimeZoneInfo> ZoneAsync(CancellationToken ct)

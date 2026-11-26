@@ -22,6 +22,9 @@ import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
 import '../quick_add/quick_add_sheet.dart';
 import '../finance/safe_to_spend_screens.dart';
+import '../fitness/fitness_cards.dart';
+import '../fitness/fitness_screens.dart';
+import '../../core/domain/fitness_data.dart';
 import '../planning/capacity_screens.dart';
 import '../revision/revision_screens.dart';
 import '../shiftwork/forecast_screens.dart';
@@ -43,6 +46,9 @@ enum DashWidget {
   phoneFree('Phone-free stretch', Icons.phonelink_erase_outlined),
   energy('Energy trend', Icons.bolt_outlined),
   weightGoal('Weight goal', Icons.monitor_weight_outlined),
+  todayWorkout('Today’s workout', Icons.fitness_center),
+  todayPlate('Today’s plate', Icons.restaurant_menu),
+  weightTrend('Weight trend', Icons.trending_up),
   foodBudget('Food vs budget', Icons.restaurant_outlined),
   drafts('Payments to confirm', Icons.receipt_long_outlined),
   safeToSpend('Safe to spend', Icons.event_available_outlined),
@@ -273,6 +279,14 @@ class DashboardScreen extends ConsumerWidget {
       case DashWidget.weightGoal:
         if (WeightTrend.activeGoal(s) == null) return const SizedBox.shrink();
         return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: WeightGoalCard(snapshot: s));
+      case DashWidget.todayWorkout:
+        if (todaysWorkout(s, nowUtc) == null) return const SizedBox.shrink();
+        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: TodayWorkoutCard(snapshot: s));
+      case DashWidget.todayPlate:
+        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: TodayPlateCard(snapshot: s));
+      case DashWidget.weightTrend:
+        if (WeightTrend.readings(s[EntityType.healthRecord]).length < 2) return const SizedBox.shrink();
+        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: WeightTrendCard(snapshot: s));
       case DashWidget.foodBudget:
         final food = ShiftWorkSummary(s, nowUtc).foodBudget;
         if (food == null) return const SizedBox.shrink();

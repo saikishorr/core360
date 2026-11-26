@@ -20,6 +20,18 @@ public class ProbeLiveTests
     }
 
     [Fact]
+    public async Task Real_amfi_nav_file_downloads_and_parses()
+    {
+        if (!Enabled) return;
+        var text = await new Core360.Application.Invest.HttpAmfiFeed().DownloadAsync(CancellationToken.None);
+        var (rows, skipped) = Core360.Application.Invest.AmfiNavParser.Parse(text);
+        Assert.True(rows.Count > 5000, $"only {rows.Count} schemes parsed");
+        Assert.True(skipped < rows.Count / 10, $"{skipped} lines skipped");
+        Assert.True(rows.Max(r => r.NavDate) > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-10), "latest NAV date is older than 10 days");
+        Assert.Throws<AggregateException>(() => new Core360.Application.Invest.HttpAmfiFeed("http://portal.amfiindia.com/spages/NAVAll.txt").DownloadAsync(CancellationToken.None).Wait()); // https only
+    }
+
+    [Fact]
     public async Task Host_names_resolving_to_loopback_are_blocked_at_connect_time()
     {
         if (!Enabled) return;

@@ -74,7 +74,8 @@ public static class SafeToSpend
         IEnumerable<LoanPayment> loanPayments,
         IEnumerable<Investment> investments,
         IEnumerable<SavingsGoal> goals,
-        IEnumerable<SavingsContribution> contributions)
+        IEnumerable<SavingsContribution> contributions,
+        IEnumerable<SipPlan>? sipPlans = null)
     {
         var (start, next) = Cycle(paydayDay, today);
         var daysLeft = next.DayNumber - today.DayNumber;
@@ -112,6 +113,14 @@ public static class SafeToSpend
 
         items.AddRange(investments.Where(i => !i.IsDeleted && !i.IsClosed && i.SipAmountMinor is > 0)
             .Select(i => new CashItem("sip", i.Name, start, i.SipAmountMinor!.Value)));
+
+        // Invest360 SIPs: every instalment of this pay cycle stays reserved (a SIP purchase is an investment movement, not spending,
+        // so it never reduces "spent" – reserving it is what keeps it out of safe-to-spend).
+        foreach (var plan in (sipPlans ?? []).Where(p => !p.IsDeleted && p.Status == SipStatus.Active))
+        {
+            items.AddRange(InvestMath.SipDates(plan.Frequency, plan.DayOfMonth, plan.StartDate, plan.EndDate, start, next.AddDays(-1))
+                .Select(d => new CashItem("sip", "SIP instalment", d, InvestMath.SipAmountOn(plan, d))));
+        }
 
         var contributionList = contributions.Where(c => !c.IsDeleted).ToList();
         foreach (var g in goals.Where(g => !g.IsDeleted && g.Status == SavingsGoalStatus.Active && g.TargetDate is { } td && td > today))

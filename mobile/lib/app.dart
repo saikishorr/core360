@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/domain/fitness_data.dart';
 import 'core/domain/routine.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/platform/signals.dart';
@@ -79,6 +80,7 @@ class _Core360AppState extends ConsumerState<Core360App> with WidgetsBindingObse
     if (!ref.read(sessionProvider).isReady) return;
     unawaited(() async {
       await refreshUpcomingRoutine(ref.read(localStoreProvider));
+      await refreshUpcomingFitness(ref.read(localStoreProvider));
       // Opt-in passive signals: read once when the app opens (no-op while every signal is off).
       await ref.read(signalsProvider.notifier).refreshAndImport();
     }()

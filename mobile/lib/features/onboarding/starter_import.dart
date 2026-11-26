@@ -299,6 +299,8 @@ final class StarterImport {
       }, 'tasks[$i] ${title ?? ''}');
     }
 
+    await _fitness(root);
+
     for (final (i, e) in _items(root, 'healthBaseline')) {
       final metric = _enum(e['metric'], const ['sleep', 'water', 'weight', 'workout', 'meal', 'steps', 'mood']);
       final value = e['value'];
@@ -307,6 +309,177 @@ final class StarterImport {
     }
 
     return report;
+  }
+
+  // ------------------------------------------------------------------ home fitness and diet
+
+  /// Existing record of [type] with this name (case-insensitive), e.g. a built-in exercise or food – reused instead of duplicated.
+  Future<String?> _byName(EntityType type, String? name) async {
+    if (name == null) return null;
+    final key = '${type.typeName}|${name.toLowerCase()}';
+    final cached = _nameIds[key];
+    if (cached != null) return cached;
+    final found = (await store.all(type)).where((r) => (r['name'] as String? ?? '').trim().toLowerCase() == name.toLowerCase()).firstOrNull;
+    if (found != null) _nameIds[key] = found['id'] as String;
+    return found?['id'] as String?;
+  }
+
+  final Map<String, String> _nameIds = {};
+
+  Future<String?> _named(EntityType type, String? name, Json fields, String label) async {
+    final existing = await _byName(type, name);
+    if (existing != null) {
+      report.alreadyThere++;
+      return existing;
+    }
+    final id = await _put(type, name ?? label, {'name': name, ...fields}, label);
+    if (id != null && name != null) _nameIds['${type.typeName}|${name.toLowerCase()}'] = id;
+    return id;
+  }
+
+  static int? _grams(Object? kg) {
+    final v = _num(kg);
+    return v == null || v <= 0 ? null : (v * 1000).round();
+  }
+
+  static double? _num(Object? v) => v is num ? v.toDouble() : (v is String ? double.tryParse(v.trim()) : null);
+
+  static const _weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+  Future<void> _fitness(Map<String, dynamic> root) async {
+    for (final (i, e) in _items(root, 'equipment')) {
+      final name = _text(e['name']);
+      await _named(EntityType.equipmentItem, name, {
+        'type': _enum(e['type'], const ['dumbbell', 'kettlebell', 'band', 'mat', 'bench', 'pullUpBar', 'other']) ?? 'other',
+        'loadGrams': _grams(e['weightKg']),
+        'quantity': _int(e['quantity'], min: 1, max: 50) ?? 1,
+        'notes': _text(e['notes']),
+      }, 'equipment[$i] ${name ?? ''}');
+    }
+
+    for (final (i, e) in _items(root, 'exercises')) {
+      final name = _text(e['name']);
+      final kind = _enum(e['kind'], const ['timed', 'reps']) ?? (e['seconds'] != null ? 'timed' : 'reps');
+      await _named(EntityType.exerciseDefinition, name, {
+        'kind': kind,
+        'defaultDurationSeconds': _int(e['seconds'], min: 1, max: 3600),
+        'repMin': _int(e['repMin'], min: 1, max: 200),
+        'repMax': _int(e['repMax'], min: 1, max: 200),
+        'met': _num(e['met']) ?? 3.5,
+        'muscleGroups': _text(e['muscles']),
+        'requiredEquipment': _text(e['equipment']),
+        'cues': _text(e['cues']),
+        'isPerSide': e['perSide'] == true,
+        'defaultLoadCount': _int(e['loadCount'], min: 1, max: 10),
+        'defaultLoadGrams': _grams(e['loadKg']),
+        'illustrationKey': _text(e['illustration']),
+      }, 'exercises[$i] ${name ?? ''}');
+    }
+
+    for (final (i, e) in _items(root, 'routines')) {
+      final name = _text(e['name']);
+      if (await _byName(EntityType.workoutRoutine, name) != null) {
+        report.alreadyThere++;
+        continue; // never rewrites an existing routine's steps
+      }
+      final routineId = await _put(EntityType.workoutRoutine, 'routine/${name ?? i}', {
+        'name': name,
+        'goal': _enum(e['goal'], const ['conditioning', 'strength', 'hypertrophy', 'mobility']) ?? 'strength',
+        'getReadySeconds': _int(e['getReadySeconds'], min: 0, max: 600) ?? 10,
+        'restBetweenExercisesSeconds': _int(e['restBetweenExercisesSeconds'], min: 0, max: 600) ?? 15,
+        'restBetweenSetsSeconds': _int(e['restBetweenSetsSeconds'], min: 0, max: 600) ?? 75,
+        'rounds': _int(e['rounds'], min: 1, max: 10) ?? 1,
+        'tags': _text(e['tags']),
+        'notes': _text(e['notes']),
+      }, 'routines[$i] ${name ?? ''}');
+      if (routineId == null) continue;
+      for (final (j, st) in _list(e['steps'])) {
+        final exerciseId = await _byName(EntityType.exerciseDefinition, _text(st['exercise']));
+        if (exerciseId == null) {
+          report.problems.add('routines[$i].steps[$j]: exercise "${_text(st['exercise']) ?? ''}" not found – add it under "exercises"');
+          continue;
+        }
+        await _put(EntityType.routineStep, 'routine/${name ?? i}/$j', {
+          'workoutRoutineId': routineId,
+          'exerciseId': exerciseId,
+          'sortOrder': j,
+          'sets': _int(st['sets'], min: 1, max: 10) ?? 1,
+          'durationSeconds': _int(st['seconds'], min: 1, max: 3600),
+          'repMin': _int(st['repMin'], min: 1, max: 200),
+          'repMax': _int(st['repMax'], min: 1, max: 200),
+          'loadCount': _int(st['loadCount'], min: 1, max: 10),
+          'loadGrams': _grams(st['loadKg']),
+          'restSecondsOverride': _int(st['restSeconds'], min: 0, max: 600),
+          'isPerSide': st['perSide'] == true,
+        }, 'routines[$i].steps[$j]');
+      }
+    }
+
+    for (final (i, e) in _items(root, 'foods')) {
+      final name = _text(e['name']);
+      await _named(EntityType.foodItem, name, {
+        'servingDescription': _text(e['serving']),
+        'servingSize': _num(e['servingSize']) ?? 100,
+        'servingUnit': _enum(e['unit'], const ['g', 'ml']) ?? 'g',
+        'kcal': _num(e['kcal']),
+        'proteinG': _num(e['protein']) ?? 0,
+        'carbsG': _num(e['carbs']) ?? 0,
+        'fatG': _num(e['fat']) ?? 0,
+        'dietClass': _enum(e['dietClass'], const ['veg', 'egg', 'nonVeg']) ?? 'veg',
+        'isScalable': e['scalable'] == true,
+        'category': _text(e['category']),
+      }, 'foods[$i] ${name ?? ''}');
+    }
+
+    for (final (i, e) in _items(root, 'dietRules')) {
+      final day = _enum(e['day'], _weekdays);
+      if ((await store.all(EntityType.dietRule)).any((r) => r['dayOfWeek'] == day && r['isActive'] != false)) {
+        report.alreadyThere++;
+        continue;
+      }
+      await _put(EntityType.dietRule, 'rule/$day', {'dayOfWeek': day, 'forbiddenClasses': _text(e['avoid']) ?? 'nonVeg', 'treatEggAsNonVeg': e['eggsAsNonVeg'] != false}, 'dietRules[$i]');
+    }
+
+    final plan = root['mealPlan'];
+    if (plan is! Map || plan['example'] == true) return;
+    final p = plan.cast<String, dynamic>();
+    final name = _text(p['name']) ?? 'My meal plan';
+    final planId = await _named(EntityType.mealPlan, name, {'notes': _text(p['notes']), 'isActive': p['active'] != false}, 'mealPlan');
+    if (planId == null) return;
+    for (final (d, day) in _list(p['days'])) {
+      final weekday = _enum(day['day'], _weekdays);
+      final existingDay = (await store.all(EntityType.mealPlanDay, parentId: planId)).where((x) => x['dayOfWeek'] == weekday).firstOrNull;
+      final dayId = existingDay?['id'] as String? ?? await _put(EntityType.mealPlanDay, 'plan/$name/$weekday', {'mealPlanId': planId, 'dayOfWeek': weekday}, 'mealPlan.days[$d]');
+      if (dayId == null) continue;
+      for (final (k, slot) in _list(day['slots'])) {
+        final slotName = _text(slot['name']);
+        final existingSlot = (await store.all(EntityType.mealSlot, parentId: dayId)).where((x) => (x['name'] as String? ?? '').toLowerCase() == (slotName ?? '').toLowerCase()).firstOrNull;
+        if (existingSlot != null) {
+          report.alreadyThere++;
+          continue;
+        }
+        final slotId = await _put(EntityType.mealSlot, 'plan/$name/$weekday/${slotName ?? k}', {
+          'mealPlanDayId': dayId,
+          'name': slotName,
+          'kind': _enum(slot['kind'], const ['breakfast', 'midMorning', 'lunch', 'preWorkout', 'postWorkout', 'dinner', 'bedtime', 'snack']) ?? 'snack',
+          'anchor': _enum(slot['anchor'], const ['wake', 'sleepStart', 'workoutStart', 'workoutEnd', 'shiftStart', 'shiftEnd', 'dayStart']) ?? 'wake',
+          'offsetMinutes': _int(slot['offsetMinutes'], min: -1440, max: 1440) ?? 0,
+          'durationMinutes': _int(slot['durationMinutes'], min: 5, max: 240) ?? 20,
+          'reminderEnabled': slot['reminder'] == true,
+          'sortOrder': k,
+        }, 'mealPlan.days[$d].slots[$k]');
+        if (slotId == null) continue;
+        for (final (n, item) in _list(slot['items'])) {
+          final foodId = await _byName(EntityType.foodItem, _text(item['food']));
+          if (foodId == null) {
+            report.problems.add('mealPlan.days[$d].slots[$k].items[$n]: food "${_text(item['food']) ?? ''}" not found – add it under "foods"');
+            continue;
+          }
+          await _put(EntityType.mealSlotItem, 'plan/$name/$weekday/${slotName ?? k}/$n', {'mealSlotId': slotId, 'foodItemId': foodId, 'servings': _num(item['servings']) ?? 1, 'sortOrder': n},
+              'mealPlan.days[$d].slots[$k].items[$n]');
+        }
+      }
+    }
   }
 
   // ------------------------------------------------------------------ saving

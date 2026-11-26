@@ -1631,6 +1631,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_records_dirty',
     'CREATE INDEX idx_records_dirty ON records (dirty)',
   );
+  late final Index idxRecordsTypeParent = Index(
+    'idx_records_type_parent',
+    'CREATE INDEX idx_records_type_parent ON records (entity_type, parent_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1641,6 +1645,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     keyValues,
     idxRecordsTypeSort,
     idxRecordsDirty,
+    idxRecordsTypeParent,
   ];
 }
 

@@ -23,6 +23,10 @@ cd mobile && dart run build_runner build --delete-conflicting-outputs && flutter
 # Kotlin unit tests (signals, parsers) – needs JAVA_HOME as below
 cd mobile/android && ./gradlew :app:testDebugUnitTest
 ```
+```bash
+# release APKs for sideloading → dist/Core360-<pubspec version>-{universal,arm64-v8a,armeabi-v7a}.apk (overwrites the same version)
+bash scripts/build-apks.sh
+```
 A task is done only when backend tests pass, `flutter analyze` reports no issues and `flutter test` passes (and the Kotlin unit tests when `android/` code changed).
 
 ## Architecture rules

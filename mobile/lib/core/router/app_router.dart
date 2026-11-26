@@ -6,7 +6,9 @@ import '../../features/auth/auth_screens.dart';
 import '../../features/career/career_screens.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/devdesk/devdesk_hub.dart';
+import '../../features/invest/invest_screens.dart';
 import '../../features/finance/finance_screens.dart';
+import '../../features/fitness/fitness_screens.dart';
 import '../../features/forms/entity_forms.dart';
 import '../../features/insights/insights_screen.dart';
 import '../../features/life/life_screens.dart';
@@ -86,6 +88,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       ...lifeRoutes,
+      ...fitnessRoutes,
       ...routineRoutes,
       ...wellbeingRoutes,
       ...forecastRoutes,
@@ -94,6 +97,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...safeToSpendRoutes,
       ...closeOutRoutes,
       ...financeRoutes,
+      ...investRoutes,
       ...careerRoutes,
       ...devDeskRoutes,
       ...recoveryRoutes,

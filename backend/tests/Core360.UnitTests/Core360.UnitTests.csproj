@@ -24,4 +24,8 @@
     <ProjectReference Include="..\..\src\Core360.Infrastructure\Core360.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

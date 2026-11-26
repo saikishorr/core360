@@ -8,7 +8,7 @@ Source: `mobile/lib/core/theme/` (tokens + Material 3 theme) and `mobile/lib/cor
 |---|---|---|---|
 | `AppColors.navy` (primary) | `#0B1B3F` | primary `#93C5FD` | App identity, primary buttons, selection |
 | LifeOS accent | `#2563EB` electric blue | `#60A5FA` | Life tab, tasks, planner, habits |
-| FinTrack accent | `#059669` emerald | `#34D399` | Finance tab, money UI |
+| FinTrack accent | `#047857` emerald 700 (was `#059669`; darkened for WCAG AA with white text) | `#34D399` | Finance tab, money UI |
 | CareerOS accent | `#7C3AED` royal purple | `#A78BFA` | Career tab, applications, learning |
 | DevDesk accent | `#115E59` teal-800 | `#2DD4BF` | Dev tab, projects, bugs, snippets, infrastructure (light value chosen for WCAG AA small text on 12 % tints; use `context.onAccent` for text on filled accent surfaces) |
 | success / warning / danger / info | `#16A34A` / `#D97706` / `#DC2626` / `#0284C7` | same | Status only – never decoration |
