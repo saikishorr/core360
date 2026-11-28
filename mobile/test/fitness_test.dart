@@ -514,16 +514,17 @@ void main() {
       final v1 = AppDatabase(NativeDatabase(file));
       await LocalStore(v1).save(EntityType.note, {'title': 'kept', 'kind': 'note', 'content': '', 'entryDate': '2026-11-30'});
       await v1.customStatement('DROP INDEX idx_records_type_parent');
+      await v1.customStatement('DROP TABLE media_days');
       await v1.customStatement('PRAGMA user_version = 1');
       await v1.close();
 
       final v2 = AppDatabase(NativeDatabase(file));
-      expect(v2.schemaVersion, 3);
+      expect(v2.schemaVersion, 4);
       expect((await LocalStore(v2).all(EntityType.note)).single['title'], 'kept');
       final indexes = await v2.customSelect("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_records_type_parent'").get();
       expect(indexes, hasLength(1));
       final version = await v2.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 3);
+      expect(version.data.values.first, 4);
       await v2.close();
       await dir.delete(recursive: true);
     });

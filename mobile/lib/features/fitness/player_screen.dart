@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/app_database.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/fitness.dart';
+import '../../core/domain/exercise_guidance.dart';
+import '../../core/domain/fitness_seed.dart';
 import '../../core/domain/fitness_data.dart';
 import '../../core/domain/fitness_insights.dart';
 import '../../core/domain/snapshot.dart';
@@ -33,8 +35,13 @@ final class SetResult {
 
   Json toJson() => {'actualSeconds': actualSeconds, 'reps': reps, 'loadCount': loadCount, 'loadGrams': loadGrams, 'skipped': skipped};
 
-  static SetResult fromJson(Json j) =>
-      SetResult(actualSeconds: j.integer('actualSeconds'), reps: j.intOrNull('reps'), loadCount: j.intOrNull('loadCount'), loadGrams: j.intOrNull('loadGrams'), skipped: j.flag('skipped'));
+  static SetResult fromJson(Json j) => SetResult(
+    actualSeconds: j.integer('actualSeconds'),
+    reps: j.intOrNull('reps'),
+    loadCount: j.intOrNull('loadCount'),
+    loadGrams: j.intOrNull('loadGrams'),
+    skipped: j.flag('skipped'),
+  );
 }
 
 /// Persisted player session (key/value store), so a killed process resumes where the wall clock says it should be.
@@ -70,7 +77,10 @@ List<Json> sessionStepResults(RoutineSummary r, Map<int, SetResult> results) {
       'exerciseId': r.steps[i]['exerciseId'],
       'name': r.exerciseName(i),
       'actualSeconds': done.fold(0, (a, x) => a + x.actualSeconds),
-      'reps': [for (final x in done) if (x.reps != null) x.reps],
+      'reps': [
+        for (final x in done)
+          if (x.reps != null) x.reps,
+      ],
       'loadCount': done.where((x) => x.loadCount != null).firstOrNull?.loadCount ?? r.steps[i].intOrNull('loadCount'),
       'loadGrams': done.where((x) => x.loadGrams != null).firstOrNull?.loadGrams ?? r.steps[i].intOrNull('loadGrams'),
       'skipped': done.isEmpty,
@@ -106,6 +116,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
   final _notes = TextEditingController();
   String? _error;
   DataSnapshot? _snapshot;
+  bool _illustrationMotion = true;
 
   List<WorkoutSegment> get _t => _r!.timeline;
 
@@ -132,12 +143,24 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
 
   Future<DataSnapshot> _load() async {
     final store = ref.read(localStoreProvider);
-    return DataSnapshot({for (final t in const [EntityType.workoutRoutine, EntityType.routineStep, EntityType.exerciseDefinition, EntityType.healthRecord, EntityType.planningProfile, EntityType.workoutSession, EntityType.equipmentItem]) t: await store.all(t)});
+    return DataSnapshot({
+      for (final t in const [
+        EntityType.workoutRoutine,
+        EntityType.routineStep,
+        EntityType.exerciseDefinition,
+        EntityType.healthRecord,
+        EntityType.planningProfile,
+        EntityType.workoutSession,
+        EntityType.equipmentItem,
+      ])
+        t: await store.all(t),
+    });
   }
 
   Future<void> _init() async {
     final db = ref.read(databaseProvider);
     _cues = WorkoutCues(await CueSettings.load(db));
+    _illustrationMotion = await db.getValue('fitness.illustrationMotion') != 'false';
     final s = await _load();
     _snapshot = s;
     final saved = await PlayerStore.load(db);
@@ -149,13 +172,19 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
     }
     final resume = saved != null && saved['routineId'] == routine.id;
     final setsDelta = resume ? saved.integer('setsDelta') : FitnessData.setsDelta(FitnessData.profile(s), AppTime.today());
-    final r = RoutineSummary(routine, FitnessData.stepsOf(s[EntityType.routineStep], routine.id), s.index(EntityType.exerciseDefinition),
-        bodyKg: FitnessData.latestWeightKg(s[EntityType.healthRecord]), setsDelta: setsDelta);
+    final r = RoutineSummary(
+      routine,
+      FitnessData.stepsOf(s[EntityType.routineStep], routine.id),
+      s.index(EntityType.exerciseDefinition),
+      bodyKg: FitnessData.latestWeightKg(s[EntityType.healthRecord]),
+      setsDelta: setsDelta,
+    );
     if (r.timeline.isEmpty) {
       setState(() => _error = 'This routine has no exercises yet.');
       return;
     }
     _r = r;
+    ExerciseIllustration.precache(r.exercises.map((e) => FitnessSeed.illustrationKeyFor(e)));
     final now = AppTime.nowUtc();
     if (resume) {
       _startedAt = AppTime.parseUtc(saved['startedAtUtc']);
@@ -235,7 +264,9 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
         await _cues.vibrate('work');
         final sets = _setsOf(seg.stepIndex);
         final step = _r!.steps[seg.stepIndex];
-        final target = seg.seconds != null ? '${seg.seconds} seconds' : '${step.intOrNull('repMin') ?? ''}${step.intOrNull('repMax') == null ? ' or more' : ' to ${step.integer('repMax')}'} reps';
+        final target = seg.seconds != null
+            ? '${seg.seconds} seconds'
+            : '${step.intOrNull('repMin') ?? ''}${step.intOrNull('repMax') == null ? ' or more' : ' to ${step.integer('repMax')}'} reps';
         await _cues.speak('${_r!.exerciseName(seg.stepIndex)}${sets > 1 ? ', set ${seg.set} of $sets' : ''}. $target.');
     }
     await _notify(s);
@@ -344,19 +375,28 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
   (int, int?, int?) _prefill(int index) {
     final seg = _t[index];
     final step = _r!.steps[seg.stepIndex];
-    final last = (_snapshot![EntityType.workoutSession].where((w) => w['workoutRoutineId'] == _r!.routine.id).toList()..sort((a, b) => b.str('startedAtUtc').compareTo(a.str('startedAtUtc'))))
-        .map((w) => sessionResults(w).where((x) => x['stepId'] == step.id).firstOrNull)
-        .whereType<Json>()
-        .firstOrNull;
+    final last =
+        (_snapshot![EntityType.workoutSession].where((w) => w['workoutRoutineId'] == _r!.routine.id).toList()
+              ..sort((a, b) => b.str('startedAtUtc').compareTo(a.str('startedAtUtc'))))
+            .map((w) => sessionResults(w).where((x) => x['stepId'] == step.id).firstOrNull)
+            .whereType<Json>()
+            .firstOrNull;
     final reps = (last?['reps'] as List?)?.cast<num>();
     final prev = reps != null && reps.length >= seg.set ? reps[seg.set - 1].toInt() : null;
-    return (prev ?? step.intOrNull('repMax') ?? step.intOrNull('repMin') ?? 10, last?.intOrNull('loadCount') ?? step.intOrNull('loadCount'), last?.intOrNull('loadGrams') ?? step.intOrNull('loadGrams'));
+    return (
+      prev ?? step.intOrNull('repMax') ?? step.intOrNull('repMin') ?? 10,
+      last?.intOrNull('loadCount') ?? step.intOrNull('loadCount'),
+      last?.intOrNull('loadGrams') ?? step.intOrNull('loadGrams'),
+    );
   }
 
   Future<void> _doneSet() async {
     final index = _state!.index;
     final (reps, count, grams) = _prefill(index);
-    final picked = await showModalBottomSheet<int>(context: context, builder: (c) => _RepsSheet(initial: reps, load: loadLabel(count, grams)));
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      builder: (c) => _RepsSheet(initial: reps, load: loadLabel(count, grams)),
+    );
     if (picked == null || !mounted) return;
     final now = AppTime.nowUtc();
     _closeSegment(index, now);
@@ -431,7 +471,12 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null) return Scaffold(appBar: AppBar(), body: EmptyState(icon: Icons.fitness_center, title: _error!));
+    if (_error != null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: EmptyState(icon: Icons.fitness_center, title: _error!),
+      );
+    }
     if (_r == null || _state == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return _finished ? _finishView(context) : _playerView(context);
   }
@@ -446,6 +491,11 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
     final step = seg.kind == SegmentKind.work ? _r!.steps[seg.stepIndex] : null;
     final exercise = seg.kind == SegmentKind.work ? _r!.exercises[seg.stepIndex] : null;
     final next = _nextExercise(s.index);
+    final nextSegment = _t.skip(s.index + 1).where((x) => x.kind == SegmentKind.work).firstOrNull;
+    final nextExercise = nextSegment == null ? null : _r!.exercises[nextSegment.stepIndex];
+    final preview = exercise ?? nextExercise;
+    final perSide = seg.kind == SegmentKind.work && _r!.plans[seg.stepIndex].isPerSide;
+    final secondSide = perSide && total != null && remaining != null && remaining <= total ~/ 2;
     final showNext = seg.kind != SegmentKind.work || (remaining != null && remaining <= 5);
     final accent = seg.kind == SegmentKind.rest ? AppColors.info : context.accentOf(AppModule.life);
     final t = Theme.of(context).textTheme;
@@ -462,77 +512,183 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(Spacing.lg),
-            child: Column(children: [
-              Row(children: [
-                Expanded(child: Text(_r!.routine.str('name'), style: t.titleMedium)),
-                Text('$workIndex / $workTotal', style: t.labelLarge),
-                IconButton(tooltip: 'Sound, voice and vibration', icon: const Icon(Icons.volume_up_outlined), onPressed: _cueSettings),
-              ]),
-              const SizedBox(height: Spacing.sm),
-              Text(_segmentTitle(s.index), style: t.headlineSmall, textAlign: TextAlign.center),
-              if (step != null)
-                Text(
-                  [
-                    if (seg.seconds == null) stepTarget(step, exercise).replaceFirst(RegExp(r'^\d+ × '), 'Set ${seg.set} · '),
-                    if (_setsOf(seg.stepIndex) > 1 && seg.seconds != null) 'Set ${seg.set} of ${_setsOf(seg.stepIndex)}',
-                    loadLabel(step.intOrNull('loadCount'), step.intOrNull('loadGrams')),
-                    if (step.flag('slowTempo')) '3 s down, 1 s pause',
-                  ].join(' · '),
-                  style: t.bodyMedium,
-                  textAlign: TextAlign.center,
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(_r!.routine.str('name'), style: t.titleMedium)),
+                    Text('$workIndex / $workTotal', style: t.labelLarge),
+                    IconButton(tooltip: 'Sound, voice and vibration', icon: const Icon(Icons.volume_up_outlined), onPressed: _cueSettings),
+                  ],
                 ),
-              const SizedBox(height: Spacing.lg),
-              Expanded(
-                child: Center(
-                  child: _Ring(
-                    value: total == null || remaining == null ? null : remaining / total,
-                    color: accent,
-                    label: remaining == null ? 'Go' : secondsLabel(remaining),
-                    semantics: remaining == null ? 'Rep set – tap Done set when finished' : '$remaining seconds left',
-                    child: exercise == null ? null : ExerciseIllustration(illustrationKey: exercise.strOrNull('illustrationKey'), size: 64, color: accent),
+                const SizedBox(height: Spacing.sm),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        Text(_segmentTitle(s.index), style: t.headlineSmall, textAlign: TextAlign.center),
+                        if (step != null)
+                          Text(
+                            [
+                              if (seg.seconds == null) stepTarget(step, exercise).replaceFirst(RegExp(r'^\d+ × '), 'Set ${seg.set} · '),
+                              if (_setsOf(seg.stepIndex) > 1 && seg.seconds != null) 'Set ${seg.set} of ${_setsOf(seg.stepIndex)}',
+                              loadLabel(step.intOrNull('loadCount'), step.intOrNull('loadGrams')),
+                              if (step.flag('slowTempo')) '3 s down, 1 s pause',
+                            ].join(' · '),
+                            style: t.bodyMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                        const SizedBox(height: Spacing.lg),
+                        if (exercise == null && next != null) Text('Up next: $next', style: t.titleMedium),
+                        if (preview != null) ...[
+                          Semantics(
+                            button: true,
+                            label: 'How to do it: ${preview.str('name')}',
+                            child: InkWell(
+                              onTap: () => _howTo(preview),
+                              child: Center(
+                                child: _picture(preview, animate: exercise != null, mirrored: secondSide),
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(onPressed: () => _howTo(preview), icon: const Icon(Icons.info_outline), label: const Text('How to do it')),
+                          if (exercise == null && preview.str('cues').trim().isNotEmpty) Text(preview.str('cues').split('\n').first, textAlign: TextAlign.center),
+                        ],
+                        if (perSide)
+                          Text(
+                            total == null
+                                ? 'Left then right - reps per side'
+                                : secondSide
+                                ? 'Right side - switch sides'
+                                : 'Left side',
+                            style: t.titleMedium,
+                          ),
+                        Center(
+                          child: _Ring(
+                            value: total == null || remaining == null ? null : remaining / total,
+                            color: accent,
+                            label: remaining == null ? 'Go' : secondsLabel(remaining),
+                            semantics: remaining == null ? 'Rep set - tap Done set when finished' : '$remaining seconds left',
+                          ),
+                        ),
+                        const SizedBox(height: Spacing.md),
+                        if (cues.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: Spacing.sm),
+                            child: Column(
+                              children: [for (final c in cues) Text('• $c', style: t.bodyMedium, textAlign: TextAlign.center)],
+                            ),
+                          ),
+                        if (exercise != null && showNext && next != null) Text('Next: $next', style: t.titleMedium?.copyWith(color: accent)),
+                        if (s.paused) Text('Paused', style: t.titleMedium?.copyWith(color: AppColors.warning)),
+                        const SizedBox(height: Spacing.md),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              if (cues.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: Spacing.sm),
-                  child: Column(children: [for (final c in cues) Text('• $c', style: t.bodyMedium, textAlign: TextAlign.center)]),
+                if (seg.kind == SegmentKind.work && seg.seconds == null)
+                  SizedBox(
+                    width: double.infinity,
+                    height: 64,
+                    child: FilledButton.icon(onPressed: _doneSet, icon: const Icon(Icons.check), label: const Text('Done set')),
+                  ),
+                const SizedBox(height: Spacing.md),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _BigButton(icon: Icons.skip_previous, label: 'Previous', onPressed: _previous),
+                    _BigButton(icon: s.paused ? Icons.play_arrow : Icons.pause, label: s.paused ? 'Resume' : 'Pause', onPressed: _pauseResume, primary: true),
+                    _BigButton(icon: Icons.skip_next, label: 'Skip', onPressed: _skip),
+                  ],
                 ),
-              if (showNext && next != null) Text('Next: $next', style: t.titleMedium?.copyWith(color: accent)),
-              if (s.paused) Text('Paused', style: t.titleMedium?.copyWith(color: AppColors.warning)),
-              const SizedBox(height: Spacing.md),
-              if (seg.kind == SegmentKind.work && seg.seconds == null)
-                SizedBox(
-                  width: double.infinity,
-                  height: 64,
-                  child: FilledButton.icon(onPressed: _doneSet, icon: const Icon(Icons.check), label: const Text('Done set')),
+                const SizedBox(height: Spacing.sm),
+                Wrap(
+                  alignment: WrapAlignment.spaceEvenly,
+                  children: [
+                    TextButton.icon(
+                      style: TextButton.styleFrom(minimumSize: const Size(120, 48)),
+                      onPressed: seg.kind == SegmentKind.rest ? _addRest : null,
+                      icon: const Icon(Icons.more_time),
+                      label: const Text('+10 s rest'),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(minimumSize: const Size(120, 48), foregroundColor: context.dangerText),
+                      onPressed: _end,
+                      icon: const Icon(Icons.stop_circle_outlined),
+                      label: const Text('End workout'),
+                    ),
+                  ],
                 ),
-              const SizedBox(height: Spacing.md),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                _BigButton(icon: Icons.skip_previous, label: 'Previous', onPressed: _previous),
-                _BigButton(icon: s.paused ? Icons.play_arrow : Icons.pause, label: s.paused ? 'Resume' : 'Pause', onPressed: _pauseResume, primary: true),
-                _BigButton(icon: Icons.skip_next, label: 'Skip', onPressed: _skip),
-              ]),
-              const SizedBox(height: Spacing.sm),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                TextButton.icon(
-                  style: TextButton.styleFrom(minimumSize: const Size(120, 48)),
-                  onPressed: seg.kind == SegmentKind.rest ? _addRest : null,
-                  icon: const Icon(Icons.more_time),
-                  label: const Text('+10 s rest'),
-                ),
-                TextButton.icon(
-                  style: TextButton.styleFrom(minimumSize: const Size(120, 48), foregroundColor: context.dangerText),
-                  onPressed: _end,
-                  icon: const Icon(Icons.stop_circle_outlined),
-                  label: const Text('End workout'),
-                ),
-              ]),
-            ]),
+                const Text(safetyNote, textAlign: TextAlign.center),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _picture(Json exercise, {bool animate = false, bool mirrored = false}) => ExerciseIllustration(
+    key: ValueKey('picture:${exercise.id}'),
+    illustrationKey: FitnessSeed.illustrationKeyFor(exercise),
+    size: 320,
+    muscleGroups: exercise.str('muscleGroups'),
+    equipment: exercise.str('requiredEquipment'),
+    label: '${exercise.str('name')}: ${exercise.str('cues').replaceAll('\n', ', ')}',
+    animate: animate && _illustrationMotion,
+    paused: _state!.paused,
+    mirrored: mirrored,
+    goblet: exercise.str('name').contains('goblet'),
+  );
+
+  Future<void> _howTo(Json exercise) async {
+    if (!_state!.paused) await _pauseResume();
+    if (!mounted) return;
+    final steps = exercise.str('cues').split('\n').where((c) => c.trim().isNotEmpty).toList();
+    final base = ExerciseGuidance.baseKey(FitnessSeed.illustrationKeyFor(exercise) ?? '');
+    final mistakes = ExerciseGuidance.mistakes[base];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(c).height * 0.85,
+          child: ListView(
+            padding: Spacing.page,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text('How to do it', style: Theme.of(c).textTheme.titleLarge)),
+                  IconButton(tooltip: 'Close instructions', onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close)),
+                ],
+              ),
+              Text(exercise.str('name'), style: Theme.of(c).textTheme.titleMedium),
+              Center(child: _picture(exercise)),
+              for (final (i, step) in steps.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Spacing.sm),
+                  child: Text('${i + 1}. $step'),
+                ),
+              const SectionHeader('Muscles worked'),
+              Text(exercise.str('muscleGroups').isEmpty ? 'Not specified' : exercise.str('muscleGroups')),
+              const SectionHeader('Equipment'),
+              Text(exercise.str('requiredEquipment').isEmpty ? 'Bodyweight' : exercise.str('requiredEquipment')),
+              const SectionHeader('Common mistakes'),
+              if (mistakes != null)
+                for (final mistake in mistakes.split('; ')) Text('\u2022 $mistake')
+              else
+                const Text('No movement-specific guidance added. Ask a qualified trainer to check your form.'),
+              const SizedBox(height: Spacing.md),
+              const Text(safetyNote),
+              const SizedBox(height: Spacing.md),
+              FilledButton.icon(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.check), label: const Text('Back to workout')),
+            ],
+          ),
+        ),
+      ),
+    );
+    // Closing never restarts a timer unexpectedly: the player offers Resume.
+    if (mounted) setState(() {});
   }
 
   Future<void> _cueSettings() async {
@@ -541,15 +697,39 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SwitchListTile(title: const Text('3-2-1 beeps'), value: _cues.settings.beeps, onChanged: (v) => set(() => _cues.settings = _cues.settings.copyWith(beeps: v))),
-            SwitchListTile(title: const Text('Voice announcements (on-device)'), value: _cues.settings.voice, onChanged: (v) => set(() => _cues.settings = _cues.settings.copyWith(voice: v))),
-            SwitchListTile(title: const Text('Vibration'), value: _cues.settings.vibration, onChanged: (v) => set(() => _cues.settings = _cues.settings.copyWith(vibration: v))),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile(
+                title: const Text('Exercise animation'),
+                value: _illustrationMotion,
+                onChanged: (v) {
+                  setState(() => _illustrationMotion = v);
+                  set(() {});
+                },
+              ),
+              SwitchListTile(
+                title: const Text('3-2-1 beeps'),
+                value: _cues.settings.beeps,
+                onChanged: (v) => set(() => _cues.settings = _cues.settings.copyWith(beeps: v)),
+              ),
+              SwitchListTile(
+                title: const Text('Voice announcements (on-device)'),
+                value: _cues.settings.voice,
+                onChanged: (v) => set(() => _cues.settings = _cues.settings.copyWith(voice: v)),
+              ),
+              SwitchListTile(
+                title: const Text('Vibration'),
+                value: _cues.settings.vibration,
+                onChanged: (v) => set(() => _cues.settings = _cues.settings.copyWith(vibration: v)),
+              ),
+            ],
+          ),
         ),
       ),
     );
     await _cues.settings.save(db);
+    await db.setValue('fitness.illustrationMotion', '$_illustrationMotion');
   }
 
   Widget _finishView(BuildContext context) {
@@ -561,47 +741,67 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
     final t = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: Text(_status == 'completed' ? 'Workout complete' : 'Workout ended'), automaticallyImplyLeading: false),
-      body: ListView(padding: Spacing.page, children: [
-        StatGrid(children: [
-          StatTile(label: 'Duration', value: secondsLabel(minutes > 5999 ? 5999 : minutes), icon: Icons.timer_outlined),
-          StatTile(label: 'Exercises done', value: '$done', icon: Icons.check_circle_outline),
-          StatTile(label: 'Skipped', value: '${steps.length - done}', icon: Icons.skip_next),
-          StatTile(label: 'Calories', value: kcal == null ? '—' : '≈ $kcal', caption: 'estimate', icon: Icons.local_fire_department_outlined),
-        ]),
-        const SizedBox(height: Spacing.sm),
-        Text(kcal == null ? 'Log your weight to get a calorie estimate.' : 'Estimate from your body weight and active time (rest not counted).', style: t.bodySmall),
-        const SectionHeader('How hard was it? (RPE)'),
-        Wrap(spacing: Spacing.xs, runSpacing: Spacing.xs, children: [
-          for (var i = 1; i <= 10; i++)
-            ChoiceChip(
-              label: Text('$i'),
-              selected: _rpe == i,
-              onSelected: (_) => setState(() => _rpe = i),
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-            ),
-        ]),
-        Text('1 = very easy · 7 = hard, 2–3 reps left · 10 = maximal', style: t.bodySmall),
-        const SectionHeader('Status'),
-        SegmentedButton<String>(
-          segments: const [ButtonSegment(value: 'completed', label: Text('Completed')), ButtonSegment(value: 'partial', label: Text('Partial')), ButtonSegment(value: 'abandoned', label: Text('Abandoned'))],
-          selected: {_status},
-          onSelectionChanged: (v) => setState(() => _status = v.first),
-        ),
-        const SizedBox(height: Spacing.md),
-        TextField(controller: _notes, maxLines: 3, decoration: const InputDecoration(labelText: 'Notes (optional)')),
-        const SectionHeader('Exercises'),
-        for (final x in steps)
-          ListTile(
-            dense: true,
-            leading: Icon(x['skipped'] == true ? Icons.remove_circle_outline : Icons.check_circle_outline),
-            title: Text(x.str('name')),
-            subtitle: Text((x['reps'] as List).isEmpty ? '${x.integer('actualSeconds')} s' : '${(x['reps'] as List).join('/')} reps · ${loadLabel(x.intOrNull('loadCount'), x.intOrNull('loadGrams'))}'),
+      body: ListView(
+        padding: Spacing.page,
+        children: [
+          StatGrid(
+            children: [
+              StatTile(label: 'Duration', value: secondsLabel(minutes > 5999 ? 5999 : minutes), icon: Icons.timer_outlined),
+              StatTile(label: 'Exercises done', value: '$done', icon: Icons.check_circle_outline),
+              StatTile(label: 'Skipped', value: '${steps.length - done}', icon: Icons.skip_next),
+              StatTile(label: 'Calories', value: kcal == null ? '—' : '≈ $kcal', caption: 'estimate', icon: Icons.local_fire_department_outlined),
+            ],
           ),
-        const SizedBox(height: Spacing.lg),
-        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)), onPressed: _save, child: const Text('Save session')),
-        TextButton(onPressed: _discard, child: const Text('Discard')),
-        const SizedBox(height: 32),
-      ]),
+          const SizedBox(height: Spacing.sm),
+          Text(kcal == null ? 'Log your weight to get a calorie estimate.' : 'Estimate from your body weight and active time (rest not counted).', style: t.bodySmall),
+          const SectionHeader('How hard was it? (RPE)'),
+          Wrap(
+            spacing: Spacing.xs,
+            runSpacing: Spacing.xs,
+            children: [
+              for (var i = 1; i <= 10; i++)
+                ChoiceChip(label: Text('$i'), selected: _rpe == i, onSelected: (_) => setState(() => _rpe = i), materialTapTargetSize: MaterialTapTargetSize.padded),
+            ],
+          ),
+          Text('1 = very easy · 7 = hard, 2–3 reps left · 10 = maximal', style: t.bodySmall),
+          const SectionHeader('Status'),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'completed', label: Text('Completed')),
+              ButtonSegment(value: 'partial', label: Text('Partial')),
+              ButtonSegment(value: 'abandoned', label: Text('Abandoned')),
+            ],
+            selected: {_status},
+            onSelectionChanged: (v) => setState(() => _status = v.first),
+          ),
+          const SizedBox(height: Spacing.md),
+          TextField(
+            controller: _notes,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Notes (optional)'),
+          ),
+          const SectionHeader('Exercises'),
+          for (final x in steps)
+            ListTile(
+              dense: true,
+              leading: Icon(x['skipped'] == true ? Icons.remove_circle_outline : Icons.check_circle_outline),
+              title: Text(x.str('name')),
+              subtitle: Text(
+                (x['reps'] as List).isEmpty
+                    ? '${x.integer('actualSeconds')} s'
+                    : '${(x['reps'] as List).join('/')} reps · ${loadLabel(x.intOrNull('loadCount'), x.intOrNull('loadGrams'))}',
+              ),
+            ),
+          const SizedBox(height: Spacing.lg),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            onPressed: _save,
+            child: const Text('Save session'),
+          ),
+          TextButton(onPressed: _discard, child: const Text('Discard')),
+          const SizedBox(height: 32),
+        ],
+      ),
     );
   }
 }
@@ -615,50 +815,60 @@ class _BigButton extends StatelessWidget {
   final bool primary;
 
   @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
-          width: primary ? 84 : 72,
-          height: primary ? 84 : 72,
-          child: primary
-              ? IconButton.filled(tooltip: label, iconSize: 40, onPressed: onPressed, icon: Icon(icon))
-              : IconButton.outlined(tooltip: label, iconSize: 32, onPressed: onPressed, icon: Icon(icon)),
-        ),
-        const SizedBox(height: 4),
-        ExcludeSemantics(child: Text(label, style: Theme.of(context).textTheme.labelMedium)),
-      ]);
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      SizedBox(
+        width: primary ? 84 : 72,
+        height: primary ? 84 : 72,
+        child: primary
+            ? IconButton.filled(tooltip: label, iconSize: 40, onPressed: onPressed, icon: Icon(icon))
+            : IconButton.outlined(tooltip: label, iconSize: 32, onPressed: onPressed, icon: Icon(icon)),
+      ),
+      const SizedBox(height: 4),
+      ExcludeSemantics(child: Text(label, style: Theme.of(context).textTheme.labelMedium)),
+    ],
+  );
 }
 
 class _Ring extends StatelessWidget {
-  const _Ring({required this.value, required this.color, required this.label, required this.semantics, this.child});
+  const _Ring({required this.value, required this.color, required this.label, required this.semantics});
 
   final double? value;
   final Color color;
   final String label;
   final String semantics;
-  final Widget? child;
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: semantics,
-        liveRegion: true,
-        child: SizedBox(
-          width: 240,
-          height: 240,
-          child: Stack(alignment: Alignment.center, children: [
-            SizedBox(
-              width: 240,
-              height: 240,
-              child: CircularProgressIndicator(value: value ?? 1, strokeWidth: 14, color: color, backgroundColor: color.withValues(alpha: 0.15)),
+    label: semantics,
+    liveRegion: true,
+    child: SizedBox(
+      width: 180,
+      height: 180,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: 180,
+            height: 180,
+            child: CircularProgressIndicator(value: value ?? 1, strokeWidth: 10, color: color, backgroundColor: color.withValues(alpha: 0.15)),
+          ),
+          ExcludeSemantics(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.displayMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()], fontWeight: FontWeight.w700),
+                ),
+              ],
             ),
-            ExcludeSemantics(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                ?child,
-                Text(label, style: Theme.of(context).textTheme.displayMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()], fontWeight: FontWeight.w700)),
-              ]),
-            ),
-          ]),
-        ),
-      );
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _RepsSheet extends StatefulWidget {
@@ -676,20 +886,41 @@ class _RepsSheetState extends State<_RepsSheet> {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(Spacing.lg),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Reps this set', style: Theme.of(context).textTheme.titleLarge),
-            Text('Load: ${widget.load} · pre-filled from your last session', style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: Spacing.md),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              SizedBox(width: 64, height: 64, child: IconButton.outlined(tooltip: 'One rep less', iconSize: 32, onPressed: _reps > 0 ? () => setState(() => _reps--) : null, icon: const Icon(Icons.remove))),
-              SizedBox(width: 96, child: Text('$_reps', textAlign: TextAlign.center, style: Theme.of(context).textTheme.displaySmall)),
-              SizedBox(width: 64, height: 64, child: IconButton.outlined(tooltip: 'One rep more', iconSize: 32, onPressed: _reps < 200 ? () => setState(() => _reps++) : null, icon: const Icon(Icons.add))),
-            ]),
-            const SizedBox(height: Spacing.lg),
-            SizedBox(width: double.infinity, height: 56, child: FilledButton(onPressed: () => Navigator.pop(context, _reps), child: const Text('Save set and rest'))),
-          ]),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(Spacing.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Reps this set', style: Theme.of(context).textTheme.titleLarge),
+          Text('Load: ${widget.load} · pre-filled from your last session', style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: Spacing.md),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 64,
+                height: 64,
+                child: IconButton.outlined(tooltip: 'One rep less', iconSize: 32, onPressed: _reps > 0 ? () => setState(() => _reps--) : null, icon: const Icon(Icons.remove)),
+              ),
+              SizedBox(
+                width: 96,
+                child: Text('$_reps', textAlign: TextAlign.center, style: Theme.of(context).textTheme.displaySmall),
+              ),
+              SizedBox(
+                width: 64,
+                height: 64,
+                child: IconButton.outlined(tooltip: 'One rep more', iconSize: 32, onPressed: _reps < 200 ? () => setState(() => _reps++) : null, icon: const Icon(Icons.add)),
+              ),
+            ],
+          ),
+          const SizedBox(height: Spacing.lg),
+          SizedBox(
+            width: double.infinity,
+            height: 56,
+            child: FilledButton(onPressed: () => Navigator.pop(context, _reps), child: const Text('Save set and rest')),
+          ),
+        ],
+      ),
+    ),
+  );
 }

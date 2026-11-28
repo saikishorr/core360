@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../db/app_database.dart';
 import '../db/local_store.dart';
 import '../entities/entity_types.dart';
+import '../domain/fitness_seed.dart';
 import '../network/api_client.dart';
 
 enum SyncPhase { idle, syncing, offline, error, disabled }
@@ -24,13 +25,13 @@ final class SyncStatus {
   bool get needsAttention => conflicts > 0 || rejected > 0;
 
   SyncStatus copyWith({SyncPhase? phase, int? pending, int? conflicts, int? rejected, DateTime? lastSyncedAt, String? message}) => SyncStatus(
-        phase: phase ?? this.phase,
-        pending: pending ?? this.pending,
-        conflicts: conflicts ?? this.conflicts,
-        rejected: rejected ?? this.rejected,
-        lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
-        message: message,
-      );
+    phase: phase ?? this.phase,
+    pending: pending ?? this.pending,
+    conflicts: conflicts ?? this.conflicts,
+    rejected: rejected ?? this.rejected,
+    lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+    message: message,
+  );
 }
 
 /// Offline-first synchronisation:
@@ -85,6 +86,7 @@ class SyncEngine {
       await _push();
       await afterPush?.call();
       await _pull();
+      await FitnessSeed.upgradeIllustrations(store, await db.getValue('fitness.seedNamespace') ?? '');
       _failures = 0;
       _nextAllowed = null;
       final now = DateTime.now();
@@ -100,23 +102,26 @@ class SyncEngine {
   Future<void> refreshCounts({SyncPhase? phase, DateTime? lastSyncedAt, String? message}) async {
     final rows = await db.select(db.outbox).get();
     final last = lastSyncedAt ?? _status.lastSyncedAt ?? DateTime.tryParse(await db.getValue(_lastSyncKey) ?? '');
-    _emit(SyncStatus(
-      phase: phase ?? (api == null ? SyncPhase.disabled : _status.phase),
-      pending: rows.where((r) => r.status == OutboxStatus.pending).length,
-      conflicts: rows.where((r) => r.status == OutboxStatus.conflict).length,
-      rejected: rows.where((r) => r.status == OutboxStatus.rejected).length,
-      lastSyncedAt: last,
-      message: message,
-    ));
+    _emit(
+      SyncStatus(
+        phase: phase ?? (api == null ? SyncPhase.disabled : _status.phase),
+        pending: rows.where((r) => r.status == OutboxStatus.pending).length,
+        conflicts: rows.where((r) => r.status == OutboxStatus.conflict).length,
+        rejected: rows.where((r) => r.status == OutboxStatus.rejected).length,
+        lastSyncedAt: last,
+        message: message,
+      ),
+    );
   }
 
   Future<void> _push() async {
     while (true) {
-      final batch = await (db.select(db.outbox)
-            ..where((o) => o.status.equalsValue(OutboxStatus.pending))
-            ..orderBy([(o) => OrderingTerm.asc(o.seq)])
-            ..limit(pushBatch))
-          .get();
+      final batch =
+          await (db.select(db.outbox)
+                ..where((o) => o.status.equalsValue(OutboxStatus.pending))
+                ..orderBy([(o) => OrderingTerm.asc(o.seq)])
+                ..limit(pushBatch))
+              .get();
       if (batch.isEmpty) return;
 
       final response = await api!.post('/api/v1/sync/push', {
@@ -163,21 +168,25 @@ class SyncEngine {
         }
       case 'conflict':
         final server = result['serverRecord'];
-        await (db.update(db.outbox)..where((o) => o.seq.equals(sent.seq))).write(OutboxCompanion(
-              status: const Value(OutboxStatus.conflict),
-              lastError: Value(result['message'] as String?),
-              serverPayload: Value(server == null ? null : jsonEncode(server)),
-              serverVersion: Value(version),
-              attempts: Value(sent.attempts + 1),
-            ));
+        await (db.update(db.outbox)..where((o) => o.seq.equals(sent.seq))).write(
+          OutboxCompanion(
+            status: const Value(OutboxStatus.conflict),
+            lastError: Value(result['message'] as String?),
+            serverPayload: Value(server == null ? null : jsonEncode(server)),
+            serverVersion: Value(version),
+            attempts: Value(sent.attempts + 1),
+          ),
+        );
       default:
         final errors = result['errors'];
         final detail = errors is Map ? errors.values.expand((v) => v as List).join(' ') : null;
-        await (db.update(db.outbox)..where((o) => o.seq.equals(sent.seq))).write(OutboxCompanion(
-              status: const Value(OutboxStatus.rejected),
-              lastError: Value(detail ?? result['message'] as String? ?? 'Rejected by server'),
-              attempts: Value(sent.attempts + 1),
-            ));
+        await (db.update(db.outbox)..where((o) => o.seq.equals(sent.seq))).write(
+          OutboxCompanion(
+            status: const Value(OutboxStatus.rejected),
+            lastError: Value(detail ?? result['message'] as String? ?? 'Rejected by server'),
+            attempts: Value(sent.attempts + 1),
+          ),
+        );
     }
   }
 
@@ -214,13 +223,15 @@ class SyncEngine {
 
   /// Re-applies the local change on top of the latest server version.
   Future<void> keepMine(OutboxData item) async {
-    await (db.update(db.outbox)..where((o) => o.seq.equals(item.seq))).write(OutboxCompanion(
-          status: const Value(OutboxStatus.pending),
-          baseVersion: Value(item.serverVersion),
-          mutationId: Value(newId()),
-          lastError: const Value(null),
-          serverPayload: const Value(null),
-        ));
+    await (db.update(db.outbox)..where((o) => o.seq.equals(item.seq))).write(
+      OutboxCompanion(
+        status: const Value(OutboxStatus.pending),
+        baseVersion: Value(item.serverVersion),
+        mutationId: Value(newId()),
+        lastError: const Value(null),
+        serverPayload: const Value(null),
+      ),
+    );
     await refreshCounts();
     schedule(Duration.zero);
   }
@@ -230,8 +241,9 @@ class SyncEngine {
     await (db.delete(db.outbox)..where((o) => o.seq.equals(item.seq))).go();
     final type = EntityType.fromName(item.entityType);
     if (type != null) {
-      await (db.update(db.records)..where((r) => r.entityType.equals(item.entityType) & r.id.equals(item.entityId)))
-          .write(const RecordsCompanion(dirty: Value(false), version: Value(0)));
+      await (db.update(
+        db.records,
+      )..where((r) => r.entityType.equals(item.entityType) & r.id.equals(item.entityId))).write(const RecordsCompanion(dirty: Value(false), version: Value(0)));
     }
     await db.removeValue(_cursorKey); // forces a full re-pull to restore server state
     await refreshCounts();

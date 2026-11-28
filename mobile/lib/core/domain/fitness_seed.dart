@@ -4,12 +4,14 @@ import '../db/local_store.dart';
 import '../entities/entity_types.dart';
 import '../utils/json.dart';
 import 'fitness_data.dart';
+import 'exercise_guidance.dart';
 
 /// Built-in home fitness and weight-gain diet data. Every row has a stable id derived from a per-user namespace and a fixed key,
 /// so seeding twice – or on two devices of the same account – never creates duplicates, and a row the user deleted stays deleted.
 /// Nutrition values are approximate (labelled in the app) and meant to be edited to match home recipes.
 abstract final class FitnessSeed {
-  static const version = 1;
+  static const version = 2;
+  static const commonMistakes = ExerciseGuidance.mistakes;
   static const foodNote = 'Approximate – edit to match your home recipes.';
 
   static String id(String namespace, String key) => const Uuid().v5(Namespace.url.value, 'core360:fitness-seed:$namespace:$key');
@@ -587,7 +589,8 @@ abstract final class FitnessSeed {
           'defaultLoadCount': e.$12,
           'defaultLoadGrams': e.$13,
           'harderVariationId': e.$14 == null ? null : k('exercise:${e.$14}'),
-          'illustrationKey': 'muscle:${e.$4.split(',').first}',
+          'illustrationKey': 'exercise:${ExerciseGuidance.baseKey(e.$1)}',
+          'notes': 'Common mistakes: ${commonMistakes[ExerciseGuidance.baseKey(e.$1)]}',
           'isBuiltIn': true,
         },
       ));
@@ -680,6 +683,8 @@ abstract final class FitnessSeed {
             'kind': 'reps',
             'requiredEquipment': '',
             'muscleGroups': ex.$4,
+            'illustrationKey': 'exercise:${ExerciseGuidance.baseKey(key)}',
+            'notes': 'Common mistakes: ${commonMistakes[ExerciseGuidance.baseKey(key)]}',
             'cues': 'Pause for two seconds at the hardest point\nKeep controlled form\nStop before form breaks',
             'repMin': 8,
             'repMax': 12,
@@ -697,6 +702,8 @@ abstract final class FitnessSeed {
           'kind': key == 'plank' ? 'timed' : 'reps',
           'requiredEquipment': '',
           'muscleGroups': ex.$4,
+          'illustrationKey': 'exercise:${ExerciseGuidance.baseKey(key)}',
+          'notes': 'Common mistakes: ${commonMistakes[ExerciseGuidance.baseKey(key)]}',
           'cues': ex.$10.replaceAll('Dumbbell on your hips', 'Arms by your sides').replaceAll('Dumbbells at your sides', 'Hands on hips'),
           'repMin': key == 'plank' ? null : 8,
           'repMax': key == 'plank' ? null : 12,
@@ -861,7 +868,42 @@ abstract final class FitnessSeed {
     await refreshUpcomingFitness(store);
   }
 
+  static final _illustrationsByName = {
+    for (final (type, row) in records('illustration-catalog'))
+      if (type == EntityType.exerciseDefinition) row.str('name'): row.str('illustrationKey'),
+  };
+
+  /// Old generated bodyweight records had no key. Display their art without
+  /// mutating records whose illustration field is not an unchanged muscle key.
+  static String? illustrationKeyFor(Json? row) => row == null ? null : row.strOrNull('illustrationKey') ?? (row.flag('isBuiltIn') ? _illustrationsByName[row.str('name')] : null);
+
+  /// Only legacy built-ins are upgraded; custom choices and deleted rows survive.
+  /// Names also recognize seed records imported under a different namespace.
+  static Future<int> upgradeIllustrations(LocalStore store, String namespace) async {
+    final namespaces = {namespace, ?await store.db.getValue('fitness.seedNamespace'), ?jsonDecodeSafe(await store.db.getValue('session.user') ?? '{}').strOrNull('id')};
+    final seeds = [
+      for (final ns in namespaces)
+        for (final (type, row) in records(ns))
+          if (type == EntityType.exerciseDefinition) row,
+    ];
+    final byId = {for (final row in seeds) row.id: row};
+    final byName = {for (final row in seeds) row.str('name'): row};
+    var changed = 0;
+    await store.db.transaction(() async {
+      for (final row in await store.all(EntityType.exerciseDefinition)) {
+        if (!row.flag('isBuiltIn')) continue;
+        final old = row.strOrNull('illustrationKey');
+        final seed = byId[row.id] ?? byName[row.str('name')];
+        if (seed == null || old == null || !old.startsWith('muscle:') || old != 'muscle:${seed.str('muscleGroups').split(',').first}') continue;
+        await store.save(EntityType.exerciseDefinition, {...row, 'illustrationKey': seed['illustrationKey']}, runHooks: false);
+        changed++;
+      }
+    });
+    return changed;
+  }
+
   static Future<int> run(LocalStore store, String namespace) async {
+    await upgradeIllustrations(store, namespace);
     var added = 0;
     // A same-named record (e.g. from the starter import) or an active rule for the same weekday is reused, and references to the
     // built-in id are pointed at it, so importing and seeding in any order never duplicates anything.

@@ -73,6 +73,13 @@ class EnumSpec extends FieldSpec {
   final Map<String, String>? labels;
 }
 
+/// Optional visual choice without coupling the form engine to a feature.
+class ThumbnailSpec extends FieldSpec {
+  const ThumbnailSpec(super.key, super.label, {required this.options, required this.thumbnail});
+  final Map<String, String> options;
+  final Widget Function(BuildContext context, String key) thumbnail;
+}
+
 /// Reference to another record of [type]; [display] renders the option label.
 class RefSpec extends FieldSpec {
   const RefSpec(super.key, super.label, this.type, {super.required, super.visibleWhen, super.helper, this.display, this.filter});
@@ -91,7 +98,17 @@ class SliderSpec extends FieldSpec {
 
 /// A complete editor for one entity type.
 class FormDefinition {
-  const FormDefinition({required this.title, required this.fields, this.defaults, this.validate, this.beforeSave, this.prepare, this.beforeDelete, this.validateStored, this.deleteWarning});
+  const FormDefinition({
+    required this.title,
+    required this.fields,
+    this.defaults,
+    this.validate,
+    this.beforeSave,
+    this.prepare,
+    this.beforeDelete,
+    this.validateStored,
+    this.deleteWarning,
+  });
 
   final String title;
   final List<FieldSpec> fields;
@@ -154,9 +171,9 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
   }
 
   void _set(String key, Object? value) => setState(() {
-        _data![key] = value;
-        _errors.remove(key);
-      });
+    _data![key] = value;
+    _errors.remove(key);
+  });
 
   Future<void> _save() async {
     final data = _data!;
@@ -202,7 +219,11 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
     final store = ref.read(localStoreProvider);
     final warning = _data == null ? null : await widget.definition.deleteWarning?.call(Json.of(_data!), store);
     if (!mounted) return;
-    final ok = await confirmDestructive(context, title: 'Delete ${widget.type.label.toLowerCase()}?', message: warning ?? 'This removes it from all your devices after the next sync.');
+    final ok = await confirmDestructive(
+      context,
+      title: 'Delete ${widget.type.label.toLowerCase()}?',
+      message: warning ?? 'This removes it from all your devices after the next sync.',
+    );
     if (!ok) return;
     final mark = _data == null ? null : widget.definition.beforeDelete?.call(Json.of(_data!));
     if (mark != null) await store.save(widget.type, mark, runHooks: false);
@@ -216,9 +237,7 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isNew ? 'New ${widget.definition.title}' : 'Edit ${widget.definition.title}'),
-        actions: [
-          if (!_isNew) IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline), onPressed: _delete),
-        ],
+        actions: [if (!_isNew) IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline), onPressed: _delete)],
       ),
       body: data == null
           ? const SkeletonList(count: 4)
@@ -229,7 +248,10 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
                 children: [
                   for (final f in widget.definition.fields)
                     if (f.visibleWhen == null || f.visibleWhen!(data))
-                      Padding(padding: const EdgeInsets.only(bottom: Spacing.md), child: _field(f, data)),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: Spacing.md),
+                        child: _field(f, data),
+                      ),
                 ],
               ),
             ),
@@ -316,10 +338,13 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
         );
       case SliderSpec():
         final v = (data[f.key] as num?)?.toInt() ?? f.min;
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${f.label}: $v', style: Theme.of(context).textTheme.labelLarge),
-          Slider(value: v.toDouble(), min: f.min.toDouble(), max: f.max.toDouble(), divisions: f.max - f.min, label: '$v', onChanged: (x) => _set(f.key, x.round())),
-        ]);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${f.label}: $v', style: Theme.of(context).textTheme.labelLarge),
+            Slider(value: v.toDouble(), min: f.min.toDouble(), max: f.max.toDouble(), divisions: f.max - f.min, label: '$v', onChanged: (x) => _set(f.key, x.round())),
+          ],
+        );
       case EnumSpec():
         return DropdownButtonFormField<String>(
           key: ValueKey(f.key),
@@ -331,6 +356,57 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
             for (final o in f.options) DropdownMenuItem(value: o, child: Text(f.labels?[o] ?? o.humanized)),
           ],
           onChanged: (v) => _set(f.key, v),
+        );
+      case ThumbnailSpec():
+        final value = data[f.key] as String?;
+        return ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(f.label),
+          subtitle: Text(f.options[value] ?? 'Default muscle icon'),
+          leading: value == null ? const Icon(Icons.accessibility_new) : f.thumbnail(context, value),
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: () async {
+            final result = await showModalBottomSheet<String>(
+              context: context,
+              isScrollControlled: true,
+              builder: (c) => SafeArea(
+                child: SizedBox(
+                  height: MediaQuery.sizeOf(c).height * 0.75,
+                  child: Column(
+                    children: [
+                      ListTile(
+                        title: Text(f.label),
+                        trailing: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c)),
+                      ),
+                      TextButton(onPressed: () => Navigator.pop(c, ''), child: const Text('Use default muscle icon')),
+                      Expanded(
+                        child: GridView.count(
+                          crossAxisCount: 2,
+                          childAspectRatio: 1.35,
+                          children: [
+                            for (final entry in f.options.entries)
+                              InkWell(
+                                onTap: () => Navigator.pop(c, entry.key),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(Spacing.sm),
+                                  child: Column(
+                                    children: [
+                                      Expanded(child: f.thumbnail(c, entry.key)),
+                                      Text(entry.value, textAlign: TextAlign.center),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+            if (result != null && mounted) _set(f.key, result.isEmpty ? null : result);
+          },
         );
       case RefSpec():
         return _RefField(spec: f, data: data, decoration: deco(), onChanged: (v) => _set(f.key, v));
@@ -356,7 +432,10 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
             final base = local ?? AppTime.now();
             final date = await showDatePicker(context: context, initialDate: base, firstDate: DateTime(1970), lastDate: DateTime(2100));
             if (date == null || !mounted) return;
-            final time = await showTimePicker(context: context, initialTime: TimeOfDay(hour: base.hour, minute: base.minute));
+            final time = await showTimePicker(
+              context: context,
+              initialTime: TimeOfDay(hour: base.hour, minute: base.minute),
+            );
             if (time == null) return;
             _set(f.key, AppTime.isoUtc(AppTime.toUtc(DateTime(date.year, date.month, date.day, time.hour, time.minute))));
           },
@@ -388,16 +467,16 @@ class _PickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(Radii.md),
-        child: InputDecorator(
-          decoration: decoration.copyWith(
-            suffixIcon: text.isNotEmpty && onClear != null ? IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: onClear) : decoration.suffixIcon,
-          ),
-          isEmpty: text.isEmpty,
-          child: Text(text),
-        ),
-      );
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(Radii.md),
+    child: InputDecorator(
+      decoration: decoration.copyWith(
+        suffixIcon: text.isNotEmpty && onClear != null ? IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: onClear) : decoration.suffixIcon,
+      ),
+      isEmpty: text.isEmpty,
+      child: Text(text),
+    ),
+  );
 }
 
 class _RefField extends ConsumerWidget {
@@ -421,7 +500,11 @@ class _RefField extends ConsumerWidget {
       isExpanded: true,
       items: [
         if (!spec.required) const DropdownMenuItem<String>(child: Text('—')),
-        for (final r in filtered) DropdownMenuItem(value: r['id'] as String, child: Text(spec.display?.call(r) ?? _displayOf(r), overflow: TextOverflow.ellipsis)),
+        for (final r in filtered)
+          DropdownMenuItem(
+            value: r['id'] as String,
+            child: Text(spec.display?.call(r) ?? _displayOf(r), overflow: TextOverflow.ellipsis),
+          ),
       ],
       onChanged: onChanged,
     );

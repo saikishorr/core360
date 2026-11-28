@@ -65,6 +65,73 @@ void main() {
     }
   }
 
+  for (final reduced in [false, true]) {
+    testWidgets('player illustrations, rest preview, instructions pause and resume (reduced=$reduced)', (tester) async {
+      if (reduced) {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+      }
+      await tester.runAsync(setUpFitness);
+      final snap = (await tester.runAsync(snapshot))!;
+      final routine = snap[EntityType.workoutRoutine].firstWhere((r) => r['name'] == 'Burn 100 Calories');
+      final summary = RoutineSummary.of(snap, routine);
+      final now = AppTime.nowUtc();
+      final st = PlayerClock.next(PlayerClock.start(summary.timeline, now), summary.timeline, now);
+      await tester.runAsync(() => PlayerStore.save(db, {'routineId': routine.id, 'startedAtUtc': AppTime.isoUtc(now), 'state': st.toJson(), 'results': {}}));
+      await tester.pumpWidget(
+        app(
+          MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: const WorkoutPlayerScreen(),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(find.byType(ExerciseIllustration), findsOneWidget);
+      expect(find.textContaining('Drive knees to hip height'), findsOneWidget);
+      expect(find.byKey(ValueKey(reduced ? 'exercise-static-pair' : 'exercise-motion')), findsOneWidget);
+      await tester.ensureVisible(find.text('How to do it'));
+      await tester.tap(find.text('How to do it'));
+      await settle(tester);
+      expect(find.text('1. Drive knees to hip height'), findsOneWidget);
+      final saved = (await tester.runAsync(() => PlayerStore.load(db)))!;
+      expect((saved['state'] as Map)['paused'], isTrue);
+      await tester.tap(find.byTooltip('Close instructions'));
+      await settle(tester);
+      expect(find.byTooltip('Resume'), findsOneWidget);
+      await tester.tap(find.byTooltip('Resume'));
+      await settle(tester);
+      final resumed = (await tester.runAsync(() => PlayerStore.load(db)))!;
+      expect((resumed['state'] as Map)['paused'], isFalse);
+      await tester.tap(find.byTooltip('Skip'));
+      await settle(tester);
+      expect(find.textContaining('Up next: Jumping Jacks'), findsOneWidget);
+      final picture = tester.widget<ExerciseIllustration>(find.byType(ExerciseIllustration));
+      expect(picture.illustrationKey, 'exercise:jumping-jacks');
+      expect(picture.animate, isFalse);
+      expect(find.text('Arms overhead as feet go wide'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('timed per-side picture follows the existing midpoint switch', (tester) async {
+    await tester.runAsync(setUpFitness);
+    final snap = (await tester.runAsync(snapshot))!;
+    final routine = snap[EntityType.workoutRoutine].firstWhere((r) => r['name'] == 'Burn 100 Calories');
+    final summary = RoutineSummary.of(snap, routine);
+    await tester.runAsync(() => store.save(EntityType.routineStep, {...summary.steps.first, 'isPerSide': true}));
+    final now = AppTime.nowUtc();
+    final st = PlayerClock.next(PlayerClock.start(summary.timeline, now), summary.timeline, now.subtract(const Duration(seconds: 20)));
+    await tester.runAsync(() => PlayerStore.save(db, {'routineId': routine.id, 'startedAtUtc': AppTime.isoUtc(now), 'state': st.toJson(), 'results': {}}));
+    await tester.pumpWidget(app(const WorkoutPlayerScreen()));
+    await settle(tester);
+    expect(find.text('Right side - switch sides'), findsOneWidget);
+    expect(tester.widget<ExerciseIllustration>(find.byType(ExerciseIllustration)).mirrored, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('first fitness launch asks for a goal', (tester) async {
     await tester.pumpWidget(app(const FitnessHubScreen()));
     await settle(tester);

@@ -20,6 +20,8 @@ import '../common/entity_list_screen.dart';
 import 'diet_screens.dart';
 import 'fitness_forms.dart';
 import 'player_screen.dart';
+import 'illustrations/exercise_illustration.dart';
+export 'illustrations/exercise_illustration.dart';
 
 final fitnessRoutes = <RouteBase>[
   GoRoute(path: '/life/fitness', builder: (_, _) => const FitnessHubScreen()),
@@ -64,36 +66,6 @@ String goalLabel(String? goal) => switch (goal) {
   'mobility' => 'Mobility',
   _ => 'Conditioning',
 };
-
-/// Neutral muscle-group icon looked up by `illustrationAssetKey` (original art can replace it later without data changes).
-class ExerciseIllustration extends StatelessWidget {
-  const ExerciseIllustration({super.key, this.illustrationKey, this.size = 56, this.color});
-
-  final String? illustrationKey;
-  final double size;
-  final Color? color;
-
-  static IconData iconFor(String? key) => switch ((key ?? '').replaceFirst('muscle:', '')) {
-    'cardio' => Icons.directions_run,
-    'core' || 'abs' => Icons.self_improvement,
-    'quads' || 'glutes' || 'hamstrings' || 'calves' => Icons.directions_walk,
-    'chest' || 'shoulders' || 'triceps' || 'back' || 'biceps' => Icons.fitness_center,
-    _ => Icons.accessibility_new,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final c = color ?? context.accentOf(AppModule.life);
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: c.withValues(alpha: 0.12), shape: BoxShape.circle),
-        child: Icon(iconFor(illustrationKey), color: c, size: size * 0.5),
-      ),
-    );
-  }
-}
 
 class FitnessHubScreen extends ConsumerWidget {
   const FitnessHubScreen({super.key});
@@ -701,7 +673,14 @@ class RoutineDetailScreen extends ConsumerWidget {
               if (r.steps.isEmpty) const EmptyState(icon: Icons.playlist_add, title: 'No exercises yet', message: 'Edit the routine to add exercises.'),
               for (var i = 0; i < r.steps.length; i++)
                 RecordTile(
-                  leading: ExerciseIllustration(illustrationKey: r.exercises[i]?.strOrNull('illustrationKey'), size: 40),
+                  leading: ExerciseIllustration(
+                    illustrationKey: FitnessSeed.illustrationKeyFor(r.exercises[i]),
+                    muscleGroups: r.exercises[i]?.strOrNull('muscleGroups'),
+                    equipment: r.exercises[i]?.strOrNull('requiredEquipment'),
+                    label: '${r.exercises[i]?.str('name') ?? 'Exercise'}: ${r.exercises[i]?.str('cues').replaceAll('\n', ', ') ?? ''}',
+                    goblet: r.exercises[i]?.str('name').contains('goblet') ?? false,
+                    size: 40,
+                  ),
                   title: '${i + 1}. ${r.exerciseName(i)}',
                   subtitle: [
                     stepTarget(r.steps[i], r.exercises[i]),
@@ -845,7 +824,14 @@ class RoutineBuilderScreen extends ConsumerWidget {
                           key: ValueKey(r.steps[i].id),
                           padding: const EdgeInsets.only(bottom: Spacing.sm),
                           child: RecordTile(
-                            leading: ExerciseIllustration(illustrationKey: r.exercises[i]?.strOrNull('illustrationKey'), size: 40),
+                            leading: ExerciseIllustration(
+                              illustrationKey: FitnessSeed.illustrationKeyFor(r.exercises[i]),
+                              muscleGroups: r.exercises[i]?.strOrNull('muscleGroups'),
+                              equipment: r.exercises[i]?.strOrNull('requiredEquipment'),
+                              label: '${r.exercises[i]?.str('name') ?? 'Exercise'}: ${r.exercises[i]?.str('cues').replaceAll('\n', ', ') ?? ''}',
+                              goblet: r.exercises[i]?.str('name').contains('goblet') ?? false,
+                              size: 40,
+                            ),
                             title: '${i + 1}. ${r.exerciseName(i)}',
                             subtitle:
                                 '${stepTarget(r.steps[i], r.exercises[i])} · ${loadLabel(r.steps[i].intOrNull('loadCount'), r.steps[i].intOrNull('loadGrams'))}'
@@ -895,7 +881,14 @@ class _ExercisePickerState extends State<_ExercisePicker> {
                 children: [
                   for (final x in list)
                     ListTile(
-                      leading: ExerciseIllustration(illustrationKey: x.strOrNull('illustrationKey'), size: 40),
+                      leading: ExerciseIllustration(
+                        illustrationKey: FitnessSeed.illustrationKeyFor(x),
+                        muscleGroups: x.strOrNull('muscleGroups'),
+                        equipment: x.strOrNull('requiredEquipment'),
+                        label: '${x.str('name')}: ${x.str('cues').replaceAll('\n', ', ')}',
+                        goblet: x.str('name').contains('goblet'),
+                        size: 40,
+                      ),
                       title: Text(x.str('name')),
                       subtitle: Text(
                         [
@@ -1017,7 +1010,14 @@ class ExerciseLibraryScreen extends ConsumerWidget {
         const ListFilter('Reps', _reps),
       ],
       tileBuilder: (context, x) => RecordTile(
-        leading: ExerciseIllustration(illustrationKey: x.strOrNull('illustrationKey'), size: 40),
+        leading: ExerciseIllustration(
+          illustrationKey: FitnessSeed.illustrationKeyFor(x),
+          muscleGroups: x.strOrNull('muscleGroups'),
+          equipment: x.strOrNull('requiredEquipment'),
+          label: '${x.str('name')}: ${x.str('cues').replaceAll('\n', ', ')}',
+          goblet: x.str('name').contains('goblet'),
+          size: 40,
+        ),
         title: x.str('name'),
         subtitle: [
           x['kind'] == 'timed' ? '${x.integer('defaultDurationSeconds')} s' : '${x.intOrNull('repMin') ?? ''}–${x.intOrNull('repMax') ?? 'max'} reps',

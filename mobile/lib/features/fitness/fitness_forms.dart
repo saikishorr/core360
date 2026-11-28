@@ -1,3 +1,6 @@
+import '../../core/domain/fitness_seed.dart';
+import '../../core/domain/exercise_guidance.dart';
+import 'illustrations/exercise_illustration.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/fitness.dart';
 import '../../core/entities/entity_types.dart';
@@ -35,9 +38,9 @@ Json _kgOut(Json d, String grams, String kg) {
 }
 
 Map<String, String> _restErrors(Json d, List<String> keys) => {
-      for (final k in keys)
-        if (d.intOrNull(k) case final v? when v < 0 || v > 600) k: 'Rest must be between 0 and 600 seconds',
-    };
+  for (final k in keys)
+    if (d.intOrNull(k) case final v? when v < 0 || v > 600) k: 'Rest must be between 0 and 600 seconds',
+};
 
 Map<String, String> _loadErrors(Json d, String count, String grams) {
   final c = d.intOrNull(count);
@@ -139,11 +142,11 @@ const dietProfileFields = <FieldSpec>[
 ];
 
 Map<String, String> dietProfileErrors(Json d) => {
-      if (d.intOrNull('calorieSurplusKcal') case final v? when v < 250 || v > 500) 'calorieSurplusKcal': 'The surplus must be between +250 and +500 kcal',
-      if ((d['proteinPerKg'] as num?) case final v? when v < 1.6 || v > 2.2) 'proteinPerKg': 'Protein must be between 1.6 and 2.2 g per kg',
-      if (d.intOrNull('fatPercent') case final v? when v < 25 || v > 30) 'fatPercent': 'Fat must be 25–30 % of calories',
-      if (d.integer('gainRateMinGramsPerWeek', 250) >= d.integer('gainRateMaxGramsPerWeek', 500)) 'gainRateMaxGramsPerWeek': 'The weekly gain range must be low to high',
-    };
+  if (d.intOrNull('calorieSurplusKcal') case final v? when v < 250 || v > 500) 'calorieSurplusKcal': 'The surplus must be between +250 and +500 kcal',
+  if ((d['proteinPerKg'] as num?) case final v? when v < 1.6 || v > 2.2) 'proteinPerKg': 'Protein must be between 1.6 and 2.2 g per kg',
+  if (d.intOrNull('fatPercent') case final v? when v < 25 || v > 30) 'fatPercent': 'Fat must be 25–30 % of calories',
+  if (d.integer('gainRateMinGramsPerWeek', 250) >= d.integer('gainRateMaxGramsPerWeek', 500)) 'gainRateMaxGramsPerWeek': 'The weekly gain range must be low to high',
+};
 
 final Map<EntityType, FormDefinition> fitnessForms = {
   EntityType.equipmentItem: FormDefinition(
@@ -189,7 +192,14 @@ final Map<EntityType, FormDefinition> fitnessForms = {
       const TextSpec('cues', 'Cues (one per line, 3–5)', lines: 5, maxLength: 2000),
       const BoolSpec('isPerSide', 'Per side (announce "switch sides")'),
       const RefSpec('harderVariationId', 'Harder variation (progression)', EntityType.exerciseDefinition),
-      const TextSpec('illustrationKey', 'Illustration key', hint: 'e.g. muscle:quads'),
+      ThumbnailSpec(
+        'illustrationKey',
+        'Illustration (optional)',
+        options: {
+          for (final e in FitnessSeed.exercises) 'exercise:${ExerciseGuidance.baseKey(e.$1)}': FitnessSeed.exercises.firstWhere((x) => x.$1 == ExerciseGuidance.baseKey(e.$1)).$2,
+        },
+        thumbnail: (context, key) => ExerciseIllustration(illustrationKey: key, size: 120),
+      ),
       const TextSpec('notes', 'Notes', lines: 2),
     ],
   ),
@@ -206,7 +216,14 @@ final Map<EntityType, FormDefinition> fitnessForms = {
       EnumSpec('goal', 'Goal', workoutGoals),
       IntSpec('getReadySeconds', 'Get-ready countdown', min: 0, max: 600, suffix: 's'),
       IntSpec('restBetweenExercisesSeconds', 'Rest between exercises', min: 0, max: 600, suffix: 's', helper: 'Cardio circuits: 15 s'),
-      IntSpec('restBetweenSetsSeconds', 'Rest between sets', min: 0, max: 600, suffix: 's', helper: 'Strength sets need longer rest than a cardio circuit (75 s default) so the muscles recover'),
+      IntSpec(
+        'restBetweenSetsSeconds',
+        'Rest between sets',
+        min: 0,
+        max: 600,
+        suffix: 's',
+        helper: 'Strength sets need longer rest than a cardio circuit (75 s default) so the muscles recover',
+      ),
       IntSpec('rounds', 'Rounds', min: 1, max: 10),
       TextSpec('tags', 'Tags', hint: 'comma separated'),
       TextSpec('notes', 'Notes', lines: 3),
@@ -276,7 +293,12 @@ final Map<EntityType, FormDefinition> fitnessForms = {
     fields: [
       const EnumSpec('dayOfWeek', 'Day', weekdays, labels: weekdayLabels),
       const EnumSpec('weekParity', 'Week', ['0', '1', '2'], labels: {'0': 'Every week', '1': 'Week A', '2': 'Week B'}),
-      const EnumSpec('kind', 'Session', ['strength', 'conditioning', 'walk'], labels: {'strength': 'Strength', 'conditioning': 'Conditioning (max 2 a week)', 'walk': 'Light walk'}),
+      const EnumSpec(
+        'kind',
+        'Session',
+        ['strength', 'conditioning', 'walk'],
+        labels: {'strength': 'Strength', 'conditioning': 'Conditioning (max 2 a week)', 'walk': 'Light walk'},
+      ),
       RefSpec('workoutRoutineId', 'Routine', EntityType.workoutRoutine, visibleWhen: (d) => d['kind'] != 'walk'),
       IntSpec('durationMinutes', 'Duration', min: 5, max: 240, suffix: 'min', visibleWhen: (d) => d['kind'] == 'walk'),
       const BoolSpec('isOptional', 'Optional'),
@@ -313,11 +335,7 @@ final Map<EntityType, FormDefinition> fitnessForms = {
   EntityType.mealPlan: const FormDefinition(
     title: 'meal plan',
     defaults: _activePlan,
-    fields: [
-      TextSpec('name', 'Plan', required: true),
-      BoolSpec('isActive', 'Active (used for today’s plate and the planner)'),
-      TextSpec('notes', 'Notes', lines: 3),
-    ],
+    fields: [TextSpec('name', 'Plan', required: true), BoolSpec('isActive', 'Active (used for today’s plate and the planner)'), TextSpec('notes', 'Notes', lines: 3)],
   ),
   EntityType.mealPlanDay: const FormDefinition(
     title: 'plan day',

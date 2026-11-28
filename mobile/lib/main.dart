@@ -12,6 +12,8 @@ import 'core/auth/token_storage.dart';
 import 'core/db/app_database.dart';
 import 'core/network/trusted_roots.dart';
 import 'core/providers.dart';
+import 'core/db/local_store.dart';
+import 'core/domain/fitness_seed.dart';
 import 'core/utils/formatters.dart';
 import 'features/media/music_handler.dart';
 
@@ -23,6 +25,7 @@ Future<void> main() async {
   // The local database is encrypted with a random key held in the platform keystore.
   final secure = SecureStore();
   final db = AppDatabase.encrypted(await secure.databaseKey());
+  await FitnessSeed.upgradeIllustrations(LocalStore(db), await db.getValue('fitness.seedNamespace') ?? '');
   if (Platform.isAndroid) {
     await HomeWidget.registerInteractivityCallback(widgetInteractivity);
   }
@@ -43,11 +46,7 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        musicHandlerProvider.overrideWithValue(music),
-        secureStoreProvider.overrideWithValue(secure),
-      ],
+      overrides: [databaseProvider.overrideWithValue(db), musicHandlerProvider.overrideWithValue(music), secureStoreProvider.overrideWithValue(secure)],
       child: const Core360App(),
     ),
   );
@@ -56,9 +55,7 @@ Future<void> main() async {
 /// Older Android versions (7.x) lack ISRG Root X1; add it so Let's Encrypt-secured servers are trusted.
 void _trustLetsEncryptRoot() {
   try {
-    SecurityContext.defaultContext.setTrustedCertificatesBytes(
-      utf8.encode(isrgRootX1Pem),
-    );
+    SecurityContext.defaultContext.setTrustedCertificatesBytes(utf8.encode(isrgRootX1Pem));
   } on TlsException {
     // Already trusted by the platform (Android 7.1.1+): nothing to do.
   }
