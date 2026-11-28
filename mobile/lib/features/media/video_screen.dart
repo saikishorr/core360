@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/widgets.dart';
 import 'media_library.dart';
+import 'media_history.dart';
 import 'music_handler.dart';
 
 int resumeVideoPosition(int savedMs, int durationMs) =>
@@ -27,6 +28,7 @@ class _VideoScreenState extends ConsumerState<VideoScreen>
   late final _player = VideoPlayerController.contentUri(
     Uri.parse(widget.item.id),
   );
+  late final MediaHistoryTracker _history;
   bool _ready = false, _locked = false, _closing = false;
   String? _error, _gesture;
   Timer? _saveTimer, _gestureTimer;
@@ -38,6 +40,10 @@ class _VideoScreenState extends ConsumerState<VideoScreen>
   @override
   void initState() {
     super.initState();
+    _history = MediaHistoryTracker(
+      MediaHistory(ref.read(databaseProvider)),
+      'video',
+    );
     WidgetsBinding.instance.addObserver(this);
     _player.addListener(_changed);
     _init();
@@ -85,6 +91,15 @@ class _VideoScreenState extends ConsumerState<VideoScreen>
   }
 
   void _changed() {
+    _history.sample(
+      widget.item.id,
+      _player.value.position,
+      _foreground &&
+          _player.value.isPlaying &&
+          !_player.value.isBuffering &&
+          !_player.value.hasError &&
+          _ready,
+    );
     if (!mounted || _closing) return;
     if (!_foreground && _player.value.isPlaying) {
       unawaited(_player.pause());
@@ -142,6 +157,7 @@ class _VideoScreenState extends ConsumerState<VideoScreen>
 
   @override
   void dispose() {
+    unawaited(_history.dispose());
     _saveTimer?.cancel();
     _gestureTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -152,6 +168,7 @@ class _VideoScreenState extends ConsumerState<VideoScreen>
   }
 
   Future<void> _skip(int seconds) async {
+    _history.delta.reset();
     final target = (_player.value.position.inMilliseconds + seconds * 1000)
         .clamp(0, _player.value.duration.inMilliseconds);
     await _player.seekTo(Duration(milliseconds: target));
@@ -289,9 +306,14 @@ class _VideoScreenState extends ConsumerState<VideoScreen>
                                     max: v.duration.inMilliseconds > 0
                                         ? v.duration.inMilliseconds.toDouble()
                                         : 1,
-                                    onChanged: (n) => _player.seekTo(
-                                      Duration(milliseconds: n.round()),
-                                    ),
+                                    onChanged: (n) {
+                                      _history.delta.reset();
+                                      unawaited(
+                                        _player.seekTo(
+                                          Duration(milliseconds: n.round()),
+                                        ),
+                                      );
+                                    },
                                   ),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.center,

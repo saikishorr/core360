@@ -8,11 +8,13 @@ import 'package:just_audio/just_audio.dart';
 
 import '../../core/db/app_database.dart';
 import 'media_library.dart';
+import 'media_history.dart';
 
 /// One application-wide player. Only preference ids and modes enter Drift, never media metadata.
 class MusicHandler extends BaseAudioHandler with SeekHandler {
   MusicHandler(this.db, {AudioPlayer? audioPlayer})
     : player = audioPlayer ?? AudioPlayer() {
+    history = MediaHistoryTracker(MediaHistory(db), 'music');
     player.playbackEventStream.listen(
       (_) => _broadcast(),
       onError: (Object _, StackTrace _) {
@@ -24,30 +26,52 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
             errorMessage: 'This audio file is unavailable or unsupported.',
           ),
         );
+        history.sample(mediaItem.value?.id, player.position, false);
+        _historyTimer?.cancel();
         unawaited(player.pause());
       },
     );
     player.currentIndexStream.listen(_publishCurrent);
     player.playerStateStream.listen((state) {
+      _historySample();
+      _historyTimer?.cancel();
+      if (state.playing && state.processingState == ProcessingState.ready) {
+        _historyTimer = Timer.periodic(
+          const Duration(seconds: 1),
+          (_) => _historySample(),
+        );
+      }
       _widget();
       if (state.processingState == ProcessingState.completed) {
         unawaited(player.pause());
       }
     });
   }
+  late final MediaHistoryTracker history;
+  Timer? _historyTimer;
+  void _historySample() => history.sample(
+    mediaItem.value?.id,
+    player.position,
+    !_loading &&
+        player.playing &&
+        player.processingState == ProcessingState.ready,
+  );
   final AppDatabase db;
   final AudioPlayer player;
   bool _loading = false;
+  final _order = _QueueShuffleOrder();
   Future<void> _widgetUpdate = Future.value();
   int _loadEpoch = 0;
   bool get loading => _loading;
 
   void _publishCurrent(int? index) {
+    if (_loading) return;
     final items = queue.value;
     final item = index != null && index >= 0 && index < items.length
         ? items[index]
         : null;
     mediaItem.add(item);
+    _historySample();
     if (item != null) {
       unawaited(db.setValue('media.lastSong', item.id));
     }
@@ -80,25 +104,17 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     _loading = true;
     final epoch = ++_loadEpoch;
     try {
-      final items = songs
-          .map(
-            (s) => MediaItem(
-              id: s.id,
-              title: s.title,
-              artist: s.artist,
-              album: s.album,
-              duration: Duration(milliseconds: s.duration),
-              artUri: s.art.isEmpty ? null : Uri.parse(s.art),
-            ),
-          )
-          .toList();
+      final items = songs.map(itemFor).toList();
       queue.add(items);
       await player.setAudioSources(
         items.map((s) => AudioSource.uri(Uri.parse(s.id), tag: s)).toList(),
         initialIndex: index.clamp(0, items.length - 1),
+        shuffleOrder: _order,
       );
+      _loading = false;
       if (epoch == _loadEpoch) {
         _publishCurrent(player.currentIndex);
+        _broadcast();
         if (autoplay) unawaited(play());
       }
     } finally {
@@ -106,7 +122,74 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
+  static MediaItem itemFor(DeviceMedia s) => MediaItem(
+    id: s.id,
+    title: s.title,
+    artist: s.artist,
+    album: s.album,
+    duration: Duration(milliseconds: s.duration),
+    artUri: s.art.isEmpty ? null : Uri.parse(s.art),
+  );
+
+  @override
+  Future<void> addQueueItems(List<MediaItem> mediaItems) async {
+    await enqueue(mediaItems);
+  }
+
+  @override
+  Future<void> addQueueItem(MediaItem mediaItem) => addQueueItems([mediaItem]);
+  @override
+  Future<void> insertQueueItem(int index, MediaItem mediaItem) async {
+    await enqueue([mediaItem], index: index);
+  }
+
+  /// Returns the number added. The UI reports duplicates using the requested count.
+  Future<int> enqueue(
+    List<MediaItem> requested, {
+    int? index,
+    bool next = false,
+  }) async {
+    if (_loading) throw StateError('Queue is loading');
+    final ids = queue.value.map((m) => m.id).toSet();
+    final added = requested.where((m) => ids.add(m.id)).toList();
+    if (added.isEmpty) return 0;
+    _loading = true;
+    final epoch = _loadEpoch;
+    try {
+      final before = queue.value;
+      final at =
+          (next ? (player.currentIndex ?? -1) + 1 : index ?? before.length)
+              .clamp(0, before.length);
+      final sources = added
+          .map((m) => AudioSource.uri(Uri.parse(m.id), tag: m))
+          .toList();
+      if (before.isEmpty) {
+        await player.setAudioSources(
+          sources,
+          initialIndex: 0,
+          shuffleOrder: _order,
+        );
+      } else if (next || index != null) {
+        // Keep physical queue indices stable while placing these tracks next in shuffle order.
+        _order.nextAfter = next ? player.currentIndex : null;
+        await player.insertAudioSources(at, sources);
+      } else {
+        await player.addAudioSources(sources);
+      }
+      if (epoch != _loadEpoch) return 0;
+      final updated = [...before]..insertAll(at, added);
+      queue.add(updated);
+      return added.length;
+    } finally {
+      _order.nextAfter = null;
+      _loading = false;
+      _publishCurrent(player.currentIndex);
+      _broadcast();
+    }
+  }
+
   void _broadcast() {
+    if (_loading) return;
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
@@ -191,7 +274,11 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> pause() => player.pause();
   @override
-  Future<void> seek(Duration position) => player.seek(position);
+  Future<void> seek(Duration position) {
+    history.delta.reset();
+    return player.seek(position);
+  }
+
   @override
   Future<void> skipToQueueItem(int index) =>
       player.seek(Duration.zero, index: index);
@@ -234,10 +321,15 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     if (_loading) return;
     final items = [...queue.value];
     items.insert(newIndex, items.removeAt(oldIndex));
-    queue.add(items);
-    await player.moveAudioSource(oldIndex, newIndex);
-    _publishCurrent(player.currentIndex);
-    _broadcast();
+    _loading = true;
+    try {
+      await player.moveAudioSource(oldIndex, newIndex);
+      queue.add(items);
+    } finally {
+      _loading = false;
+      _publishCurrent(player.currentIndex);
+      _broadcast();
+    }
   }
 
   @override
@@ -251,11 +343,15 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       return;
     }
     items.removeAt(index);
-    queue.add(items);
-    await player.removeAudioSourceAt(index);
-    // Removing the current song may leave the numeric index unchanged.
-    _publishCurrent(player.currentIndex);
-    _broadcast();
+    _loading = true;
+    try {
+      await player.removeAudioSourceAt(index);
+      queue.add(items);
+    } finally {
+      _loading = false;
+      _publishCurrent(player.currentIndex);
+      _broadcast();
+    }
   }
 
   @override
@@ -265,12 +361,35 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> stop() async {
     _loadEpoch++;
+    _historyTimer?.cancel();
+    history.sample(mediaItem.value?.id, player.position, false);
+    await history.flush();
     await player.stop();
     await player.clearAudioSources();
     queue.add([]);
     mediaItem.add(null);
     await _widget();
     await super.stop();
+  }
+}
+
+/// just_audio owns this order and publishes it with each playlist mutation.
+class _QueueShuffleOrder extends DefaultShuffleOrder {
+  int? nextAfter;
+  @override
+  void insert(int index, int count) {
+    final after = nextAfter;
+    if (after == null) {
+      super.insert(index, count);
+      return;
+    }
+    final previous = [...indices];
+    indices.clear();
+    indices.addAll(previous.map((i) => i >= index ? i + count : i));
+    final active = after >= index ? after + count : after;
+    final at = indices.indexOf(active) + 1;
+    indices.insertAll(at, List.generate(count, (i) => index + i));
+    nextAfter = null;
   }
 }
 

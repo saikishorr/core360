@@ -12,10 +12,16 @@ import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/widgets.dart';
 import 'media_library.dart';
+import 'media_thumbnails.dart';
+import 'media_report.dart';
 import 'music_handler.dart';
 import 'video_screen.dart';
 
 final mediaRoutes = <RouteBase>[
+  GoRoute(
+    path: '/life/media/report',
+    builder: (_, _) => const MediaReportScreen(),
+  ),
   GoRoute(
     path: '/life/media',
     builder: (_, s) => MediaScreen(
@@ -96,14 +102,66 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
   List<DeviceMedia> _items = [];
   bool _busy = true, _allowed = false;
   Object? _error;
-  String _group = 'Songs', _photoGroup = 'Date';
+  String _group = 'Songs', _photoGroup = 'Date', _videoView = 'All';
+  final _sorts = {for (final k in MediaKind.values) k: MediaSort.newest};
+  final _folders = <MediaKind, String?>{};
+  MediaSort get _videoSort => _sorts[MediaKind.videos]!;
+  String? get _videoFolder => _folders[MediaKind.videos];
+  set _videoFolder(String? value) => _folders[MediaKind.videos] = value;
   int _generation = 0;
+  final _selected = <String>{};
+  List<DeviceMedia> _selectionScope = [];
+  bool get _selecting => _selected.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+    unawaited(_restoreVideoPrefs());
+  }
+
+  String _prefKind(MediaKind kind) => switch (kind) {
+    MediaKind.photos => 'photo',
+    MediaKind.videos => 'video',
+    MediaKind.music => 'music',
+  };
+  Future<void> _restoreVideoPrefs() async {
+    final db = ref.read(databaseProvider);
+    for (final kind in MediaKind.values) {
+      final sort = MediaSort.values
+          .asNameMap()[await db.getValue('media.${_prefKind(kind)}Sort')];
+      final view = await db.getValue('media.${_prefKind(kind)}View');
+      if (!mounted) return;
+      setState(() {
+        if (sort != null && MediaSort.optionsFor(kind).contains(sort)) {
+          _sorts[kind] = sort;
+        }
+        if (view == 'Folders') {
+          if (kind == MediaKind.photos) _photoGroup = view!;
+          if (kind == MediaKind.videos) _videoView = view!;
+        }
+      });
+    }
+  }
+
+  void _setSort(MediaKind kind, MediaSort sort) {
+    setState(() => _sorts[kind] = sort);
+    unawaited(
+      ref
+          .read(databaseProvider)
+          .setValue('media.${_prefKind(kind)}Sort', sort.name),
+    );
+  }
+
+  void _setVideoSort(MediaSort sort) => _setSort(MediaKind.videos, sort);
+
+  void _setVideoView(String view) {
+    setState(() {
+      _videoView = view;
+      _videoFolder = null;
+    });
+    unawaited(ref.read(databaseProvider).setValue('media.videoView', view));
   }
 
   @override
@@ -141,11 +199,26 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
           await library.sdk() >= 33) {
         await Permission.notification.request();
       }
-      final items = allowed ? await library.query(kind) : <DeviceMedia>[];
+      final items = <DeviceMedia>[];
+      if (allowed) {
+        await for (final page in library.pages(kind)) {
+          if (!mounted || generation != _generation) return;
+          items.addAll(page);
+          setState(() {
+            _allowed = true;
+            _items = [...items];
+            _busy = false;
+          });
+        }
+      }
       if (!mounted || generation != _generation) return;
       setState(() {
         _allowed = allowed;
         _items = items;
+        final folder = _folders[kind];
+        if (folder != null && !items.any((m) => m.albumId == folder)) {
+          _folders[kind] = null;
+        }
         _busy = false;
       });
       // Restore the last song paused, and only after the user has opened Music with access.
@@ -208,10 +281,51 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope(
+    // Back inside a video folder returns to the folder list first.
+    canPop: _folders[_kind] == null,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) setState(() => _folders[_kind] = null);
+    },
+    child: _scaffold(),
+  );
+
+  Widget _scaffold() => Scaffold(
     appBar: AppBar(
-      title: const Text('Media'),
+      title: Text(_selecting ? '${_selected.length} selected' : 'Media'),
+      leading: _selecting
+          ? IconButton(
+              tooltip: 'Cancel selection',
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(_selected.clear),
+            )
+          : null,
       actions: [
+        IconButton(
+          tooltip: 'Media report',
+          icon: const Icon(Icons.bar_chart),
+          onPressed: () => context.push('/life/media/report'),
+        ),
+        if (_selecting) ...[
+          IconButton(
+            tooltip: 'Select all',
+            icon: const Icon(Icons.select_all),
+            onPressed: () => setState(
+              () => _selected.addAll(_selectionScope.map((m) => m.id)),
+            ),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Selected songs',
+            onSelected: (action) => _queueAction(
+              action,
+              _selectionScope.where((m) => _selected.contains(m.id)).toList(),
+            ),
+            itemBuilder: (_) => [
+              for (final a in ['Play', 'Play next', 'Add to queue'])
+                PopupMenuItem(value: a, child: Text(a)),
+            ],
+          ),
+        ],
         IconButton(
           tooltip: 'Refresh library',
           onPressed: _load,
@@ -244,7 +358,10 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
             ],
             selected: {_kind},
             onSelectionChanged: (s) {
-              setState(() => _kind = s.first);
+              setState(() {
+                _kind = s.first;
+                _selected.clear();
+              });
               _load();
             },
           ),
@@ -273,76 +390,265 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
     if (_kind == MediaKind.photos) {
       return Column(
         children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final g in ['Date', 'Album'])
-                ChoiceChip(
-                  label: Text(g),
-                  selected: _photoGroup == g,
-                  onSelected: (_) => setState(() => _photoGroup = g),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                for (final g in ['Date', 'Folders']) ...[
+                  ChoiceChip(
+                    label: Text(g),
+                    selected: _photoGroup == g,
+                    onSelected: (_) {
+                      setState(() {
+                        _photoGroup = g;
+                        _folders[MediaKind.photos] = null;
+                      });
+                      unawaited(
+                        ref
+                            .read(databaseProvider)
+                            .setValue('media.photoView', g),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                const Spacer(),
+                Flexible(
+                  child: _MediaSortMenu(
+                    kind: MediaKind.photos,
+                    value: _sorts[MediaKind.photos]!,
+                    onSelected: (s) => _setSort(MediaKind.photos, s),
+                  ),
                 ),
-            ],
+              ],
+            ),
           ),
           Expanded(child: _photoGrid()),
         ],
       );
     }
-    if (_kind == MediaKind.videos) {
-      return ListView.builder(
-        itemCount: _items.length,
-        itemBuilder: (_, i) {
-          final item = _items[i];
-          return ListTile(
-            leading: SizedBox(width: 72, child: MediaImage(uri: item.id)),
-            title: Text(item.name),
-            subtitle: Text(mediaTime(Duration(milliseconds: item.duration))),
-            onTap: () => openMedia(context, ref, item),
-          );
-        },
-      );
-    }
+    if (_kind == MediaKind.videos) return _videos();
     return Column(
       children: [
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final g in ['Songs', 'Albums', 'Artists'])
-              ChoiceChip(
-                label: Text(g),
-                selected: _group == g,
-                onSelected: (_) => setState(() => _group = g),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 4,
+                  children: [
+                    for (final g in ['Songs', 'Albums', 'Artists'])
+                      ChoiceChip(
+                        label: Text(g),
+                        selected: _group == g,
+                        onSelected: (_) => setState(() {
+                          _group = g;
+                          _selected.clear();
+                        }),
+                      ),
+                  ],
+                ),
               ),
-          ],
+              Flexible(
+                child: _MediaSortMenu(
+                  kind: MediaKind.music,
+                  value: _sorts[MediaKind.music]!,
+                  onSelected: (s) => _setSort(MediaKind.music, s),
+                ),
+              ),
+            ],
+          ),
         ),
         Expanded(child: _musicList()),
       ],
     );
   }
 
+  Widget _videos() {
+    final folders = mediaFolders(_items, unnamed: 'Other videos');
+    final folder = _videoView == 'Folders' && _videoFolder != null
+        ? folders.where((f) => f.id == _videoFolder).firstOrNull
+        : null;
+    final showFolders = _videoView == 'Folders' && folder == null;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              for (final v in ['All', 'Folders']) ...[
+                ChoiceChip(
+                  label: Text(v == 'All' ? 'All videos' : 'Folders'),
+                  selected: _videoView == v,
+                  onSelected: (_) => _setVideoView(v),
+                ),
+                const SizedBox(width: 8),
+              ],
+              const Spacer(),
+              Flexible(
+                child: _MediaSortMenu(
+                  kind: MediaKind.videos,
+                  value: _videoSort,
+                  onSelected: _setVideoSort,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (folder != null)
+          ListTile(
+            leading: IconButton(
+              tooltip: 'All folders',
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => setState(() => _videoFolder = null),
+            ),
+            title: Text(folder.name),
+            subtitle: Text(
+              '${folder.items.length} videos · ${mediaSize(folder.size)}',
+            ),
+          ),
+        Expanded(
+          child: showFolders
+              ? ListView.builder(
+                  itemCount: folders.length,
+                  itemBuilder: (_, i) {
+                    final f = folders[i];
+                    final cover = sortMedia(f.items, _videoSort).first;
+                    return ListTile(
+                      leading: SizedBox(
+                        width: 72,
+                        child: MediaImage(uri: cover.id),
+                      ),
+                      title: Text(f.name),
+                      subtitle: Text(
+                        '${f.items.length} ${f.items.length == 1 ? 'video' : 'videos'} · ${mediaSize(f.size)}',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => setState(() => _videoFolder = f.id),
+                    );
+                  },
+                )
+              : _videoList(sortMedia(folder?.items ?? _items, _videoSort)),
+        ),
+      ],
+    );
+  }
+
+  Widget _videoList(List<DeviceMedia> videos) => ListView.builder(
+    scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+    itemCount: videos.length,
+    itemBuilder: (_, i) {
+      final item = videos[i];
+      return ListTile(
+        leading: SizedBox(width: 72, child: MediaImage(uri: item.id)),
+        title: Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          [
+            mediaTime(Duration(milliseconds: item.duration)),
+            if (item.size > 0) mediaSize(item.size),
+            item.date,
+            if (_videoView == 'All' && item.album.isNotEmpty) item.album,
+          ].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        onTap: () => openMedia(context, ref, item),
+      );
+    },
+  );
+
   Widget _photoGrid() {
-    final groups = <String, List<DeviceMedia>>{};
-    for (final p in _items) {
-      (groups[_photoGroup == 'Date' ? p.date : p.albumId] ??= []).add(p);
+    final sort = _sorts[MediaKind.photos]!;
+    final folders = mediaFolders(_items, unnamed: 'Other photos');
+    final folder = _photoGroup == 'Folders'
+        ? folders.where((f) => f.id == _folders[MediaKind.photos]).firstOrNull
+        : null;
+    if (_photoGroup == 'Folders' && folder == null) {
+      return GridView.builder(
+        scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+        padding: Spacing.page,
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 180,
+          childAspectRatio: .85,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+        ),
+        itemCount: folders.length,
+        itemBuilder: (_, i) {
+          final f = folders[i];
+          return Semantics(
+            label: '${f.name} folder, ${f.items.length} photos',
+            button: true,
+            child: Card(
+              child: InkWell(
+                onTap: () => setState(() => _folders[MediaKind.photos] = f.id),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: MediaImage(uri: sortMedia(f.items, sort).first.id),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            f.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text('${f.items.length} photos', maxLines: 1),
+                          Text(mediaSize(f.size), maxLines: 1),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
     }
-    final entries = groups.entries.toList();
-    // Slivers keep large libraries lazy, including thumbnails in an individual album.
+    final displayed = sortMedia(folder?.items ?? _items, sort);
+    final groups = <String, List<DeviceMedia>>{};
+    final dates =
+        folder == null &&
+        (sort == MediaSort.newest || sort == MediaSort.oldest);
+    for (final p in displayed) {
+      (groups[dates ? p.date : ''] ??= []).add(p);
+    }
     return CustomScrollView(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(0),
       slivers: [
-        for (final entry in entries) ...[
+        if (folder != null)
           SliverToBoxAdapter(
-            child: Padding(
-              padding: Spacing.page,
-              child: Text(
-                _photoGroup == 'Date'
-                    ? entry.key
-                    : (entry.value.first.album.isEmpty
-                          ? 'Other photos'
-                          : entry.value.first.album),
-                style: Theme.of(context).textTheme.titleMedium,
+            child: ListTile(
+              leading: IconButton(
+                tooltip: 'All folders',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () =>
+                    setState(() => _folders[MediaKind.photos] = null),
+              ),
+              title: Text(folder.name),
+              subtitle: Text(
+                '${folder.items.length} photos · ${mediaSize(folder.size)}',
               ),
             ),
           ),
+        for (final entry in groups.entries) ...[
+          if (dates)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: Spacing.page,
+                child: Text(
+                  entry.key,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             sliver: SliverGrid(
@@ -361,7 +667,7 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
                         context,
                         ref,
                         entry.value[i],
-                        collection: _items,
+                        collection: displayed,
                       );
                       await _load();
                     },
@@ -378,17 +684,25 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
   }
 
   Widget _musicList() {
+    final sorted = sortMedia(_items, _sorts[MediaKind.music]!);
     if (_group == 'Songs') {
       return ListView.builder(
         itemCount: _items.length,
-        itemBuilder: (_, i) => _song(_items[i], _items),
+        itemBuilder: (_, i) => _song(sorted[i], sorted),
       );
     }
     final groups = <String, List<DeviceMedia>>{};
-    for (final s in _items) {
+    for (final s in sorted) {
       (groups[_group == 'Albums' ? s.albumId : s.artist] ??= []).add(s);
     }
-    final entries = groups.entries.toList();
+    final entries = groups.entries.toList()
+      ..sort(
+        (a, b) => (_group == 'Albums' ? a.value.first.album : a.key)
+            .toLowerCase()
+            .compareTo(
+              (_group == 'Albums' ? b.value.first.album : b.key).toLowerCase(),
+            ),
+      );
     return ListView.builder(
       itemCount: entries.length,
       itemBuilder: (_, i) => ExpansionTile(
@@ -404,7 +718,53 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
     );
   }
 
+  Future<void> _queueAction(String action, List<DeviceMedia> songs) async {
+    songs = sortMedia(songs, _sorts[MediaKind.music]!);
+    final h = ref.read(musicHandlerProvider);
+    if (h == null || songs.isEmpty) return;
+    await mediaAction(context, () async {
+      if (action == 'Play') {
+        await h.load(songs, 0);
+      } else {
+        final count = await h.enqueue(
+          songs.map(MusicHandler.itemFor).toList(),
+          next: action == 'Play next',
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '$count songs added · ${songs.length - count} already in queue',
+              ),
+            ),
+          );
+        }
+      }
+      if (mounted) setState(_selected.clear);
+    });
+  }
+
   Widget _song(DeviceMedia song, List<DeviceMedia> songs) => ListTile(
+    selected: _selected.contains(song.id),
+    onLongPress: () => setState(() {
+      _selectionScope = songs;
+      _selected.clear();
+      _selected.add(song.id);
+    }),
+    trailing: _selecting
+        ? Icon(
+            _selected.contains(song.id)
+                ? Icons.check_circle
+                : Icons.circle_outlined,
+          )
+        : PopupMenuButton<String>(
+            tooltip: 'Song actions',
+            onSelected: (a) => _queueAction(a, [song]),
+            itemBuilder: (_) => [
+              for (final a in ['Play next', 'Add to queue'])
+                PopupMenuItem(value: a, child: Text(a)),
+            ],
+          ),
     leading: SizedBox(
       width: 48,
       height: 48,
@@ -414,11 +774,78 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
     subtitle: Text(
       '${song.artist} · ${mediaTime(Duration(milliseconds: song.duration))}',
     ),
-    onTap: () => openMedia(context, ref, song, collection: songs),
+    onTap: () {
+      if (_selecting) {
+        if (!_selectionScope.any((s) => s.id == song.id)) return;
+        setState(() {
+          if (!_selected.remove(song.id)) _selected.add(song.id);
+        });
+      } else {
+        unawaited(openMedia(context, ref, song, collection: songs));
+      }
+    },
   );
 }
 
-/// Thumbnail bytes live only for the lifetime of the visible widget. No file cache.
+class _MediaSortMenu extends StatelessWidget {
+  const _MediaSortMenu({
+    required this.kind,
+    required this.value,
+    required this.onSelected,
+  });
+  final MediaKind kind;
+  final MediaSort value;
+  final ValueChanged<MediaSort> onSelected;
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<MediaSort>(
+    tooltip: 'Sort ${kind.name}',
+    initialValue: value,
+    onSelected: onSelected,
+    itemBuilder: (_) => [
+      for (final s in MediaSort.optionsFor(kind))
+        CheckedPopupMenuItem(
+          value: s,
+          checked: s == value,
+          child: Text(s.labelFor(kind)),
+        ),
+    ],
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.sort, size: 20),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              value.labelFor(kind),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+final thumbnailCacheProvider = Provider((ref) {
+  final cache = ThumbnailCache();
+  ref.onDispose(cache.dispose);
+  return cache;
+});
+final thumbnailSchedulerProvider = Provider((ref) {
+  final scheduler = ThumbnailScheduler(
+    ref.watch(thumbnailCacheProvider),
+    (uri, size, id) => ref.read(mediaLibraryProvider).thumbnail(uri, size, id),
+    (id) =>
+        MediaLibrary.channel.invokeMethod<void>('cancel', {'requestId': id}),
+  );
+  ref.onDispose(scheduler.dispose);
+  return scheduler;
+});
+
+/// Bounded RAM thumbnails; full viewer images bypass the thumbnail cache.
 class MediaImage extends ConsumerStatefulWidget {
   const MediaImage({
     super.key,
@@ -434,9 +861,27 @@ class MediaImage extends ConsumerStatefulWidget {
 }
 
 class _MediaImageState extends ConsumerState<MediaImage> {
+  ThumbnailRequest? _request;
+  ThumbnailScheduler? _scheduler;
   late Future<Uint8List?> _image = _load();
-  Future<Uint8List?> _load() =>
-      ref.read(mediaLibraryProvider).image(widget.uri, full: widget.full);
+  Future<Uint8List?> _load() {
+    if (_request != null) {
+      _scheduler?.cancel(_request!);
+    }
+    if (widget.full) {
+      return ref.read(mediaLibraryProvider).image(widget.uri, full: true);
+    }
+    _scheduler = ref.read(thumbnailSchedulerProvider);
+    _request = _scheduler!.request(widget.uri);
+    return _request!.future;
+  }
+
+  @override
+  void dispose() {
+    if (_request != null) _scheduler?.cancel(_request!);
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(MediaImage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -457,6 +902,7 @@ class _MediaImageState extends ConsumerState<MediaImage> {
       }
       return Image.memory(
         s.data!,
+        cacheWidth: widget.full ? null : 320,
         fit: widget.full ? BoxFit.contain : BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
@@ -664,6 +1110,11 @@ class NowPlayingScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Now playing'),
         actions: [
+          IconButton(
+            tooltip: 'Media report',
+            icon: const Icon(Icons.bar_chart),
+            onPressed: () => context.push('/life/media/report'),
+          ),
           IconButton(
             tooltip: 'Queue',
             onPressed: () => context.push('/life/media/queue'),

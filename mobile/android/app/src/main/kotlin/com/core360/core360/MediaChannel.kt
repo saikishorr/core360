@@ -11,6 +11,8 @@ import android.media.AudioManager
 import android.media.ExifInterface
 import android.graphics.Matrix
 import android.net.Uri
+import android.os.CancellationSignal
+import android.os.Bundle
 import android.os.Build
 import android.provider.MediaStore
 import android.util.Size
@@ -19,13 +21,17 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
 
 /** Reads MediaStore in place. No paths, copies, persistent thumbnails or network access. */
 class MediaChannel(private val activity: Activity, messenger: BinaryMessenger) {
-    private val workers = Executors.newFixedThreadPool(2)
+    private val workers = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
+    private val cancellations = ConcurrentHashMap<Int, CancellationSignal>()
     private var pendingDelete: MethodChannel.Result? = null
     private var pendingUri: Uri? = null
     private var retryDelete = false
+    @Volatile private var thumbnailCodec: Bitmap.CompressFormat? = null
+    private val codecLock = Any()
     private val resolver get() = activity.contentResolver
 
     init {
@@ -33,8 +39,26 @@ class MediaChannel(private val activity: Activity, messenger: BinaryMessenger) {
             try {
                 when (call.method) {
                     "sdk" -> result.success(Build.VERSION.SDK_INT)
-                    "query" -> work(result) { query(call.argument<String>("kind")!!) }
-                    "image" -> work(result) { image(mediaUri(call.argument<String>("uri")!!), call.argument<Boolean>("full") == true) }
+                    "query" -> work(result) { query(call.argument<String>("kind")!!,
+                        (call.argument<Int>("offset") ?: 0).coerceAtLeast(0),
+                        (call.argument<Int>("limit") ?: 120).coerceIn(1, 500)) }
+                    "signature" -> work(result) { signature(call.argument<String>("kind")!!) }
+                    "image" -> {
+                        val id = call.argument<Int>("requestId")
+                        val signal = CancellationSignal()
+                        if (id != null) cancellations[id] = signal
+                        work(result) {
+                            try {
+                                signal.throwIfCanceled()
+                                image(mediaUri(call.argument<String>("uri")!!), call.argument<Boolean>("full") == true,
+                                    (call.argument<Int>("size") ?: 320).coerceIn(64, 1024), signal)
+                            } finally { if (id != null) cancellations.remove(id) }
+                        }
+                    }
+                    "cancel" -> {
+                        call.argument<Int>("requestId")?.let { cancellations[it]?.cancel() }
+                        result.success(null)
+                    }
                     "delete" -> delete(mediaUri(call.argument<String>("uri")!!), result)
                     "share" -> {
                         val uri = mediaUri(call.argument<String>("uri")!!)
@@ -93,25 +117,68 @@ class MediaChannel(private val activity: Activity, messenger: BinaryMessenger) {
         }
     }
 
-    private fun query(kind: String): List<Map<String, Any?>> {
-        val base = when (kind) {
+    private fun base(kind: String): Uri = when (kind) {
             "photos" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             "videos" -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
             "music" -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
             else -> error("Unknown kind")
         }
-        val columns = mutableListOf("_id", "_display_name", "date_added")
+
+    private fun signature(kind: String): String {
+        val base = base(kind)
+        if (Build.VERSION.SDK_INT >= 30) {
+            val generation = MediaStore.getExternalVolumeNames(activity).sorted().joinToString(";") { volume ->
+                "$volume:${MediaStore.getVersion(activity, volume)}:${MediaStore.getGeneration(activity, volume)}"
+            }
+            // Selected-photo grants can change without a MediaStore generation change.
+            val permission = if (kind == "photos") android.Manifest.permission.READ_MEDIA_IMAGES else android.Manifest.permission.READ_MEDIA_VIDEO
+            if (Build.VERSION.SDK_INT >= 34 && kind != "music" && activity.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                val visible = resolver.query(base, arrayOf("_id"), null, null, "_id ASC")?.use { c ->
+                    var hash = 1L
+                    while (c.moveToNext()) hash = 31 * hash + c.getLong(0)
+                    "${c.count}:$hash"
+                } ?: "0:0"
+                return "$generation:$visible"
+            }
+            return generation
+        }
+        return resolver.query(base, arrayOf("date_added"), null, null, "date_added DESC")?.use {
+            if (it.moveToFirst()) "${it.count}:${it.getLong(0)}" else "0:0"
+        } ?: "0:0"
+    }
+
+    private fun query(kind: String, offset: Int, limit: Int): List<Map<String, Any?>> {
+        val base = base(kind)
+        val columns = mutableListOf("_id", "_display_name", "date_added", "_size")
         if (kind != "photos") columns.add("duration")
         if (kind == "music") columns.addAll(listOf("title", "artist", "album", "album_id"))
         else columns.addAll(listOf("bucket_id", "bucket_display_name"))
         val rows = mutableListOf<Map<String, Any?>>()
-        resolver.query(base, columns.toTypedArray(), null, null, "date_added DESC, _id DESC")?.use { c ->
+        var cursor = if (Build.VERSION.SDK_INT >= 26) {
+            val args = Bundle().apply {
+                putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "date_added DESC, _id DESC")
+                putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, limit)
+                putInt(android.content.ContentResolver.QUERY_ARG_OFFSET, offset)
+            }
+            resolver.query(base, columns.toTypedArray(), args, null)
+        } else resolver.query(base, columns.toTypedArray(), null, null, "date_added DESC, _id DESC")
+        // Providers must explicitly declare offset support. Fall back to an
+        // unbounded cursor (not an unbounded platform message) if they do not.
+        val honored = if (Build.VERSION.SDK_INT >= 26)
+            cursor?.extras?.getStringArray(android.content.ContentResolver.EXTRA_HONORED_ARGS)?.contains(android.content.ContentResolver.QUERY_ARG_OFFSET) == true
+            else false
+        if (!honored && Build.VERSION.SDK_INT >= 26) {
+            cursor?.close()
+            cursor = resolver.query(base, columns.toTypedArray(), null, null, "date_added DESC, _id DESC")
+        }
+        cursor?.use { c ->
+            if (!honored) c.moveToPosition(offset - 1)
             fun str(name: String) = c.getString(c.getColumnIndexOrThrow(name)) ?: ""
             fun num(name: String) = c.getLong(c.getColumnIndexOrThrow(name))
-            while (c.moveToNext()) {
+            while (rows.size < limit && c.moveToNext()) {
                 val uri = ContentUris.withAppendedId(base, num("_id")).toString()
                 rows.add(mapOf("id" to uri, "kind" to kind, "name" to str("_display_name"),
-                    "added" to num("date_added"), "duration" to if (kind == "photos") 0L else num("duration"),
+                    "added" to num("date_added"), "size" to num("_size"), "duration" to if (kind == "photos") 0L else num("duration"),
                     "title" to if (kind == "music") str("title") else str("_display_name"),
                     "artist" to if (kind == "music") str("artist") else "",
                     "album" to if (kind == "music") str("album") else str("bucket_display_name"),
@@ -123,12 +190,12 @@ class MediaChannel(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     @Suppress("DEPRECATION")
-    private fun image(uri: Uri, full: Boolean): ByteArray? {
+    private fun image(uri: Uri, full: Boolean, size: Int, signal: CancellationSignal): ByteArray? {
         val bitmap: Bitmap = if (Build.VERSION.SDK_INT >= 29 && !full && !uri.toString().contains("/albumart/")) {
-            resolver.loadThumbnail(uri, Size(320, 320), null)
+            resolver.loadThumbnail(uri, Size(size, size), signal)
         } else if (Build.VERSION.SDK_INT >= 28 && !uri.toString().contains("/video/")) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
-                val limit = if (full) 4096 else 320
+                val limit = if (full) 4096 else size
                 decoder.setTargetSampleSize(mediaSampleSize(info.size.width, info.size.height, limit))
             }
         } else if (uri.toString().contains("/video/")) {
@@ -137,7 +204,7 @@ class MediaChannel(private val activity: Activity, messenger: BinaryMessenger) {
             resolver.openFileDescriptor(uri, "r")?.use { fd ->
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFileDescriptor(fd.fileDescriptor, null, bounds)
-                val options = BitmapFactory.Options().apply { inSampleSize = mediaSampleSize(bounds.outWidth, bounds.outHeight, if (full) 4096 else 320) }
+                val options = BitmapFactory.Options().apply { inSampleSize = mediaSampleSize(bounds.outWidth, bounds.outHeight, if (full) 4096 else size) }
                 val decoded = BitmapFactory.decodeFileDescriptor(fd.fileDescriptor, null, options) ?: return null
                 val rotation = try { ExifInterface(fd.fileDescriptor).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) } catch (_: Exception) { 1 }
                 val matrix = Matrix().apply {
@@ -154,11 +221,31 @@ class MediaChannel(private val activity: Activity, messenger: BinaryMessenger) {
                 Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also { if (it !== decoded) decoded.recycle() }
             } ?: return null
         }
-        return ByteArrayOutputStream().use { out ->
-            bitmap.compress(Bitmap.CompressFormat.JPEG, if (full) 92 else 80, out)
-            bitmap.recycle()
-            out.toByteArray()
-        }
+        if (signal.isCanceled) { bitmap.recycle(); return null }
+        try {
+            fun encode(format: Bitmap.CompressFormat, quality: Int): ByteArray = ByteArrayOutputStream().use { out ->
+                bitmap.compress(format, quality, out)
+                out.toByteArray()
+            }
+            if (full) return encode(Bitmap.CompressFormat.JPEG, 92)
+            // Benchmark on the actual device once per process, with the same bitmap.
+            // No names, ids, paths or bytes are logged or persisted.
+            if (thumbnailCodec == null) synchronized(codecLock) {
+                if (thumbnailCodec == null) {
+                    val start = System.nanoTime()
+                    val jpeg = encode(Bitmap.CompressFormat.JPEG, 80)
+                    val jpegNs = System.nanoTime() - start
+                    val webpStart = System.nanoTime()
+                    val webp = encode(Bitmap.CompressFormat.WEBP, 75)
+                    val webpNs = System.nanoTime() - webpStart
+                    thumbnailCodec = if (webpNs < jpegNs) Bitmap.CompressFormat.WEBP else Bitmap.CompressFormat.JPEG
+                    if (BuildConfig.DEBUG) android.util.Log.d("Core360Media", "Thumbnail codec benchmark: JPEG80 ${jpegNs / 1000}us; WebP75 ${webpNs / 1000}us")
+                    return if (webpNs < jpegNs) webp else jpeg
+                }
+            }
+            val format = thumbnailCodec!!
+            return encode(format, if (format == Bitmap.CompressFormat.JPEG) 80 else 75)
+        } finally { bitmap.recycle() }
     }
 
     @Suppress("DEPRECATION")
@@ -195,6 +282,8 @@ class MediaChannel(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     fun dispose() {
+        cancellations.values.forEach { it.cancel() }
+        cancellations.clear()
         workers.shutdown()
         pendingDelete?.success(false)
         pendingDelete = null

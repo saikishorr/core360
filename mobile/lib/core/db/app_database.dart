@@ -87,7 +87,17 @@ class KeyValues extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [Records, Outbox, KeyValues])
+/// Device-only media history. No metadata or paths; never registered as entities.
+class MediaDays extends Table {
+  TextColumn get day => text()();
+  TextColumn get kind => text()();
+  TextColumn get mediaId => text()();
+  IntColumn get milliseconds => integer()();
+  @override
+  Set<Column> get primaryKey => {day, kind, mediaId};
+}
+
+@DriftDatabase(tables: [Records, Outbox, KeyValues, MediaDays])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
@@ -108,7 +118,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -119,6 +129,7 @@ class AppDatabase extends _$AppDatabase {
       // v3: fitnessGoal is optional in profile JSON. Missing means the user must choose.
       // No backfill guesses a goal or bypasses LocalStore/outbox versioning.
       if (from < 3) await setValue('fitness.goalSchema', '3');
+      if (from < 4) await m.createTable(mediaDays);
     },
     beforeOpen: (details) async {
       // Fails fast if the key is wrong (encrypted file cannot be read).
@@ -142,5 +153,6 @@ class AppDatabase extends _$AppDatabase {
     await delete(records).go();
     await delete(outbox).go();
     await delete(keyValues).go();
+    await delete(mediaDays).go();
   });
 }

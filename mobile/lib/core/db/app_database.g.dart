@@ -1617,12 +1617,329 @@ class KeyValuesCompanion extends UpdateCompanion<KeyValue> {
   }
 }
 
+class $MediaDaysTable extends MediaDays
+    with TableInfo<$MediaDaysTable, MediaDay> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MediaDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mediaIdMeta = const VerificationMeta(
+    'mediaId',
+  );
+  @override
+  late final GeneratedColumn<String> mediaId = GeneratedColumn<String>(
+    'media_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _millisecondsMeta = const VerificationMeta(
+    'milliseconds',
+  );
+  @override
+  late final GeneratedColumn<int> milliseconds = GeneratedColumn<int>(
+    'milliseconds',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, kind, mediaId, milliseconds];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'media_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MediaDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('media_id')) {
+      context.handle(
+        _mediaIdMeta,
+        mediaId.isAcceptableOrUnknown(data['media_id']!, _mediaIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mediaIdMeta);
+    }
+    if (data.containsKey('milliseconds')) {
+      context.handle(
+        _millisecondsMeta,
+        milliseconds.isAcceptableOrUnknown(
+          data['milliseconds']!,
+          _millisecondsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_millisecondsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day, kind, mediaId};
+  @override
+  MediaDay map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MediaDay(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      mediaId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media_id'],
+      )!,
+      milliseconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}milliseconds'],
+      )!,
+    );
+  }
+
+  @override
+  $MediaDaysTable createAlias(String alias) {
+    return $MediaDaysTable(attachedDatabase, alias);
+  }
+}
+
+class MediaDay extends DataClass implements Insertable<MediaDay> {
+  final String day;
+  final String kind;
+  final String mediaId;
+  final int milliseconds;
+  const MediaDay({
+    required this.day,
+    required this.kind,
+    required this.mediaId,
+    required this.milliseconds,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<String>(day);
+    map['kind'] = Variable<String>(kind);
+    map['media_id'] = Variable<String>(mediaId);
+    map['milliseconds'] = Variable<int>(milliseconds);
+    return map;
+  }
+
+  MediaDaysCompanion toCompanion(bool nullToAbsent) {
+    return MediaDaysCompanion(
+      day: Value(day),
+      kind: Value(kind),
+      mediaId: Value(mediaId),
+      milliseconds: Value(milliseconds),
+    );
+  }
+
+  factory MediaDay.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MediaDay(
+      day: serializer.fromJson<String>(json['day']),
+      kind: serializer.fromJson<String>(json['kind']),
+      mediaId: serializer.fromJson<String>(json['mediaId']),
+      milliseconds: serializer.fromJson<int>(json['milliseconds']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<String>(day),
+      'kind': serializer.toJson<String>(kind),
+      'mediaId': serializer.toJson<String>(mediaId),
+      'milliseconds': serializer.toJson<int>(milliseconds),
+    };
+  }
+
+  MediaDay copyWith({
+    String? day,
+    String? kind,
+    String? mediaId,
+    int? milliseconds,
+  }) => MediaDay(
+    day: day ?? this.day,
+    kind: kind ?? this.kind,
+    mediaId: mediaId ?? this.mediaId,
+    milliseconds: milliseconds ?? this.milliseconds,
+  );
+  MediaDay copyWithCompanion(MediaDaysCompanion data) {
+    return MediaDay(
+      day: data.day.present ? data.day.value : this.day,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      mediaId: data.mediaId.present ? data.mediaId.value : this.mediaId,
+      milliseconds: data.milliseconds.present
+          ? data.milliseconds.value
+          : this.milliseconds,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaDay(')
+          ..write('day: $day, ')
+          ..write('kind: $kind, ')
+          ..write('mediaId: $mediaId, ')
+          ..write('milliseconds: $milliseconds')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, kind, mediaId, milliseconds);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MediaDay &&
+          other.day == this.day &&
+          other.kind == this.kind &&
+          other.mediaId == this.mediaId &&
+          other.milliseconds == this.milliseconds);
+}
+
+class MediaDaysCompanion extends UpdateCompanion<MediaDay> {
+  final Value<String> day;
+  final Value<String> kind;
+  final Value<String> mediaId;
+  final Value<int> milliseconds;
+  final Value<int> rowid;
+  const MediaDaysCompanion({
+    this.day = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.mediaId = const Value.absent(),
+    this.milliseconds = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MediaDaysCompanion.insert({
+    required String day,
+    required String kind,
+    required String mediaId,
+    required int milliseconds,
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       kind = Value(kind),
+       mediaId = Value(mediaId),
+       milliseconds = Value(milliseconds);
+  static Insertable<MediaDay> custom({
+    Expression<String>? day,
+    Expression<String>? kind,
+    Expression<String>? mediaId,
+    Expression<int>? milliseconds,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (kind != null) 'kind': kind,
+      if (mediaId != null) 'media_id': mediaId,
+      if (milliseconds != null) 'milliseconds': milliseconds,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MediaDaysCompanion copyWith({
+    Value<String>? day,
+    Value<String>? kind,
+    Value<String>? mediaId,
+    Value<int>? milliseconds,
+    Value<int>? rowid,
+  }) {
+    return MediaDaysCompanion(
+      day: day ?? this.day,
+      kind: kind ?? this.kind,
+      mediaId: mediaId ?? this.mediaId,
+      milliseconds: milliseconds ?? this.milliseconds,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (mediaId.present) {
+      map['media_id'] = Variable<String>(mediaId.value);
+    }
+    if (milliseconds.present) {
+      map['milliseconds'] = Variable<int>(milliseconds.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaDaysCompanion(')
+          ..write('day: $day, ')
+          ..write('kind: $kind, ')
+          ..write('mediaId: $mediaId, ')
+          ..write('milliseconds: $milliseconds, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $RecordsTable records = $RecordsTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
   late final $KeyValuesTable keyValues = $KeyValuesTable(this);
+  late final $MediaDaysTable mediaDays = $MediaDaysTable(this);
   late final Index idxRecordsTypeSort = Index(
     'idx_records_type_sort',
     'CREATE INDEX idx_records_type_sort ON records (entity_type, is_deleted, sort_key)',
@@ -1643,6 +1960,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     records,
     outbox,
     keyValues,
+    mediaDays,
     idxRecordsTypeSort,
     idxRecordsDirty,
     idxRecordsTypeParent,
@@ -2445,6 +2763,190 @@ typedef $$KeyValuesTableProcessedTableManager =
       KeyValue,
       PrefetchHooks Function()
     >;
+typedef $$MediaDaysTableCreateCompanionBuilder = MediaDaysCompanion Function({
+  required String day,
+  required String kind,
+  required String mediaId,
+  required int milliseconds,
+  Value<int> rowid,
+});
+typedef $$MediaDaysTableUpdateCompanionBuilder = MediaDaysCompanion Function({
+  Value<String> day,
+  Value<String> kind,
+  Value<String> mediaId,
+  Value<int> milliseconds,
+  Value<int> rowid,
+});
+
+class $$MediaDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $MediaDaysTable> {
+  $$MediaDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mediaId => $composableBuilder(
+    column: $table.mediaId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get milliseconds => $composableBuilder(
+    column: $table.milliseconds,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MediaDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $MediaDaysTable> {
+  $$MediaDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mediaId => $composableBuilder(
+    column: $table.mediaId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get milliseconds => $composableBuilder(
+    column: $table.milliseconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MediaDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MediaDaysTable> {
+  $$MediaDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get mediaId =>
+      $composableBuilder(column: $table.mediaId, builder: (column) => column);
+
+  GeneratedColumn<int> get milliseconds => $composableBuilder(
+    column: $table.milliseconds,
+    builder: (column) => column,
+  );
+}
+
+class $$MediaDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MediaDaysTable,
+          MediaDay,
+          $$MediaDaysTableFilterComposer,
+          $$MediaDaysTableOrderingComposer,
+          $$MediaDaysTableAnnotationComposer,
+          $$MediaDaysTableCreateCompanionBuilder,
+          $$MediaDaysTableUpdateCompanionBuilder,
+          (MediaDay, BaseReferences<_$AppDatabase, $MediaDaysTable, MediaDay>),
+          MediaDay,
+          PrefetchHooks Function()
+        > {
+  $$MediaDaysTableTableManager(_$AppDatabase db, $MediaDaysTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MediaDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MediaDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MediaDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> day = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> mediaId = const Value.absent(),
+                Value<int> milliseconds = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MediaDaysCompanion(
+                day: day,
+                kind: kind,
+                mediaId: mediaId,
+                milliseconds: milliseconds,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String day,
+                required String kind,
+                required String mediaId,
+                required int milliseconds,
+                Value<int> rowid = const Value.absent(),
+              }) => MediaDaysCompanion.insert(
+                day: day,
+                kind: kind,
+                mediaId: mediaId,
+                milliseconds: milliseconds,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MediaDaysTable, MediaDay>(table),
+                  BaseReferences<_$AppDatabase, $MediaDaysTable, MediaDay>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MediaDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MediaDaysTable,
+      MediaDay,
+      $$MediaDaysTableFilterComposer,
+      $$MediaDaysTableOrderingComposer,
+      $$MediaDaysTableAnnotationComposer,
+      $$MediaDaysTableCreateCompanionBuilder,
+      $$MediaDaysTableUpdateCompanionBuilder,
+      (MediaDay, BaseReferences<_$AppDatabase, $MediaDaysTable, MediaDay>),
+      MediaDay,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2455,4 +2957,6 @@ class $AppDatabaseManager {
       $$OutboxTableTableManager(_db, _db.outbox);
   $$KeyValuesTableTableManager get keyValues =>
       $$KeyValuesTableTableManager(_db, _db.keyValues);
+  $$MediaDaysTableTableManager get mediaDays =>
+      $$MediaDaysTableTableManager(_db, _db.mediaDays);
 }

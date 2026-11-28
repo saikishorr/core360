@@ -24,6 +24,7 @@ class FakePlayer extends Fake implements AudioPlayer {
   int? index;
   bool shuffled = false;
   LoopMode loop = LoopMode.off;
+  ShuffleOrder? order;
   @override
   Stream<PlaybackEvent> get playbackEventStream => const Stream.empty();
   @override
@@ -62,10 +63,34 @@ class FakePlayer extends Fake implements AudioPlayer {
     Duration? initialPosition,
     ShuffleOrder? shuffleOrder,
   }) async {
+    sources.clear();
     sources.addAll(audioSources);
+    order = shuffleOrder;
+    order?.clear();
+    order?.insert(0, sources.length);
     index = initialIndex;
     indices.add(index);
     return const Duration(minutes: 2);
+  }
+
+  @override
+  Future<void> play() async {}
+  @override
+  Future<void> pause() async {}
+  @override
+  Stream<Duration> get positionStream => const Stream.empty();
+  @override
+  Future<void> addAudioSources(List<AudioSource> added) async {
+    order?.insert(sources.length, added.length);
+    sources.addAll(added);
+  }
+
+  @override
+  Future<void> insertAudioSources(int at, List<AudioSource> added) async {
+    order?.insert(at, added.length);
+    sources.insertAll(at, added);
+    if (index != null && index! >= at) index = index! + added.length;
+    indices.add(index);
   }
 
   @override
@@ -102,6 +127,30 @@ class DeniedLibrary extends MediaLibrary {
     requests++;
     return false;
   }
+}
+
+class AllowedLibrary extends MediaLibrary {
+  @override
+  Future<bool> allowed(MediaKind kind) async => true;
+}
+
+class TestLibrary extends MediaLibrary {
+  TestLibrary(this.items);
+  final List<DeviceMedia> items;
+  @override
+  Future<Uint8List?> thumbnail(String uri, int size, int requestId) async =>
+      null;
+  @override
+  Stream<List<DeviceMedia>> pages(MediaKind kind, {int pageSize = 120}) async* {
+    yield items;
+  }
+
+  @override
+  Future<bool> allowed(MediaKind kind) async => true;
+  @override
+  Future<List<DeviceMedia>> query(MediaKind kind) async => items;
+  @override
+  Future<Uint8List?> image(String uri, {bool full = false}) async => null;
 }
 
 void main() {
@@ -157,6 +206,124 @@ void main() {
       expect(
         handler.mediaItem.value!.artUri,
         Uri.parse('content://media/external/audio/albumart/1'),
+      );
+    },
+  );
+  test('videos sort stably and group into folders', () {
+    DeviceMedia v(
+      String name,
+      int added,
+      int dur,
+      int size,
+      String bucket,
+      String folder,
+    ) => DeviceMedia(
+      id: 'content://media/external/video/media/$name',
+      kind: MediaKind.videos,
+      name: name,
+      title: name,
+      added: added,
+      duration: dur,
+      size: size,
+      albumId: bucket,
+      album: folder,
+    );
+    final items = [
+      v('b.mp4', 20, 5000, 300, '1', 'Camera'),
+      v('A.mp4', 10, 9000, 100, '2', 'WhatsApp Video'),
+      v('c.mp4', 30, 5000, 200, '1', 'Camera'),
+      v('d.mp4', 30, 1000, 400, '3', ''),
+    ];
+    List<String> names(MediaSort s) =>
+        sortMedia(items, s).map((m) => m.name).toList();
+    expect(names(MediaSort.newest), ['c.mp4', 'd.mp4', 'b.mp4', 'A.mp4']);
+    expect(names(MediaSort.oldest), ['A.mp4', 'b.mp4', 'c.mp4', 'd.mp4']);
+    expect(names(MediaSort.nameAsc), ['A.mp4', 'b.mp4', 'c.mp4', 'd.mp4']);
+    expect(names(MediaSort.nameDesc), ['d.mp4', 'c.mp4', 'b.mp4', 'A.mp4']);
+    expect(names(MediaSort.longest), ['A.mp4', 'c.mp4', 'b.mp4', 'd.mp4']);
+    expect(names(MediaSort.shortest), ['d.mp4', 'c.mp4', 'b.mp4', 'A.mp4']);
+    expect(names(MediaSort.largest), ['d.mp4', 'b.mp4', 'c.mp4', 'A.mp4']);
+    expect(names(MediaSort.smallest), ['A.mp4', 'c.mp4', 'b.mp4', 'd.mp4']);
+    expect(items.first.name, 'b.mp4', reason: 'input is not mutated');
+    final folders = mediaFolders(items, unnamed: 'Other videos');
+    expect(folders.map((f) => f.name), [
+      'Camera',
+      'Other videos',
+      'WhatsApp Video',
+    ]);
+    expect(folders.first.items.length, 2);
+    expect(folders.first.size, 500);
+    expect(mediaSize(512), '512 B');
+    expect(mediaSize(1536), '1.5 KB');
+    expect(mediaSize(250 * 1024 * 1024), '250 MB');
+  });
+  test(
+    'media sorting uses music titles, artist and album, and kind options',
+    () {
+      const songs = [
+        DeviceMedia(
+          id: '1',
+          kind: MediaKind.music,
+          name: 'a.mp3',
+          title: 'Zulu',
+          artist: 'A',
+          album: 'B',
+        ),
+        DeviceMedia(
+          id: '2',
+          kind: MediaKind.music,
+          name: 'z.mp3',
+          title: 'Alpha',
+          artist: 'B',
+          album: 'A',
+        ),
+        DeviceMedia(
+          id: '3',
+          kind: MediaKind.music,
+          name: 'b.mp3',
+          title: 'Beta',
+          artist: 'A',
+          album: 'B',
+        ),
+      ];
+      expect(sortMedia(songs, MediaSort.nameAsc).map((m) => m.id), [
+        '2',
+        '3',
+        '1',
+      ]);
+      expect(sortMedia(songs, MediaSort.artist).map((m) => m.id), [
+        '3',
+        '1',
+        '2',
+      ]);
+      expect(sortMedia(songs, MediaSort.album).map((m) => m.id), [
+        '2',
+        '3',
+        '1',
+      ]);
+      expect(MediaSort.optionsFor(MediaKind.photos), [
+        MediaSort.newest,
+        MediaSort.oldest,
+        MediaSort.nameAsc,
+        MediaSort.nameDesc,
+        MediaSort.largest,
+        MediaSort.smallest,
+      ]);
+      expect(MediaSort.optionsFor(MediaKind.videos).length, 8);
+      expect(MediaSort.optionsFor(MediaKind.music).length, 10);
+      expect(mediaFolders(songs, unnamed: 'Other photos').map((f) => f.name), [
+        'B',
+      ]);
+      expect(
+        mediaFolders([
+          const DeviceMedia(
+            id: 'x',
+            kind: MediaKind.photos,
+            name: '',
+            title: '',
+          ),
+        ], unnamed: 'Other photos').single.name,
+        'Other photos',
       );
     },
   );
@@ -292,6 +459,175 @@ void main() {
       expect(h.mediaItem.value, isNull);
     },
   );
+  test(
+    'paged library streams first page and skips unchanged MediaStore queries',
+    () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var version = '1';
+      var queries = 0;
+      messenger.setMockMethodCallHandler(MediaLibrary.channel, (call) async {
+        if (call.method == 'signature') return version;
+        if (call.method == 'query') {
+          queries++;
+          final offset = (call.arguments as Map)['offset'] as int;
+          return [
+            for (var i = offset; i < (offset + 2).clamp(0, 3); i++)
+              {'id': '$i', 'kind': 'photos', 'name': '$i', 'title': '$i'},
+          ];
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(MediaLibrary.channel, null),
+      );
+      final library = AllowedLibrary();
+      final pages = await library.pages(MediaKind.photos, pageSize: 2).toList();
+      expect(pages.map((p) => p.length), [2, 1]);
+      expect(queries, 2);
+      expect((await library.query(MediaKind.photos)).length, 3);
+      expect(queries, 2);
+      version = '2';
+      await library.pages(MediaKind.photos, pageSize: 2).drain<void>();
+      expect(queries, 4);
+    },
+  );
+  test(
+    'queue add, insert-next, duplicate filtering and shuffle consistency',
+    () async {
+      final player = FakePlayer();
+      addTearDown(player.indices.close);
+      final h = MusicHandler(db, audioPlayer: player);
+      const a = MediaItem(id: 'content://media/1', title: 'A');
+      const b = MediaItem(id: 'content://media/2', title: 'B');
+      const c = MediaItem(id: 'content://media/3', title: 'C');
+      await h.addQueueItems([a, b, a]);
+      expect(h.queue.value.map((m) => m.id), [a.id, b.id]);
+      expect(h.mediaItem.value, a);
+      expect(player.playing, false);
+      await h.setShuffleMode(AudioServiceShuffleMode.all);
+      await h.enqueue([c, b], next: true);
+      expect(h.queue.value, [a, c, b]);
+      expect(h.mediaItem.value, a);
+      expect(h.playbackState.value.queueIndex, 0);
+      expect(player.order!.indices[player.order!.indices.indexOf(0) + 1], 1);
+      await h.insertQueueItem(
+        0,
+        const MediaItem(id: 'content://media/4', title: 'D'),
+      );
+      expect(h.mediaItem.value, a);
+      expect(h.playbackState.value.queueIndex, 1);
+      expect(player.sources.length, 4);
+    },
+  );
+  testWidgets(
+    'music sort controls playback order and multi-select adds two songs',
+    (tester) async {
+      await db.setValue('media.explained.music', 'true');
+      final player = FakePlayer();
+      addTearDown(player.indices.close);
+      final h = MusicHandler(db, audioPlayer: player);
+      final songs = [
+        for (final title in ['Zulu', 'Alpha', 'Beta'])
+          DeviceMedia(
+            id: 'content://media/$title',
+            kind: MediaKind.music,
+            name: '$title.mp3',
+            title: title,
+          ),
+      ];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            mediaLibraryProvider.overrideWithValue(TestLibrary(songs)),
+            musicHandlerProvider.overrideWithValue(h),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const MediaScreen(initialKind: MediaKind.music),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Sort music'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(CheckedPopupMenuItem<MediaSort>, 'Title A–Z'),
+      );
+      await tester.pumpAndSettle();
+      final tiles = tester
+          .widgetList<ListTile>(find.byType(ListTile))
+          .where((t) => t.title is Text)
+          .toList();
+      expect(tiles.map((t) => (t.title as Text).data).take(3), [
+        'Alpha',
+        'Beta',
+        'Zulu',
+      ]);
+      await tester.tap(find.text('Beta'));
+      await tester.pumpAndSettle();
+      expect(h.queue.value.map((s) => s.title), ['Alpha', 'Beta', 'Zulu']);
+      expect(h.mediaItem.value!.title, 'Beta');
+      unawaited(h.stop());
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Alpha'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beta'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 selected'), findsOneWidget);
+      await tester.tap(find.byTooltip('Selected songs'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add to queue'));
+      await tester.pumpAndSettle();
+      expect(h.queue.value.map((s) => s.title), ['Alpha', 'Beta']);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets('photo folders show covers only, drill down and system Back', (
+    tester,
+  ) async {
+    await db.setValue('media.explained.photos', 'true');
+    final photos = [
+      for (var f = 0; f < 3; f++)
+        for (var n = 0; n < 2; n++)
+          DeviceMedia(
+            id: '$f/$n',
+            kind: MediaKind.photos,
+            name: 'photo-$f-$n',
+            title: 'photo-$f-$n',
+            album: 'Folder $f',
+            albumId: '$f',
+          ),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          mediaLibraryProvider.overrideWithValue(TestLibrary(photos)),
+        ],
+        child: MaterialApp(theme: AppTheme.light(), home: const MediaScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Folders'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Card), findsNWidgets(3));
+    expect(find.byType(MediaImage), findsNWidgets(3));
+    expect(find.bySemanticsLabel('photo-0-0'), findsNothing);
+    await tester.tap(find.text('Folder 1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MediaImage), findsNWidgets(2));
+    expect(find.byTooltip('All folders'), findsOneWidget);
+    expect(
+      tester.widgetList<MediaImage>(find.byType(MediaImage)).map((m) => m.uri),
+      ['1/0', '1/1'],
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(Card), findsNWidgets(3));
+    await tester.pumpWidget(const SizedBox());
+  });
   for (final dark in [false, true]) {
     testWidgets(
       'permission explanation precedes request and denial remains usable (${dark ? 'dark' : 'light'})',
