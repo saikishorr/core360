@@ -4,11 +4,12 @@ Last updated: 2026-11-29. Status legend: ✅ implemented & verified by build/tes
 
 ## Repository publication verification (2026-11-29)
 
+- Repository: https://github.com/saikishorr/core360
 - Reviewed the pending Android full/lite, media and exercise illustration changes. Backend build passed with three existing xUnit analyzer warnings; **216 unit + 74 integration tests passed**. Flutter analysis reported **no issues**; a complete sequential rerun passed **312 tests**. Kotlin tests passed for both flavors: **31 full + 18 lite**.
 - The first concurrent Flutter run passed 311 tests and failed the existing DevDesk performance threshold (2,517 ms versus 2,000 ms). The clean sequential suite passed that check at 1,305 ms without source changes.
 - Scanned all 58 existing local commits with per-revision text searches and the full history patch, plus tracked and non-ignored pending files. No real credentials or private personal records were identified; matches were synthetic fixtures, example configuration, public merchant references and code patterns. `secrets.dart` contains the device credential scanner. Gitleaks was unavailable, so Git-based scans were used.
 - Verified ignore coverage for personal exports and APKs under `dist/`, environment files, Android signing configuration, local app settings and build outputs. Added repository-wide `*.jks` and `*.keystore` exclusions. No historical Git object or publishable working file reaches 50 MiB. Ignored personal exports, signing material and build artifacts remain local.
-- Confirmed `feature/devdesk` contains `feature/concepts-batch-a`; the approved `main` branch will start from the integrated work. Existing commit authors and committers are all `saikishorr`; the configured identity is retained.
+- Confirmed `feature/devdesk` contains `feature/concepts-batch-a`; `main` was created from the integrated work and set as the GitHub default. All three branches were pushed with upstream tracking. Commit authors and committers are all `saikishorr`; the configured identity is retained.
 
 
 ## v0.9.0 - Offline exercise illustrations (2026-11-27)
