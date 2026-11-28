@@ -50,6 +50,13 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("full") { dimension = "distribution" }
+        create("lite") { dimension = "distribution" }
+    }
+    buildFeatures { buildConfig = true }
+
     buildTypes {
         release {
             // Falls back to debug signing only when no release keystore is configured (local testing).

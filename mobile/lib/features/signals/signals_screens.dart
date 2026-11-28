@@ -92,6 +92,11 @@ SignalSettings _set(SignalSettings s, SignalKind k, bool on) => switch (k) {
       SignalKind.interruptions => s.copyWith(interruptions: on),
     };
 
+const _unavailableExplanation = 'The lite build does not include notification access; manual transaction entry is still available.';
+
+bool _available(SignalsState st, SignalKind k) =>
+    (k != SignalKind.payments && k != SignalKind.interruptions) || st.notificationCaptureAvailable;
+
 bool _permitted(SignalsState st, SignalKind k) => switch (k) {
       SignalKind.usage => st.can('usageAccess'),
       SignalKind.steps => st.can('activityRecognition') && st.can('stepSensor'),
@@ -147,17 +152,25 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                 ),
               const SectionHeader('Signals'),
               for (final k in SignalKind.values)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: Icon(k.icon),
-                  title: Text(k.title),
-                  subtitle: Text(_enabled(s, k) && !_permitted(st, k) ? 'Permission missing – tap to fix' : k.gives),
-                  value: _enabled(s, k),
-                  onChanged: (on) async {
-                    if (!on) return n.update(_set(s, k, false));
-                    await context.push('/settings/signals/explain/${k.name}');
-                  },
-                ),
+                if (!_available(st, k))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(k.icon),
+                    title: Text(k.title),
+                    subtitle: const Text('Not available in this build\n$_unavailableExplanation'),
+                  )
+                else
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(k.icon),
+                    title: Text(k.title),
+                    subtitle: Text(_enabled(s, k) && !_permitted(st, k) ? 'Permission missing – tap to fix' : k.gives),
+                    value: _enabled(s, k),
+                    onChanged: (on) async {
+                      if (!on) return n.update(_set(s, k, false));
+                      await context.push('/settings/signals/explain/${k.name}');
+                    },
+                  ),
               if (s.usage) ...[
                 const SectionHeader('Your apps'),
                 ListTile(
@@ -200,7 +213,7 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                   trailing: st.can('workplaceSet') ? IconButton(tooltip: 'Clear workplace', icon: const Icon(Icons.close), onPressed: n.clearWorkplace) : null,
                 ),
               ],
-              if (s.payments) ...[
+              if (s.payments && st.notificationCaptureAvailable) ...[
                 const SectionHeader('Payment capture'),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -286,6 +299,7 @@ class _SignalExplainScreenState extends ConsumerState<SignalExplainScreen> {
   }
 
   Future<void> _grant() async {
+    if (!_available(ref.read(signalsProvider), widget.kind)) return;
     final n = ref.read(signalsProvider.notifier);
     switch (widget.kind) {
       case SignalKind.usage:
@@ -304,6 +318,12 @@ class _SignalExplainScreenState extends ConsumerState<SignalExplainScreen> {
   Widget build(BuildContext context) {
     final k = widget.kind;
     final st = ref.watch(signalsProvider);
+    if (!_available(st, k)) {
+      return Scaffold(
+        appBar: AppBar(title: Text(k.title)),
+        body: const EmptyState(icon: Icons.notifications_off_outlined, title: 'Not available in this build', message: _unavailableExplanation),
+      );
+    }
     final permitted = _permitted(st, k);
     Widget block(String title, String text, IconData icon) => Padding(
           padding: const EdgeInsets.only(bottom: Spacing.md),

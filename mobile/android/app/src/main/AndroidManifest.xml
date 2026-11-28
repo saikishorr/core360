@@ -84,17 +84,6 @@
         </receiver>
         <!-- Passive Signals: workplace geofence transitions (timestamps only). -->
         <receiver android:name=".signals.GeofenceReceiver" android:exported="false" />
-        <!-- Payment capture + interruption counts (opt-in; the user grants notification access in system settings). -->
-        <service
-            android:name=".signals.PaymentNotificationListener"
-            android:exported="false"
-            android:label="Core360 payment capture"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-        <receiver android:name=".signals.DraftActionReceiver" android:exported="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

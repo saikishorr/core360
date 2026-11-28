@@ -59,4 +59,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: flutter build apk --release --dart-define=API_BASE_URL=https://api.example.com
+      - run: ./gradlew :app:testFullDebugUnitTest :app:testLiteDebugUnitTest
+        working-directory: mobile/android
+      - run: flutter build apk --release --flavor full --dart-define=API_BASE_URL=https://api.example.com
+      - run: flutter build apk --release --flavor lite --dart-define=API_BASE_URL=https://api.example.com

@@ -1,5 +1,5 @@
 /// Build-time configuration. Supply with --dart-define, e.g.
-/// `flutter run --dart-define=API_BASE_URL=https://api.example.com`.
+/// `flutter run --flavor full --dart-define=API_BASE_URL=https://api.example.com`.
 abstract final class AppConfig {
   /// Base URL of the Core360 API. Empty = the app runs in local-only mode until a server is configured in Settings.
   static const apiBaseUrl = String.fromEnvironment('API_BASE_URL');

@@ -152,7 +152,7 @@ In Development, migrations are applied on startup and Swagger is available at <h
 cd mobile
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs     # Drift code generation
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5080   # Android emulator → host machine
+flutter run --flavor full --dart-define=API_BASE_URL=http://10.0.2.2:5080   # Android emulator → host machine
 ```
 
 - Without `API_BASE_URL` the app still works. Choose **Start using Core360** (local-only mode), then sign in later to upload and sync your data.
@@ -283,8 +283,8 @@ There is no npm or Makefile. The project uses the standard .NET and Flutter CLIs
 | `dart run build_runner build --delete-conflicting-outputs` (`mobile/`) | Generate Drift database code |
 | `flutter analyze` (`mobile/`) | Static analysis (`flutter_lints`) |
 | `flutter test` (`mobile/`) | Run mobile tests |
-| `./gradlew :app:testDebugUnitTest` (`mobile/android/`) | Kotlin unit tests (signal processing, payment parsers) |
-| `flutter build apk --release` / `flutter build appbundle --release` (`mobile/`) | Build Android release artefacts |
+| `./gradlew :app:testFullDebugUnitTest :app:testLiteDebugUnitTest` (`mobile/android/`) | Kotlin unit tests (signal processing, payment parsers) |
+| `flutter build apk --release --flavor full` / `flutter build appbundle --release --flavor full` (`mobile/`) | Build Android release artefacts |
 | `deploy/backup.sh` | Back up the database and uploaded files from the Compose stack |
 
 ## Deployment
@@ -311,10 +311,13 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 3. Build:
    ```bash
    cd mobile
-   flutter build apk --release --dart-define=API_BASE_URL=https://api.yourdomain.com
-   flutter build appbundle --release --dart-define=API_BASE_URL=https://api.yourdomain.com
+   flutter build apk --release --flavor full --dart-define=API_BASE_URL=https://api.yourdomain.com
+   flutter build appbundle --release --flavor full --dart-define=API_BASE_URL=https://api.yourdomain.com
    ```
-   Outputs: `build/app/outputs/flutter-apk/app-release.apk` and `build/app/outputs/bundle/release/app-release.aab`.
+   Outputs: `build/app/outputs/flutter-apk/app-full-release.apk` and `build/app/outputs/bundle/fullRelease/app-full-release.aab`.
+
+   Use `--flavor lite` for sideload distribution without notification capture (outputs use `lite` in place of `full`). Payment capture and interruption counts display "Not available in this build"; manual transactions, music, videos and other signals remain available. Both flavors use `com.core360.core360` and the same signing configuration, so they update each other and share existing data; they cannot be installed side by side. Updates must have a compatible version code (ABI splits have Flutter's ABI offsets). `bash scripts/build-apks.sh` builds both flavors into `dist/Core360-<version>-{full,lite}-{universal,arm64-v8a,armeabi-v7a}.apk`. Keep the same ABI when updating from a split APK.
+
 
 ### CI
 
@@ -328,7 +331,7 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```bash
 cd backend && dotnet test                     # unit + integration tests (SQLite in-memory, no database needed)
 cd mobile  && flutter analyze && flutter test --timeout 60s
-cd mobile/android && ./gradlew :app:testDebugUnitTest   # Kotlin (JAVA_HOME = Android Studio JBR)
+cd mobile/android && ./gradlew :app:testFullDebugUnitTest :app:testLiteDebugUnitTest   # Kotlin (JAVA_HOME = Android Studio JBR)
 ```
 
 Last recorded run (2026-11-26, v0.6.0): backend 288/288 passed (215 unit, 73 integration), mobile 265/265 passed with the analyzer clean, and Kotlin 27/27 passed. The app hasn't been run on a physical device or emulator yet, so passive signals, notification capture, geofencing and widgets haven't been verified on a phone. The Docker build hasn't been run locally. [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) has the verification log and the remaining work.

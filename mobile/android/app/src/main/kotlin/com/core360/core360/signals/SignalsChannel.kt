@@ -2,13 +2,13 @@ package com.core360.core360.signals
 
 import android.Manifest
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import com.core360.core360.BuildConfig
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
@@ -63,7 +63,10 @@ class SignalsChannel(private val activity: Activity, messenger: BinaryMessenger)
                 }
                 "listApps" -> background(result) { launcherApps() }
                 "openUsageAccessSettings" -> open(result, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                "openNotificationAccessSettings" -> open(result, Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                "openNotificationAccessSettings" -> {
+                    if (NotificationCapture.available) open(result, Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                    else result.success(false)
+                }
                 "openAppSettings" -> open(result, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
                 "requestPermission" -> requestPermission(call.argument<String>("name")!!, result)
                 "setWorkplaceHere" -> SignalsEngine.setWorkplaceHere(ctx) { ok -> main.post { result.success(ok) } }
@@ -81,6 +84,8 @@ class SignalsChannel(private val activity: Activity, messenger: BinaryMessenger)
         val ctx = activity.applicationContext
         return mapOf(
             "sdk" to Build.VERSION.SDK_INT,
+            "flavor" to BuildConfig.FLAVOR,
+            "notificationCapture" to NotificationCapture.available,
             "approximateScreen" to (Build.VERSION.SDK_INT < Build.VERSION_CODES.P),
             "usageAccess" to SignalsEngine.hasUsageAccess(ctx),
             "stepSensor" to SignalsEngine.hasStepSensor(ctx),
@@ -93,9 +98,7 @@ class SignalsChannel(private val activity: Activity, messenger: BinaryMessenger)
     }
 
     private fun notificationAccess(): Boolean {
-        val enabled = Settings.Secure.getString(activity.contentResolver, "enabled_notification_listeners") ?: return false
-        val me = ComponentName(activity, "com.core360.core360.signals.PaymentNotificationListener").flattenToString()
-        return enabled.split(':').any { it == me }
+        return NotificationCapture.hasAccess(activity)
     }
 
     private fun launcherApps(): List<Map<String, String>> {

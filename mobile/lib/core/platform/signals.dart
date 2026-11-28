@@ -135,6 +135,9 @@ final class SignalsState {
 
   bool can(String key) => status[key] == true;
 
+  /// Supplied by the Android distribution source set, independent of Dart defines.
+  bool get notificationCaptureAvailable => status['notificationCapture'] != false;
+
   SignalsState copyWith({SignalSettings? settings, Map<String, Object?>? status, DateTime? lastImport}) =>
       SignalsState(supported: supported, settings: settings ?? this.settings, status: status ?? this.status, lastImport: lastImport ?? this.lastImport);
 }

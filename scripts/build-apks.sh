@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the release APKs into dist/ as Core360-<version>-{universal,arm64-v8a,armeabi-v7a}.apk
+# Builds the release APKs into dist/ as Core360-<version>-{full,lite}-{universal,arm64-v8a,armeabi-v7a}.apk
 # (version from mobile/pubspec.yaml). Signed with the debug key until mobile/android/key.properties exists.
 # Usage (Git Bash, from anywhere):  bash scripts/build-apks.sh
 set -euo pipefail
@@ -14,12 +14,14 @@ VERSION="$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([^
 OUT="build/app/outputs/flutter-apk"
 mkdir -p "$ROOT/dist"
 
-"$FLUTTER" build apk --release
-cp "$OUT/app-release.apk" "$ROOT/dist/Core360-$VERSION-universal.apk"
+for flavor in full lite; do
+  "$FLUTTER" build apk --release --flavor "$flavor"
+  cp "$OUT/app-$flavor-release.apk" "$ROOT/dist/Core360-$VERSION-$flavor-universal.apk"
 
-"$FLUTTER" build apk --release --split-per-abi
-for abi in arm64-v8a armeabi-v7a; do
-  cp "$OUT/app-$abi-release.apk" "$ROOT/dist/Core360-$VERSION-$abi.apk"
+  "$FLUTTER" build apk --release --flavor "$flavor" --split-per-abi
+  for abi in arm64-v8a armeabi-v7a; do
+    cp "$OUT/app-$abi-$flavor-release.apk" "$ROOT/dist/Core360-$VERSION-$flavor-$abi.apk"
+  done
 done
 
 ls -la "$ROOT/dist" | grep "Core360-$VERSION"
