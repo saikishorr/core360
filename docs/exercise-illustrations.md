@@ -1,0 +1,23 @@
+# Offline exercise illustrations (2026-11-27)
+
+Core360 0.9.0+15 uses original rounded stick figures drawn by Flutter CustomPainter. Source: `mobile/lib/features/fitness/illustrations/exercise_poses.dart` (authored joint coordinates) and `exercise_illustration.dart` (renderer). No fitness images, branded figures, downloaded assets, remote URLs or additional packages are used. The new pose artwork is dedicated under **CC0-1.0** ([legal text](https://creativecommons.org/publicdomain/zero/1.0/legalcode)); the application implementation retains the repository's existing terms. There is no third-party art to attribute.
+
+## Coverage and presentation
+
+The actual catalog contains 29 built-in exercise definitions (including plank, hammer curl and slow-eccentric curl in addition to the task's list), plus 11 generated bodyweight/pause definitions. All resolve locally. Tempo variants reuse the underlying movement. Bulgarian goblet uses the split-squat geometry with a chest-held dumbbell. Bodyweight records pass empty equipment, removing dumbbells; floor movements retain their mat. Main working muscles are highlighted using the LifeOS accent and figure outlines use theme foreground tokens.
+
+Large static views show both positions with a movement-direction arrow; plank uses a hold marker. Work views alternate positions once per second, stop on pause/background/disabled TickerMode, and display a static pair when reduced motion or Exercise animation is disabled. The optional player animation switch persists locally. Decorative frames and changing frame captions are excluded from semantics; the stable image label describes the exercise and cues. RepaintBoundary and shouldRepaint isolate vector paints. Current/routine poses are eagerly resolved before playing; there are no image decodes or asynchronous asset loads to precache.
+
+The player keeps controls and the safety note outside the scrolling illustration/timer/cue area. Rest/get-ready previews show the next exercise and first cue. Timed per-side sets label left/right and mirror the illustration at the existing midpoint threshold. Rep sets retain the existing manual timing and indicate left then right. The instruction sheet pauses through the existing player pause flow and never resumes automatically after dismissal; Resume remains available in the player. It includes numbered cues, equipment, muscles, authored common mistakes and the safety note.
+
+## Seed and compatibility
+
+`exercise:<base-key>` identifies a known local pose; missing, unknown and `muscle:` values use the existing icon mapping. The exercise editor definition is supplied by `fitness_forms.dart`, spread into `entity_forms.dart`; it now has an optional thumbnail picker with a default-icon choice. No schema or JSON contract was added. Authored mistakes live in the seed's guidance catalog and in Notes for newly seeded exercises. Existing notes and cues are preserved. Repository search found no backend exercise catalog seeder, so there is no backend seed text to update.
+
+The existing seed is insert-only. Its idempotent upgrade uses LocalStore.save inside a transaction for recognized, non-deleted built-ins whose legacy muscle key exactly matches the original first muscle. It preserves user-created exercises, custom/unknown choices, changed muscle keys and all other fields, and queues each change for sync. Stable IDs from the supplied, saved local and signed-in account namespaces identify renamed seeds; built-in names recognize imported seeds from another namespace. The upgrade runs at startup, on seeding, and after a sync pull. Old generated bodyweight variants had null keys: these remain untouched in storage and resolve by built-in name for display. New generated records have explicit exercise keys.
+
+## Verification and remaining device work
+
+Automated coverage includes every seeded key, fallback icons, scoped/idempotent outbox-producing upgrades, start/end playback, pause, reduced motion, light/dark smoke renders of all movements, movement-direction arrow anchors, and player work/rest/instruction-sheet behavior (including a 320 x 568 reduced-motion viewport). Contact sheets of actual renderer output are generated under ignored `mobile/build/exercise-contact-{light,dark}.png` for review.
+
+No Android device is connected (`adb devices` empty). Profile frame-time measurements on a mid-range phone are therefore pending; host tests do not establish a device frame-time budget. Also check readability at arm's length during a workout, small phone/large text layout, dark mode, reduced motion, per-side orientation and actual TTS/vibration/notification behavior. See the dated DEVELOPMENT_PROGRESS.md entry for test counts and APK size comparisons.
