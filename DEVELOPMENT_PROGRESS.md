@@ -2,6 +2,12 @@
 
 Last updated: 2026-11-29. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
+## GitHub release v0.9.0 (2026-11-29)
+
+- Published https://github.com/saikishorr/core360/releases/tag/v0.9.0 from commit `33ea4c4`, app version `0.9.0+15`, in the private repository. Includes six APKs (full/lite × universal/arm64-v8a/armeabi-v7a) and `SHA256SUMS.txt`; no personal exports or signing keys were uploaded.
+- Existing APKs match the recorded verified build hashes. Rechecked package/version, archive integrity and signatures; Flutter's own cache-hash check confirms the final illustration, seed and player sources. GitHub asset sizes and SHA-256 digests match all seven local files. Existing debug-signing fallback and pending physical-device checks are explained in the release notes.
+- GitHub CI now confirms backend build/tests, PostgreSQL migrations, Docker build, Flutter analysis and Flutter tests passed. The Android step fails on a fresh checkout because `./gradlew` is ignored and absent; subsequent CI APK builds were skipped. This workflow issue remains open. Local Kotlin tests and the attached local APK builds passed as documented below. No application source changed for release publication.
+
 ## Repository publication verification (2026-11-29)
 
 - Repository: https://github.com/saikishorr/core360
