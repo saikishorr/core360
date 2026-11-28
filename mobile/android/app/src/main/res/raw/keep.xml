@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resources referenced only by name from Dart (audio_service's notification icon) must survive release resource shrinking,
+     otherwise starting playback posts a notification without a valid small icon and Android kills the app. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_core360" />
