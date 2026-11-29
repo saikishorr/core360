@@ -2,11 +2,17 @@
 
 Last updated: 2026-11-30. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
+## GitHub release v0.11.0 (2026-11-30)
+
+- Release: [Core360 v0.11.0](https://github.com/saikishorr/core360/releases/tag/v0.11.0), app `0.11.0+18`, restoring live radio while keeping Audius removed. Includes the six verified full/lite universal/ARM64/ARM32 APKs and `Core360-0.11.0-SHA256SUMS.txt`. Only APKs and checksums are release assets; signing keys and local configuration remain private.
+- Local checks passed: Flutter analysis clean, all **322 Flutter tests** (the timing benchmark isolated), **216 backend unit + 74 integration tests**, and **33 full + 20 lite Kotlin tests**. APK signature, version, icon, cleartext, lite permission, source-cache and universal/split consistency checks passed as recorded below. Release notes contain the final CI status and uploaded-asset verification.
+- Enable Settings → Media → Live radio, then Music → Radio. Keep the same ABI variant when updating an existing split APK. The existing debug-signing certificate matches previous releases. Physical-device checks remain pending as listed below.
+
 ## Radio APK packaging (2026-11-30)
 
 - Built all six restored-radio APKs using `bash scripts/build-apks.sh`: `dist/Core360-0.11.0-{full,lite}-{universal,arm64-v8a,armeabi-v7a}.apk`. App version `0.11.0+18`, application source commit `fcb22d3`; no app source changed during packaging. Checksums: `dist/Core360-0.11.0-SHA256SUMS.txt`.
 - Verified all six APK signatures match the previous release's signing certificate, version names, retained `drawable/ic_stat_core360`, cleartext disabled and lite without notification listening. Universal/split Dart libraries match for each flavor and architecture; eight build-cache checks match the final media source files. Both flavors' merged release manifests also passed inspection. Ignored logs and verification results are under `mobile/build/radio-*`.
-- These APKs include live radio without Audius. Enable Settings → Media → Live radio, then Music → Radio. Use the matching ABI variant when updating an existing split APK. Physical-device playback checks below remain pending; the GitHub release is still v0.10.1.
+- These APKs include live radio without Audius. Enable Settings → Media → Live radio, then Music → Radio. Use the matching ABI variant when updating an existing split APK. Physical-device playback checks below remain pending; see the v0.11.0 release entry above for publication.
 
 ## v0.11.0 - Restore live radio without Audius (2026-11-29)
 
@@ -16,7 +22,7 @@ Last updated: 2026-11-30. Status legend: ✅ implemented & verified by build/tes
 - The existing app-wide MusicHandler plays radio as a single live item replacing the queue. Source extras distinguish local/radio; LIVE has no seek action, and ICY titles reach the media item, mini-player, notification and widget. Reconnect uses a roughly 30-second deadline and a recoverable error. Local queue playback remains intact. Reports separate local and radio minutes. Online items expose station homepages rather than file actions.
 - Official source/terms reviewed: [Radio Browser discovery guidance](https://api.radio-browser.info/) and [server API](https://de1.api.radio-browser.info/); details in [music-sources.md](docs/music-sources.md). No API key or new package. Generic `Core360/0.11.0` User-Agent. The development query returned **734** Indian stations with **128 HTTP-only stations hidden** on 2026-11-29. Cleartext remains disabled; lite excludes notification listening.
 - Verification complete: Flutter analysis **no issues**; **321 Flutter regression tests passed** with concurrency 2, plus the unchanged DevDesk timing test run separately (**1 passed**, **1,926 ms** against 2,000 ms), covering all **322 tests** including **9 radio tests**. Backend **216 unit + 74 integration tests passed**; Kotlin **33 full + 20 lite passed**, including both flavors' Android compilation. Both merged debug manifests retain cleartext disabled and lite excludes notification listening. The first suite exposed a radio refresh callback returning a Future, premature unhandled network errors and a short-screen error layout; these were fixed and covered by the passing radio screen test. Its unrelated initial DevDesk timing failure (2,078 ms) passed in isolation without changing its threshold. Verification logs remain ignored under `mobile/build/radio-*`.
-- Physical-device checks pending: radio on Wi-Fi and mobile data, ICY title changes in mini-player/notification/widget, data saver, network loss/recovery, favourites/recent stations and local folders on Android 9/14. The currently published v0.10.1 predates this restoration.
+- Physical-device checks pending: radio on Wi-Fi and mobile data, ICY title changes in mini-player/notification/widget, data saver, network loss/recovery, favourites/recent stations and local folders on Android 9/14. At implementation time the published v0.10.1 predated this restoration.
 
 ## v0.10.1 - Local music folders and release cleanup (2026-11-29)
 
