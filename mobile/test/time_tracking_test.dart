@@ -126,7 +126,17 @@ void main() {
       expect(entries.every((e) => e['state'] == 'stopped'), isTrue);
       final s = DataSnapshot({EntityType.devTimeEntry: entries});
       expect(TimeTracking.summarize(s[EntityType.devTimeEntry], AppTime.nowUtc()).totalMinutes, 102);
-      expect(find.text('1h 42m'), findsWidgets);
+      // The default report is this week; recent sessions can belong to last week
+      // when this test runs just after Monday midnight in the user's zone.
+      final today = AppTime.today();
+      final weekStart = AppTime.startOfDayUtc(today.subtract(Duration(days: today.weekday - 1)));
+      final weekSeconds = entries
+          .where((entry) => !DateTime.parse(entry['startedAtUtc'] as String).isBefore(weekStart))
+          .fold<int>(0, (seconds, entry) => seconds + (entry['accumulatedSeconds'] as int));
+      expect(
+        weekSeconds == 0 ? find.text('Nothing tracked in this period') : find.text(DateFmt.duration(weekSeconds ~/ 60)),
+        findsWidgets,
+      );
       await tester.pumpWidget(const SizedBox());
       await tester.pump(Duration.zero);
     });
