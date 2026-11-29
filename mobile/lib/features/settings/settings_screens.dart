@@ -13,6 +13,7 @@ import '../../app.dart';
 import '../../core/backup/backup_service.dart';
 import '../onboarding/starter_import.dart';
 import '../reports/report_exports.dart';
+import '../media/live_radio_screen.dart';
 import '../shiftwork/forecast_screens.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/config/app_config.dart';
@@ -125,6 +126,8 @@ class SettingsScreen extends ConsumerWidget {
           },
         ),
         ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.fitness_center), title: const Text('Fitness'), subtitle: const Text('Goal, workout program and diet targets'), onTap: () => context.push('/life/fitness/setup')),
+        const SectionHeader('Media'),
+        const RadioSettings(),
         const SectionHeader('Notifications'),
         ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.notifications_outlined), title: const Text('Notification preferences'), subtitle: const Text('Categories and quiet hours'), onTap: () => context.push('/settings/notifications')),
         ListTile(

@@ -100,7 +100,7 @@ class _MediaReportScreenState extends ConsumerState<MediaReportScreen> {
                     segments: const [
                       ButtonSegment(
                         value: 'music',
-                        label: Text('Music'),
+                        label: Text('Local'),
                         icon: Icon(Icons.music_note),
                       ),
                       ButtonSegment(
@@ -108,6 +108,7 @@ class _MediaReportScreenState extends ConsumerState<MediaReportScreen> {
                         label: Text('Video'),
                         icon: Icon(Icons.videocam_outlined),
                       ),
+                      ButtonSegment(value: 'radio', label: Text('Radio')),
                     ],
                     selected: {_kind},
                     onSelectionChanged: (s) => setState(() => _kind = s.first),
@@ -119,7 +120,9 @@ class _MediaReportScreenState extends ConsumerState<MediaReportScreen> {
                           icon: Icons.bar_chart,
                           title: _kind == 'music'
                               ? 'Play some music to see your report'
-                              : 'Play a video to see your report',
+                              : _kind == 'video'
+                              ? 'Play a video to see your report'
+                              : 'Stream some $_kind to see your report',
                           message: 'Listening and watching totals stay on this device.',
                         )
                       : _report(rows, metadata.data!),
@@ -272,9 +275,15 @@ class _MediaReportScreenState extends ConsumerState<MediaReportScreen> {
           ),
         ),
         top(
-          _kind == 'music' ? 'Top songs' : 'Top videos',
+          _kind == 'music'
+              ? 'Top songs'
+              : _kind == 'video'
+              ? 'Top videos'
+              : 'Top stations',
           (id) => id,
-          (id) => metadata[id]?.title ?? 'Removed file',
+          (id) =>
+              metadata[id]?.title ??
+              (_kind == 'radio' ? 'Radio station' : 'Removed file'),
         ),
         if (_kind == 'music') ...[
           top(

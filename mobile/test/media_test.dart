@@ -28,6 +28,8 @@ class FakePlayer extends Fake implements AudioPlayer {
   @override
   Stream<PlaybackEvent> get playbackEventStream => const Stream.empty();
   @override
+  Stream<IcyMetadata?> get icyMetadataStream => const Stream.empty();
+  @override
   Stream<int?> get currentIndexStream => indices.stream.distinct();
   @override
   Stream<PlayerState> get playerStateStream => const Stream.empty();
@@ -582,6 +584,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.queue.value.map((s) => s.title), ['Alpha', 'Beta']);
       await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
     },
   );
   testWidgets('photo folders show covers only, drill down and system Back', (

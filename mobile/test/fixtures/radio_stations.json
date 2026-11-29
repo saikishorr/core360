@@ -1,0 +1,5 @@
+[
+  {"stationuuid":"https-ok","name":"Fixture Hindi","url_resolved":"https://radio.example/stream","countrycode":"IN","language":"hindi","lastcheckok":1,"bitrate":128,"favicon":"https://radio.example/logo.png"},
+  {"stationuuid":"http-only","name":"Fixture HTTP","url_resolved":"http://radio.example/stream","countrycode":"IN","lastcheckok":1},
+  {"stationuuid":"broken","name":"Fixture broken","url_resolved":"https://radio.example/broken","countrycode":"IN","lastcheckok":0}
+]

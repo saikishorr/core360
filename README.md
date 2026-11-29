@@ -12,7 +12,7 @@
 
 Core360 joins four connected modules: **LifeOS** (time and wellbeing), **FinTrack** (money, including the **Invest360** portfolio tracker), **CareerOS** (work and learning) and **DevDesk** (developer workspace). It also has a customisable dashboard and a rule-based "Personal Intelligence Engine". The Flutter app stores everything in an encrypted on-device database and works fully offline, with no account needed. If you deploy the ASP.NET Core backend, you can sign in and sync across devices: every record is versioned, conflicts are detected, and you resolve them yourself instead of having changes overwritten silently.
 
-Version **0.10.1** (build 17): local music folders and local-only media playback. See [CHANGELOG.md](CHANGELOG.md) and the [release downloads](https://github.com/saikishorr/core360/releases/tag/v0.10.1).
+Version **0.11.0** (build 18): local music folders plus opt-in live radio. Enable Settings → Media → Live radio, then open Music → Radio. Audius remains removed. See [CHANGELOG.md](CHANGELOG.md); the latest published downloads are [v0.10.1](https://github.com/saikishorr/core360/releases/tag/v0.10.1).
 
 ## Features
 

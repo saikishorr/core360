@@ -2,6 +2,12 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.11.0] - 2026-11-29 - Restore live radio
+
+- Restores Radio Browser live radio independently of Audius: India-first search and language/tag/country filters, favourites, recent stations, Live now, data saver, ICY titles, notification/widget integration, device-only radio listening totals and bounded reconnects.
+- Radio defaults off under Settings ? Media ? Live radio. HTTPS streams only; no account, API key or audio downloads. Audius remains removed. Existing local folders and queues are retained.
+- Version `0.11.0+18`; no schema or backend changes. See [source terms and privacy](docs/music-sources.md).
+
 ## [0.10.1] – 2026-11-29 – Local music folders
 
 ### Added

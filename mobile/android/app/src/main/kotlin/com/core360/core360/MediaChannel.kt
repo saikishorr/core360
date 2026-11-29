@@ -39,6 +39,17 @@ class MediaChannel(private val activity: Activity, messenger: BinaryMessenger) {
             try {
                 when (call.method) {
                     "sdk" -> result.success(Build.VERSION.SDK_INT)
+                    "mobileData" -> {
+                        val manager = activity.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+                        result.success(caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true)
+                    }
+                    "openOnline" -> {
+                        val uri = Uri.parse(call.argument<String>("url")!!)
+                        require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null)
+                        activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        result.success(null)
+                    }
                     "query" -> work(result) { query(call.argument<String>("kind")!!,
                         (call.argument<Int>("offset") ?: 0).coerceAtLeast(0),
                         (call.argument<Int>("limit") ?: 120).coerceIn(1, 500)) }

@@ -15,6 +15,8 @@ import 'media_library.dart';
 import 'media_thumbnails.dart';
 import 'media_report.dart';
 import 'music_handler.dart';
+import 'live_radio.dart';
+import 'live_radio_screen.dart';
 import 'video_screen.dart';
 
 final mediaRoutes = <RouteBase>[
@@ -142,7 +144,7 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
           if (kind == MediaKind.videos) _videoView = view!;
         }
         if (kind == MediaKind.music &&
-            ['Songs', 'Albums', 'Artists', 'Folders'].contains(view)) {
+            ['Songs', 'Albums', 'Artists', 'Folders', 'Radio'].contains(view)) {
           _group = view!;
         }
       });
@@ -375,7 +377,9 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
           ),
         ),
         Expanded(
-          child: _busy
+          child: _kind == MediaKind.music
+              ? _content()
+              : _busy
               ? const SkeletonList()
               : _error != null
               ? ErrorState(error: _error!, onRetry: _load)
@@ -388,7 +392,7 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
   );
 
   Widget _content() {
-    if (_items.isEmpty) {
+    if (_items.isEmpty && _kind != MediaKind.music) {
       return const EmptyState(
         icon: Icons.perm_media_outlined,
         title: 'No media found',
@@ -436,6 +440,7 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
       );
     }
     if (_kind == MediaKind.videos) return _videos();
+    final radioEnabled = ref.watch(radioEnabledProvider).value ?? false;
     return Column(
       children: [
         Padding(
@@ -446,10 +451,20 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
                 child: Wrap(
                   spacing: 4,
                   children: [
-                    for (final g in ['Songs', 'Albums', 'Artists', 'Folders'])
+                    for (final g in [
+                      'Songs',
+                      'Albums',
+                      'Artists',
+                      'Folders',
+                      if (radioEnabled) 'Radio',
+                    ])
                       ChoiceChip(
                         label: Text(g),
-                        selected: _group == g,
+                        selected:
+                            _group == g ||
+                            (_group == 'Radio' &&
+                                !radioEnabled &&
+                                g == 'Songs'),
                         onSelected: (_) {
                           setState(() {
                             _group = g;
@@ -476,7 +491,19 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
             ],
           ),
         ),
-        Expanded(child: _musicList()),
+        Expanded(
+          child: _group == 'Radio' && radioEnabled
+              ? const RadioScreen()
+              : _busy
+              ? const SkeletonList()
+              : _error != null
+              ? ErrorState(error: _error!, onRetry: _load)
+              : !_allowed
+              ? _permission()
+              : _items.isEmpty
+              ? const Center(child: Text('No music found'))
+              : _musicList(),
+        ),
       ],
     );
   }
@@ -765,7 +792,7 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
         ],
       );
     }
-    if (_group == 'Songs') {
+    if (_group == 'Songs' || _group == 'Radio') {
       return ListView.builder(
         itemCount: _items.length,
         itemBuilder: (_, i) => _song(sorted[i], sorted),
@@ -1158,8 +1185,12 @@ class NowPlayingBar extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              subtitle: Text(song.artist ?? ''),
-              leading: const Icon(Icons.music_note),
+              subtitle: Text(
+                '${song.isLive == true ? 'LIVE · ' : ''}${song.artist ?? ''}',
+              ),
+              leading: Icon(
+                song.isLive == true ? Icons.radio : Icons.music_note,
+              ),
               onTap: () => context.push('/life/media/playing'),
               trailing: _PlayButton(handler: handler),
             ),
@@ -1236,10 +1267,15 @@ class NowPlayingScreen extends ConsumerWidget {
                   children: [
                     SizedBox(
                       height: 260,
-                      child: MediaImage(
-                        uri: item.artUri?.toString() ?? '',
-                        placeholder: Icons.album_outlined,
-                      ),
+                      child: item.isLive == true
+                          ? RadioArtwork(
+                              item.artUri?.toString() ?? '',
+                              radio: true,
+                            )
+                          : MediaImage(
+                              uri: item.artUri?.toString() ?? '',
+                              placeholder: Icons.album_outlined,
+                            ),
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -1248,34 +1284,50 @@ class NowPlayingScreen extends ConsumerWidget {
                     ),
                     Text(item.artist ?? ''),
                     Text(item.album ?? ''),
-                    StreamBuilder<Duration>(
-                      stream: h.player.positionStream,
-                      initialData: h.player.position,
-                      builder: (_, s) {
-                        final total =
-                            h.player.duration ?? item.duration ?? Duration.zero;
-                        final pos = s.data ?? Duration.zero;
-                        return Column(
-                          children: [
-                            Slider(
-                              value: pos.inMilliseconds.toDouble().clamp(
-                                0,
-                                total.inMilliseconds.toDouble(),
+                    if (item.isLive == true) ...[
+                      const Text('LIVE'),
+                      TextButton.icon(
+                        icon: const Icon(Icons.open_in_new),
+                        label: Text('Station homepage'),
+                        onPressed: () => radioAction(
+                          context,
+                          () => openMusicHomepage(
+                            item.extras?['homepage'] as String? ?? '',
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (item.isLive != true)
+                      StreamBuilder<Duration>(
+                        stream: h.player.positionStream,
+                        initialData: h.player.position,
+                        builder: (_, s) {
+                          final total =
+                              h.player.duration ??
+                              item.duration ??
+                              Duration.zero;
+                          final pos = s.data ?? Duration.zero;
+                          return Column(
+                            children: [
+                              Slider(
+                                value: pos.inMilliseconds.toDouble().clamp(
+                                  0,
+                                  total.inMilliseconds.toDouble(),
+                                ),
+                                max: total.inMilliseconds > 0
+                                    ? total.inMilliseconds.toDouble()
+                                    : 1,
+                                onChanged: total.inMilliseconds <= 0
+                                    ? null
+                                    : (v) => h.seek(
+                                        Duration(milliseconds: v.round()),
+                                      ),
                               ),
-                              max: total.inMilliseconds > 0
-                                  ? total.inMilliseconds.toDouble()
-                                  : 1,
-                              onChanged: total.inMilliseconds <= 0
-                                  ? null
-                                  : (v) => h.seek(
-                                      Duration(milliseconds: v.round()),
-                                    ),
-                            ),
-                            Text('${mediaTime(pos)} / ${mediaTime(total)}'),
-                          ],
-                        );
-                      },
-                    ),
+                              Text('${mediaTime(pos)} / ${mediaTime(total)}'),
+                            ],
+                          );
+                        },
+                      ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
