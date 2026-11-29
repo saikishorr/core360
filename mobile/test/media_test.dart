@@ -311,8 +311,8 @@ void main() {
       ]);
       expect(MediaSort.optionsFor(MediaKind.videos).length, 8);
       expect(MediaSort.optionsFor(MediaKind.music).length, 10);
-      expect(mediaFolders(songs, unnamed: 'Other photos').map((f) => f.name), [
-        'B',
+      expect(mediaFolders(songs, unnamed: 'Other music').map((f) => f.name), [
+        'Other music',
       ]);
       expect(
         mediaFolders([

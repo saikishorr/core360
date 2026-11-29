@@ -141,6 +141,10 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
           if (kind == MediaKind.photos) _photoGroup = view!;
           if (kind == MediaKind.videos) _videoView = view!;
         }
+        if (kind == MediaKind.music &&
+            ['Songs', 'Albums', 'Artists', 'Folders'].contains(view)) {
+          _group = view!;
+        }
       });
     }
   }
@@ -216,7 +220,11 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
         _allowed = allowed;
         _items = items;
         final folder = _folders[kind];
-        if (folder != null && !items.any((m) => m.albumId == folder)) {
+        if (folder != null &&
+            !items.any(
+              (m) =>
+                  (kind == MediaKind.music ? m.folderId : m.albumId) == folder,
+            )) {
           _folders[kind] = null;
         }
         _busy = false;
@@ -438,14 +446,22 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
                 child: Wrap(
                   spacing: 4,
                   children: [
-                    for (final g in ['Songs', 'Albums', 'Artists'])
+                    for (final g in ['Songs', 'Albums', 'Artists', 'Folders'])
                       ChoiceChip(
                         label: Text(g),
                         selected: _group == g,
-                        onSelected: (_) => setState(() {
-                          _group = g;
-                          _selected.clear();
-                        }),
+                        onSelected: (_) {
+                          setState(() {
+                            _group = g;
+                            _selected.clear();
+                            _folders[MediaKind.music] = null;
+                          });
+                          unawaited(
+                            ref
+                                .read(databaseProvider)
+                                .setValue('media.musicView', g),
+                          );
+                        },
                       ),
                   ],
                 ),
@@ -685,6 +701,70 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
 
   Widget _musicList() {
     final sorted = sortMedia(_items, _sorts[MediaKind.music]!);
+    if (_group == 'Folders') {
+      final folders = mediaFolders(sorted, unnamed: 'Other music');
+      final folder = folders
+          .where((f) => f.id == _folders[MediaKind.music])
+          .firstOrNull;
+      if (folder == null) {
+        return ListView(
+          children: [
+            for (final f in folders)
+              ListTile(
+                leading: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: MediaImage(
+                    uri: f.items.first.art,
+                    placeholder: Icons.folder,
+                  ),
+                ),
+                title: Text(f.name),
+                subtitle: Text(
+                  '${f.items.length} songs · ${mediaTime(Duration(milliseconds: f.items.fold<int>(0, (n, s) => n + s.duration)))}',
+                ),
+                onTap: () => setState(() => _folders[MediaKind.music] = f.id),
+              ),
+          ],
+        );
+      }
+      return ListView(
+        children: [
+          ListTile(
+            leading: IconButton(
+              tooltip: 'All folders',
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => setState(() => _folders[MediaKind.music] = null),
+            ),
+            title: Text(folder.name),
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              FilledButton.icon(
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Play folder'),
+                onPressed: () => mediaAction(context, () async {
+                  final h = ref.read(musicHandlerProvider);
+                  await h?.setShuffleMode(AudioServiceShuffleMode.none);
+                  await h?.load(folder.items, 0);
+                }),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.shuffle),
+                label: const Text('Shuffle'),
+                onPressed: () => mediaAction(context, () async {
+                  final h = ref.read(musicHandlerProvider);
+                  await h?.setShuffleMode(AudioServiceShuffleMode.all);
+                  await h?.load(folder.items, 0);
+                }),
+              ),
+            ],
+          ),
+          for (final s in folder.items) _song(s, folder.items),
+        ],
+      );
+    }
     if (_group == 'Songs') {
       return ListView.builder(
         itemCount: _items.length,
@@ -781,7 +861,18 @@ class _MediaScreenState extends ConsumerState<MediaScreen>
           if (!_selected.remove(song.id)) _selected.add(song.id);
         });
       } else {
-        unawaited(openMedia(context, ref, song, collection: songs));
+        unawaited(
+          mediaAction(context, () async {
+            if (_group == 'Folders') {
+              await ref
+                  .read(musicHandlerProvider)
+                  ?.setShuffleMode(AudioServiceShuffleMode.none);
+            }
+            if (mounted) {
+              await openMedia(context, ref, song, collection: songs);
+            }
+          }),
+        );
       }
     },
   );

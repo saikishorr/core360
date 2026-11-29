@@ -2,6 +2,16 @@
 
 Last updated: 2026-11-29. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
+## v0.10.1 - Local music folders and release cleanup (2026-11-29)
+
+- Version `0.10.1+17`. Retains Songs / Albums / Artists and adds Folders with album-art covers under the current sort, song counts, total duration, Play folder / Shuffle, displayed-order playback, saved `media.musicView`, and header/system Back.
+- Music folder names and stable SHA-256 ids come from `relative_path` on Android 10+ and the parent of `_data` on Android 7-9. Full filesystem paths never reach Dart. Album metadata remains separate from folder metadata.
+- Removed the unreleased online music experiment in full: Audius, live radio, discovery/search clients, stream/ICY/reconnect code, online settings, favourites/history views, build-key configuration, fixtures and source-specific docs. Music playback and reporting use the established local player. Old unreferenced device preference/history rows are left untouched; no network code reads them.
+- Android Gradle wrapper files are included so CI can run flavor unit tests on a fresh checkout. Generated Kotlin cache files are ignored. User preference recorded in `AGENTS.md`: create local commits after verified coding work; remote publishing still requires an explicit request.
+- Local verification: backend build clean, **216 unit + 74 integration tests passed**; Flutter analysis **no issues**, **313 Flutter tests passed**; Kotlin **33 full + 20 lite passed**. The unchanged DevDesk performance check passed at **1,314 ms**. Logs are ignored under `mobile/build/local-music-*`.
+- Release package: [Core360 v0.10.1](https://github.com/saikishorr/core360/releases/tag/v0.10.1), full/lite x universal/arm64-v8a/armeabi-v7a, plus `SHA256SUMS.txt`. See the release notes for final APK manifest/resource checks and GitHub CI results.
+- Physical-device checks pending: music folders on Android 9 and Android 14, folder cover/order/duration, Play folder / Shuffle, Back navigation, playback notification and home-screen widget. No connected Android device is currently available. Existing signing configuration/fallback is retained.
+
 ## GitHub release v0.9.0 (2026-11-29)
 
 - Published https://github.com/saikishorr/core360/releases/tag/v0.9.0 from commit `33ea4c4`, app version `0.9.0+15`, in the private repository. Includes six APKs (full/lite × universal/arm64-v8a/armeabi-v7a) and `SHA256SUMS.txt`; no personal exports or signing keys were uploaded.

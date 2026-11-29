@@ -26,6 +26,7 @@ mobile/.flutter-plugins
 mobile/.flutter-plugins-dependencies
 mobile/coverage/
 mobile/android/.gradle/
+mobile/android/.kotlin/
 mobile/android/build/
 mobile/android/local.properties
 mobile/ios/Pods/

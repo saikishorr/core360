@@ -151,7 +151,8 @@ class MediaChannel(private val activity: Activity, messenger: BinaryMessenger) {
         val base = base(kind)
         val columns = mutableListOf("_id", "_display_name", "date_added", "_size")
         if (kind != "photos") columns.add("duration")
-        if (kind == "music") columns.addAll(listOf("title", "artist", "album", "album_id"))
+        if (kind == "music") columns.addAll(listOf("title", "artist", "album", "album_id",
+            if (Build.VERSION.SDK_INT >= 29) "relative_path" else "_data"))
         else columns.addAll(listOf("bucket_id", "bucket_display_name"))
         val rows = mutableListOf<Map<String, Any?>>()
         var cursor = if (Build.VERSION.SDK_INT >= 26) {
@@ -177,10 +178,14 @@ class MediaChannel(private val activity: Activity, messenger: BinaryMessenger) {
             fun num(name: String) = c.getLong(c.getColumnIndexOrThrow(name))
             while (rows.size < limit && c.moveToNext()) {
                 val uri = ContentUris.withAppendedId(base, num("_id")).toString()
+                val folder = if (kind == "music") musicFolder(Build.VERSION.SDK_INT,
+                    if (Build.VERSION.SDK_INT >= 29) str("relative_path") else null,
+                    if (Build.VERSION.SDK_INT < 29) str("_data") else null) else "" to ""
                 rows.add(mapOf("id" to uri, "kind" to kind, "name" to str("_display_name"),
                     "added" to num("date_added"), "size" to num("_size"), "duration" to if (kind == "photos") 0L else num("duration"),
                     "title" to if (kind == "music") str("title") else str("_display_name"),
                     "artist" to if (kind == "music") str("artist") else "",
+                    "folderId" to folder.first, "folderName" to folder.second,
                     "album" to if (kind == "music") str("album") else str("bucket_display_name"),
                     "albumId" to if (kind == "music") str("album_id") else str("bucket_id"),
                     "art" to if (kind == "music") "content://media/external/audio/albumart/${num("album_id")}" else uri))

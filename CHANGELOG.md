@@ -2,6 +2,17 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.10.1] – 2026-11-29 – Local music folders
+
+### Added
+- Music folder browsing with sorted album-art covers, song counts and total duration, Play folder / Shuffle, saved view preference, and header/system Back navigation.
+- Private folder-name derivation for Android 7–9 and Android 10+: only folder names and stable ids reach Flutter.
+
+### Changed
+- Music remains local-only. The unreleased Audius and live radio experiment, online settings, clients and API-key configuration have been removed.
+- Track the Android Gradle wrapper so full/lite CI builds work on a fresh checkout.
+- Version `0.10.1+17`; no database schema or backend changes.
+
 ## [0.7.0] – 2026-11-27 – Local media player and home screen widgets
 
 ### Added

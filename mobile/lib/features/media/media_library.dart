@@ -18,6 +18,8 @@ class DeviceMedia {
     this.added = 0,
     this.duration = 0,
     this.size = 0,
+    this.folderId = '',
+    this.folderName = '',
   });
   factory DeviceMedia.fromMap(Map<Object?, Object?> m) => DeviceMedia(
     id: m['id'] as String,
@@ -31,8 +33,11 @@ class DeviceMedia {
     added: m['added'] as int? ?? 0,
     duration: m['duration'] as int? ?? 0,
     size: m['size'] as int? ?? 0,
+    folderId: m['folderId'] as String? ?? '',
+    folderName: m['folderName'] as String? ?? '',
   );
   final String id, name, title, artist, album, albumId, art;
+  final String folderId, folderName;
   final MediaKind kind;
   final int added, duration, size;
   String get date =>
@@ -134,16 +139,15 @@ List<MediaFolder> mediaFolders(
 }) {
   final groups = <String, List<DeviceMedia>>{};
   for (final m in items) {
-    (groups[m.albumId] ??= []).add(m);
+    (groups[m.kind == MediaKind.music ? m.folderId : m.albumId] ??= []).add(m);
   }
-  return [
-    for (final e in groups.entries)
-      MediaFolder(
-        e.key,
-        e.value.first.album.isEmpty ? unnamed : e.value.first.album,
-        e.value,
-      ),
-  ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return groups.entries.map((entry) {
+    final first = entry.value.first;
+    final name = first.kind == MediaKind.music ? first.folderName : first.album;
+    return MediaFolder(entry.key, name.isEmpty ? unnamed : name, entry.value);
+  }).toList()..sort(
+    (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+  );
 }
 
 Permission mediaPermission(MediaKind kind, int sdk) => sdk < 33

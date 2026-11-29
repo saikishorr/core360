@@ -43,4 +43,4 @@ A task is done only when backend tests pass, `flutter analyze` reports no issues
 No secrets, tokens or personal data in source, logs, tests or commits. Configuration comes from environment variables / user secrets / `key.properties` (all git-ignored). Every query must be user-scoped (the global filter handles EF queries; `IgnoreQueryFilters()` only with an explicit `UserId` check).
 
 ## Git
-Commit only when asked. Do not commit `.env`, `key.properties`, keystores or `appsettings.Local.json`.
+Local commits are authorized after completed coding tasks and successful verification. Use the existing saikishorr git identity, with no AI attribution lines. Push, merge to remote branches, or publish GitHub releases only when explicitly requested; local commit authorization alone does not authorize publishing. Do not commit `.env`, `key.properties`, keystores or `appsettings.Local.json`.

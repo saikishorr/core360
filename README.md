@@ -12,11 +12,13 @@
 
 Core360 joins four connected modules: **LifeOS** (time and wellbeing), **FinTrack** (money, including the **Invest360** portfolio tracker), **CareerOS** (work and learning) and **DevDesk** (developer workspace). It also has a customisable dashboard and a rule-based "Personal Intelligence Engine". The Flutter app stores everything in an encrypted on-device database and works fully offline, with no account needed. If you deploy the ASP.NET Core backend, you can sign in and sync across devices: every record is versioned, conflicts are detected, and you resolve them yourself instead of having changes overwritten silently.
 
-Version **0.6.0** (build 10, unreleased): Invest360 phase 1 and home fitness. See [CHANGELOG.md](CHANGELOG.md).
+Version **0.10.1** (build 17): local music folders and local-only media playback. See [CHANGELOG.md](CHANGELOG.md) and the [release downloads](https://github.com/saikishorr/core360/releases/tag/v0.10.1).
 
 ## Features
 
 ### LifeOS
+
+- Local photo/video browsing and music playback with Songs, Albums, Artists and Folders, folder Play / Shuffle, background controls, a Now Playing widget and device-only listening reports. No online music account or API key is needed.
 
 - Tasks with subtasks, checklists, dependencies (cycle-checked), priorities, tags, recurrence rules and reminders, in list, Kanban and calendar views
 - Daily planner with time blocks; rotational and overnight shifts with templates, bulk rota scheduling, overtime, leave and holidays
