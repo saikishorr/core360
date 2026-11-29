@@ -1,6 +1,12 @@
 # Core360 – Development Progress
 
-Last updated: 2026-11-29. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-11-30. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+## Radio APK packaging (2026-11-30)
+
+- Built all six restored-radio APKs using `bash scripts/build-apks.sh`: `dist/Core360-0.11.0-{full,lite}-{universal,arm64-v8a,armeabi-v7a}.apk`. App version `0.11.0+18`, application source commit `fcb22d3`; no app source changed during packaging. Checksums: `dist/Core360-0.11.0-SHA256SUMS.txt`.
+- Verified all six APK signatures match the previous release's signing certificate, version names, retained `drawable/ic_stat_core360`, cleartext disabled and lite without notification listening. Universal/split Dart libraries match for each flavor and architecture; eight build-cache checks match the final media source files. Both flavors' merged release manifests also passed inspection. Ignored logs and verification results are under `mobile/build/radio-*`.
+- These APKs include live radio without Audius. Enable Settings → Media → Live radio, then Music → Radio. Use the matching ABI variant when updating an existing split APK. Physical-device playback checks below remain pending; the GitHub release is still v0.10.1.
 
 ## v0.11.0 - Restore live radio without Audius (2026-11-29)
 
