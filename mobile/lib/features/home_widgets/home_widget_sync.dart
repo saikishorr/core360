@@ -6,8 +6,9 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/auth/token_storage.dart';
 import '../../core/db/app_database.dart';
-import '../../core/db/local_store.dart';
+import 'action_widgets.dart';
 import 'widget_data.dart';
+import '../../core/providers.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -131,26 +132,65 @@ abstract final class HomeWidgetSummary {
 /// Pushes the summary to the home-screen widgets whenever local data changes (Android only).
 final homeWidgetSyncProvider = Provider<void>((ref) {
   if (!Platform.isAndroid) return;
+  final db = ref.read(databaseProvider);
+  final subscription = db.select(db.keyValues).watch().listen((_) {
+    final s = ref.read(snapshotProvider).value;
+    if (s != null) unawaited(pushHomeWidgets(s, db: db));
+  });
+  ref.onDispose(subscription.cancel);
   Timer? debounce;
   ref.onDispose(() => debounce?.cancel());
+  ref.listen(sessionProvider, (_, next) {
+    if (!next.isReady) {
+      unawaited(
+        pushHomeWidgets(DataSnapshot({}), db: ref.read(databaseProvider)),
+      );
+    }
+  });
   ref.listen(snapshotProvider, (_, next) {
     final s = next.value;
     if (s == null) return;
     debounce?.cancel();
     debounce = Timer(
       const Duration(seconds: 1),
-      () => unawaited(pushHomeWidgets(s)),
+      () => unawaited(pushHomeWidgets(s, db: ref.read(databaseProvider))),
     );
   }, fireImmediately: true);
 });
 
-Future<void> pushHomeWidgets(DataSnapshot s) async {
+Future<void> pushHomeWidgets(DataSnapshot s, {required AppDatabase db}) async {
   try {
     final values = HomeWidgetSummary.compute(s, AppTime.today());
+    values.addAll(actionWidgetData(s, AppTime.today()));
+    {
+      final mode = await db.getValue('session.mode');
+      final active = mode == 'localOnly' || mode == 'signedIn';
+      final hidden = await db.getValue('widgets.hideSensitive') == 'true';
+      await HomeWidget.saveWidgetData<bool>('widget_active', active);
+      await HomeWidget.saveWidgetData<bool>('widget_hidden', hidden);
+      await HomeWidget.saveWidgetData<bool>(
+        'widget_radio_enabled',
+        active && await db.getValue('media.radioEnabled') == 'true',
+      );
+      await HomeWidget.saveWidgetData<String>(
+        'widget_tiles',
+        jsonEncode(decodeWidgetTiles(await db.getValue('widgets.tiles'))),
+      );
+      final redacted = widgetPrivacy(values, active: active, hidden: hidden);
+      if (!identical(values, redacted)) {
+        values
+          ..clear()
+          ..addAll(redacted);
+      }
+    }
     for (final e in values.entries) {
       await HomeWidget.saveWidgetData<String>(e.key, e.value);
     }
     for (final provider in [
+      'Water',
+      'Energy',
+      'Radio',
+      'QuickActions',
       'Today',
       'Streak',
       'Tasks',
@@ -169,11 +209,30 @@ Future<void> pushHomeWidgets(DataSnapshot s) async {
 }
 
 /// Opens the screen a widget button points to (core360://recovery/sos, core360://quickadd, …).
+DateTime? _lastWidgetLaunch;
 void handleWidgetLaunch(GoRouter router, Uri? uri) {
   if (uri == null || uri.scheme != 'core360') return;
+  final context = router.routerDelegate.navigatorKey.currentContext;
+  if (context == null ||
+      !ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(sessionProvider).isReady) {
+    return;
+  }
+  final now = DateTime.now();
+  if (_lastWidgetLaunch != null &&
+      now.difference(_lastWidgetLaunch!).inMilliseconds < 1000) {
+    return;
+  }
+  _lastWidgetLaunch = now;
   final target = '/${uri.host}${uri.path}';
   switch (target) {
-    case '/life/tasks' ||
+    case '/settings/widgets' ||
+        '/widget-radio' ||
+        '/widget-expense' ||
+        '/widget-focus' ||
+        '/life/tasks' ||
         '/life/habits' ||
         '/finance' ||
         '/life/media' ||
@@ -221,20 +280,21 @@ void listenForWidgetLaunches(GoRouter router) {
 /// Runs in home_widget's headless isolate; never starts an activity for check-off.
 @pragma('vm:entry-point')
 Future<void> widgetInteractivity(Uri? uri) async {
-  if (uri == null || uri.scheme != 'core360' || uri.host != 'habit-check') {
+  if (uri == null ||
+      uri.scheme != 'core360' ||
+      !const {
+        'habit-check',
+        'water-add',
+        'water-undo',
+        'energy-save',
+      }.contains(uri.host)) {
     return;
   }
   WidgetsFlutterBinding.ensureInitialized();
   final db = AppDatabase.encrypted(await SecureStore().databaseKey());
   try {
     await initialiseWidgetTime(db);
-    final mode = await db.getValue('session.mode');
-    if (mode != 'localOnly' && mode != 'signedIn') return;
-    final id = uri.queryParameters['id'];
-    final date = uri.queryParameters['date'];
-    if (id == null || date == null) return;
-    await completeWidgetHabit(db, id, date);
-    await pushHomeWidgets(await widgetSnapshot(LocalStore(db)));
+    await runWidgetAction(db, uri, refresh: (s) => pushHomeWidgets(s, db: db));
   } finally {
     await db.close();
   }

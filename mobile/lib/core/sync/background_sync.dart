@@ -26,7 +26,7 @@ void backgroundSyncDispatcher() {
     final db = AppDatabase.encrypted(await secure.databaseKey());
     try {
       await initialiseWidgetTime(db);
-      await pushHomeWidgets(await widgetSnapshot(LocalStore(db)));
+      await pushHomeWidgets(await widgetSnapshot(LocalStore(db)), db: db);
       if (task == backgroundWidgetsTask) return true;
       if (await db.getValue('session.mode') != SessionMode.signedIn.name) {
         return true;
@@ -49,7 +49,7 @@ void backgroundSyncDispatcher() {
       );
       await engine.sync(force: true);
       engine.dispose();
-      await pushHomeWidgets(await widgetSnapshot(store));
+      await pushHomeWidgets(await widgetSnapshot(store), db: db);
       return true;
     } on Object {
       return false; // WorkManager retries with backoff

@@ -16,7 +16,7 @@ import es.antonborri.home_widget.HomeWidgetProvider
 /** Values are written by the Flutter app (lib/features/home_widgets/home_widget_sync.dart). */
 private fun SharedPreferences.text(key: String, fallback: String) = getString(key, null)?.takeIf { it.isNotBlank() } ?: fallback
 
-private fun launch(context: Context, uri: String) = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse(uri))
+private fun launch(context: Context, uri: String) = widgetLaunch(context, uri)
 
 /** 4x2 "Today" widget: recovery streak, tasks, savings pace and spending. */
 class TodayWidgetProvider : HomeWidgetProvider() {
@@ -37,7 +37,7 @@ class TodayWidgetProvider : HomeWidgetProvider() {
                 setOnClickPendingIntent(R.id.today_drafts, launch(context, "core360://finance/drafts"))
                 setOnClickPendingIntent(R.id.today_safe, launch(context, "core360://finance/safe-to-spend"))
                 setOnClickPendingIntent(R.id.today_workout, launch(context, "core360://life/fitness"))
-                val media = widgetData.getString("media_line", "").orEmpty()
+                val media = if (widgetData.getBoolean("widget_hidden", false) || !widgetData.getBoolean("widget_active", false)) "" else widgetData.getString("media_line", "").orEmpty()
                 setTextViewText(R.id.today_media, media)
                 setViewVisibility(R.id.today_media_row, if (media.isBlank()) View.GONE else View.VISIBLE)
                 setOnClickPendingIntent(R.id.today_media, launch(context, "core360://life/media/playing"))

@@ -412,7 +412,8 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         item?.artUri?.toString() ?? '',
       );
       await HomeWidget.saveWidgetData<bool>('media_playing', player.playing);
-      for (final provider in ['Today', 'NowPlaying']) {
+      await HomeWidget.saveWidgetData<bool>('media_radio', isLive);
+      for (final provider in ['Today', 'NowPlaying', 'Radio']) {
         await HomeWidget.updateWidget(
           qualifiedAndroidName: 'com.core360.core360.${provider}WidgetProvider',
         );

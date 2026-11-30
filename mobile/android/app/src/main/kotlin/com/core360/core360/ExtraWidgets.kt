@@ -18,7 +18,7 @@ import org.json.JSONArray
 import java.util.concurrent.Executors
 
 private fun open(context: Context, uri: String) =
-    HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse(uri))
+    widgetLaunch(context, uri)
 
 private fun mediaButton(context: Context, code: Int): PendingIntent {
     val intent = Intent(context, MediaButtonReceiver::class.java).apply {
@@ -101,6 +101,7 @@ class FitnessWidgetProvider : HomeWidgetProvider() {
         for (id in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_fitness)
             views.setTextViewText(R.id.fitness_title, widgetData.getString("widget_fitness", "Open Fitness to plan a workout"))
+            views.setContentDescription(R.id.fitness_start, widgetData.getString("widget_fitness_action", "Open Fitness"))
             views.setTextViewText(R.id.fitness_start, widgetData.getString("widget_fitness_action", "Open Fitness"))
             views.setOnClickPendingIntent(R.id.fitness_start, open(context, widgetData.getString("widget_fitness_uri", null) ?: "core360://life/fitness"))
             views.setOnClickPendingIntent(R.id.widget_root, open(context, "core360://life/fitness"))
@@ -114,8 +115,9 @@ class NowPlayingWidgetProvider : HomeWidgetProvider() {
         val pending = goAsync()
         artworkExecutor.execute {
             try {
-                val title = widgetData.getString("media_title", "").orEmpty()
-                val art = widgetData.getString("media_art", "").orEmpty()
+                val hidden = widgetData.getBoolean("widget_hidden", false) || !widgetData.getBoolean("widget_active", false)
+                val title = if (hidden) "" else widgetData.getString("media_title", "").orEmpty()
+                val art = if (hidden) "" else widgetData.getString("media_art", "").orEmpty()
                 val playing = widgetData.getBoolean("media_playing", false)
                 // Decode directly into bounded memory; never persist a media copy.
                 val bitmap = try {

@@ -2,6 +2,14 @@
 
 Last updated: 2026-11-30. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
+## v0.12.0 action widgets (2026-11-30)
+
+- Water: daily target, +250/+500 ml and last-widget-record Undo; energy 1?5 writes EnergyCheckIn headlessly. Fitness shows kcal and active minutes; radio offers foreground Play/Pause and next favourite; quick actions has shared 2?8 tile configuration. Settings includes Hide sensitive values on widgets. Version bumped once to `0.12.0+19`.
+- Decisions made: local-only profiles remain eligible, matching existing habit actions. Debounce is persisted for one second per action family inside the SQLite transaction. Water Undo is single-level and stores the generated record id locally, so manually added water cannot be removed. Radio always takes the safe foreground-screen path before invoking MusicHandler; disabled radio opens its opt-in setting. Quick-action selection is shared by instances; resize to 4x2 for eight tiles.
+- Decisions made: **Focus timer widget dropped**. No existing focus countdown/pause/session logic exists in this repository; Focus Shield is a VPN and the existing DevDesk timer requires a project. A separate headless 25/50-minute state machine would not reliably reuse the existing logic as requested. Only this widget is dropped. The Start focus quick tile invokes the existing project-picker/timer flow.
+- Local verification: Flutter analysis has no issues; full suite passed 338 tests, with the final privacy regression bringing coverage to 339 (22 focused widget tests passed). Backend passed 216 unit and 74 integration tests; Kotlin passed 35 full and 22 lite tests. APK packaging and GitHub CI are completed in the release entry above when published.
+- Device checks pending: launcher sizing (especially 1?1 Water), light/dark and TalkBack; signed-out stale taps, rapid taps, process-death actions, radio foreground startup/ICY/favourites, privacy, and full/lite sideload with Play Protect.
+
 ## GitHub release v0.11.0 (2026-11-30)
 
 - Release: [Core360 v0.11.0](https://github.com/saikishorr/core360/releases/tag/v0.11.0), app `0.11.0+18`, restoring live radio while keeping Audius removed. Includes the six verified full/lite universal/ARM64/ARM32 APKs and `Core360-0.11.0-SHA256SUMS.txt`. Only APKs and checksums are release assets; signing keys and local configuration remain private.

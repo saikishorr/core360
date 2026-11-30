@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../home_widgets/widget_settings.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +31,7 @@ import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
 
 final settingsRoutes = <RouteBase>[
+  ...actionWidgetRoutes,
   GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
   GoRoute(path: '/settings/sync', builder: (_, _) => const SyncScreen()),
   GoRoute(path: '/settings/pin', builder: (_, _) => const SetPinScreen()),
@@ -75,6 +77,7 @@ class SettingsScreen extends ConsumerWidget {
           onSelectionChanged: (v) => ref.read(themeModeProvider.notifier).set(v.first),
         ),
         ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.dashboard_customize_outlined), title: const Text('Customise dashboard'), onTap: () => context.push('/dashboard/customize')),
+        ListTile(title: const Text('Hide sensitive values on widgets'), subtitle: const Text('Widget privacy and quick actions'), onTap: () => context.push('/settings/widgets')),
         const SectionHeader('Security'),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,

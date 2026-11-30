@@ -130,6 +130,11 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_now_playing_info" />
         </receiver>
+<receiver android:name=".WaterWidgetProvider" android:exported="true" android:label="Core360 Water"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_water_info" /></receiver>
+<receiver android:name=".EnergyWidgetProvider" android:exported="true" android:label="Core360 Energy"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_energy_info" /></receiver>
+<receiver android:name=".RadioWidgetProvider" android:exported="true" android:label="Core360 Radio"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_radio_info" /></receiver>
+<receiver android:name=".QuickActionsWidgetProvider" android:exported="true" android:label="Core360 QuickActions"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quickactions_info" /></receiver>
+    <receiver android:name=".WidgetNoopReceiver" android:exported="false" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
