@@ -20,6 +20,8 @@ enum EntityType {
   dayCloseOut('DayCloseOut', AppModule.life, 'Close-out', ['notes'], 'date'),
   leaveRecord('LeaveRecord', AppModule.life, 'Leave', ['reason'], 'startDate'),
   holiday('Holiday', AppModule.life, 'Holiday', ['name'], 'date'),
+  // Habit: autoCompleteSource is null/workout, autoCompleteMinMinutes defaults to 10.
+  // HabitLog: autoWorkoutSources is a JSON source map; null denotes manual ownership.
   habit('Habit', AppModule.life, 'Habit', ['name', 'description'], 'name'),
   habitLog('HabitLog', AppModule.life, 'Habit log', ['note'], 'date'),
   healthRecord('HealthRecord', AppModule.life, 'Health record', ['notes'], 'date'),

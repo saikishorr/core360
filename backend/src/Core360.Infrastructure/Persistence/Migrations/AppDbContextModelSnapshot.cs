@@ -6046,6 +6046,15 @@ namespace Core360.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("AutoCompleteMinMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10);
+
+                    b.Property<string>("AutoCompleteSource")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<string>("ColorHex")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -6113,6 +6122,9 @@ namespace Core360.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("AutoWorkoutSources")
+                        .HasColumnType("text");
 
                     b.Property<int>("Count")
                         .HasColumnType("integer");

@@ -337,8 +337,17 @@ final Map<EntityType, FormDefinition> entityForms = {
   ),
   EntityType.habit: FormDefinition(
     title: 'habit',
-    defaults: () => {'frequency': 'daily', 'targetCount': 1, 'daysOfWeekMask': 0, 'startDate': _today(), 'isArchived': false},
+    defaults: () => {'frequency': 'daily', 'targetCount': 1, 'daysOfWeekMask': 0, 'startDate': _today(), 'isArchived': false, 'autoCompleteMinMinutes': 10},
+    prepare: (d) => d
+      ..['autoCompleteMinMinutes'] ??= 10
+      ..['autoWorkout'] = d['autoCompleteSource'] == 'workout',
+    beforeSave: (d) {
+      d['autoCompleteSource'] = d.remove('autoWorkout') == true ? 'workout' : null;
+      return d;
+    },
     fields: const [
+      BoolSpec('autoWorkout', 'Complete automatically when I finish a workout'),
+      IntSpec('autoCompleteMinMinutes', 'Minimum workout minutes', min: 1, max: 360),
       TextSpec('name', 'Habit', required: true, hint: 'e.g. Drink 8 glasses of water'),
       EnumSpec('frequency', 'Frequency', ['daily', 'weekly', 'monthly']),
       IntSpec('targetCount', 'Times per period', min: 1, max: 100),

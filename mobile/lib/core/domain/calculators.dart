@@ -1,3 +1,4 @@
+import 'package:uuid/uuid.dart';
 import 'dart:math' as math;
 
 import '../db/local_store.dart';
@@ -237,4 +238,11 @@ abstract final class TaskCalc {
     if (list.isEmpty) return 0;
     return list.where((t) => t['status'] == 'done' || t['isDone'] == true || t['isCompleted'] == true).length / list.length;
   }
+}
+
+abstract final class WorkoutHabitRules {
+  static String logId(String habitId, String date) => const Uuid().v5(Namespace.url.value, 'core360:habit-log:${habitId.toLowerCase()}:$date');
+  static bool eligible(Json habit, DateTime day, num minutes) =>
+      !habit.flag('isDeleted') && !habit.flag('isArchived') && habit['autoCompleteSource'] == 'workout' &&
+      !(habit.date('startDate')?.isAfter(day) ?? false) && HabitCalc.isScheduled(habit, day) && minutes >= habit.integer('autoCompleteMinMinutes', 10);
 }

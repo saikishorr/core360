@@ -1,3 +1,4 @@
+import 'workout_habit_card.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -919,6 +920,8 @@ class HabitsScreen extends ConsumerWidget {
                   ),
                 ]),
               ),
+              for (final h in habits.where(suggestsWorkoutLink))
+                WorkoutHabitCard(key: ValueKey('workout-link-${h.id}'), habit: h),
               const SectionHeader('Today'),
               for (final h in habits)
                 Builder(builder: (context) {
