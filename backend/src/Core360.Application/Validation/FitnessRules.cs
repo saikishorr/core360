@@ -497,7 +497,7 @@ public sealed class WorkoutSessionLogHook : IEntityWriteHook<WorkoutSession>
 
         var id = FitnessIds.SessionLog(e.Id);
         e.HealthRecordId = id;
-        if (await ctx.Db.Set<HealthRecord>().IgnoreQueryFilters().AnyAsync(r => r.Id == id, ct))
+        if (await ctx.Db.Set<HealthRecord>().IgnoreQueryFilters().AnyAsync(r => r.Id == id && r.UserId == ctx.UserId, ct))
         {
             return;
         }

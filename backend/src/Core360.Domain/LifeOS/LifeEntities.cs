@@ -228,6 +228,8 @@ public sealed class Holiday : UserOwnedEntity
 
 public enum HabitFrequency { Daily, Weekly, Monthly }
 
+public enum HabitAutoCompleteSource { Workout }
+
 public sealed class Habit : UserOwnedEntity
 {
     public string Name { get; set; } = string.Empty;
@@ -235,6 +237,10 @@ public sealed class Habit : UserOwnedEntity
     public string? Description { get; set; }
 
     public HabitFrequency Frequency { get; set; }
+
+    public HabitAutoCompleteSource? AutoCompleteSource { get; set; }
+
+    public int AutoCompleteMinMinutes { get; set; } = 10;
 
     /// <summary>Completions required per period.</summary>
     public int TargetCount { get; set; } = 1;
@@ -255,6 +261,9 @@ public sealed class Habit : UserOwnedEntity
 
 public sealed class HabitLog : UserOwnedEntity
 {
+    /// <summary>JSON source-id to description map; null means a manual log, never changed by automation.</summary>
+    public string? AutoWorkoutSources { get; set; }
+
     public Guid HabitId { get; set; }
 
     public DateOnly Date { get; set; }

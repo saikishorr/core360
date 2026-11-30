@@ -244,3 +244,12 @@ public static class SavingsPlanCalculator
             Math.Min(remainingMinor, CeilDiv(remainingMinor * 365, days * 12L)));
     }
 }
+
+/// <summary>Shared with mobile calculators.dart. Weekly/monthly habits can progress on any allowed weekday.</summary>
+public static class WorkoutHabitRules
+{
+    public static Guid LogId(Guid habitId, DateOnly date) => DeterministicId.Create($"core360:habit-log:{habitId}:{date:yyyy-MM-dd}");
+    public static bool Eligible(Habit habit, DateOnly day, decimal minutes) =>
+        !habit.IsDeleted && !habit.IsArchived && habit.AutoCompleteSource == HabitAutoCompleteSource.Workout
+        && day >= habit.StartDate && HabitCalculator.IsScheduled(habit, day) && minutes >= habit.AutoCompleteMinMinutes;
+}

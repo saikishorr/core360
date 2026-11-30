@@ -148,6 +148,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
             entity.HasQueryFilter(BuildUserFilter(descriptor.ClrType));
         }
 
+        b.Entity<Habit>().Property(h => h.AutoCompleteMinMinutes).HasDefaultValue(10);
+        b.Entity<HabitLog>().Property(l => l.AutoWorkoutSources).HasColumnType("text").Metadata.SetMaxLength(null);
         ConfigureRelationships(b);
     }
 

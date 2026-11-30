@@ -133,6 +133,7 @@ public sealed class HabitValidator : IEntityValidator<Habit>
 {
     public Task ValidateAsync(Habit e, Habit? previous, WriteContext ctx, CancellationToken ct)
     {
+        ctx.Errors.When(e.AutoCompleteMinMinutes is < 1 or > 360, nameof(e.AutoCompleteMinMinutes), "Minimum must be between 1 and 360 minutes.");
         ctx.Errors.When(e.TargetCount is < 1 or > 100, nameof(e.TargetCount), "Target must be between 1 and 100.");
         ctx.Errors.When(e.DaysOfWeekMask is < 0 or > 127, nameof(e.DaysOfWeekMask), "Invalid days of week.");
         return Task.CompletedTask;
@@ -143,6 +144,7 @@ public sealed class HabitLogValidator : IEntityValidator<HabitLog>
 {
     public async Task ValidateAsync(HabitLog e, HabitLog? previous, WriteContext ctx, CancellationToken ct)
     {
+        if (!ctx.ClientRunsHooks) e.AutoWorkoutSources = null;
         ctx.Errors.When(e.Count is < 0 or > 1000, nameof(e.Count), "Count must be between 0 and 1000.");
         var duplicate = await ctx.Db.Set<HabitLog>().AsNoTracking().AnyAsync(l => l.Id != e.Id && l.HabitId == e.HabitId && l.Date == e.Date && !l.IsDeleted, ct);
         ctx.Errors.When(duplicate, nameof(e.Date), "This habit already has a log for that date.");

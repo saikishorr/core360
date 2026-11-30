@@ -2,6 +2,15 @@
 
 Last updated: 2026-11-30. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
+## v0.12.1 - Workout habit automation (2026-11-30)
+
+- Version bumped once to `0.12.1+20`. Habits can link to completed workouts with a configurable minimum (default 10 minutes). Equivalent server/device hooks handle sessions and manual workout health entries, deterministic habit/day ids, schedule/start-date checks, capped counts, replay deduplication, edits, date moves and deletion. Session health mirrors do not count twice.
+- Habit form switch and minimum, locally dismissed exercise-name linking cards (including Hindi), saved-workout habit feedback, and explicit home-widget refresh. Existing widget check-offs and manual edits take ownership of a log so automation never changes it afterwards.
+- **Decisions made:** completed status only; elapsed session duration (matching the existing workout health log), with the start instant converted to the user's zone. Manual health entries use their calendar date and canonical `min` unit. Minimum range is 1-360 minutes. Weekly/monthly habits retain the existing schedule semantics: progress on any weekday allowed by the mask, without inventing an anniversary day. Linking is prospective; it does not backfill history.
+- **Decisions made:** separate nullable `HabitLog.AutoWorkoutSources` JSON metadata keeps source ids out of visible notes; null means manual ownership. Retain contributions above the cap so deletion recomputes correctly. An emptied automatic log remains at count zero and can be reused. Preserve local session/log deletion tombstones to avoid restoring a dismissed log or counting a deleted session's mirror. Existing manual logs, including legacy random ids, are left untouched. Habit/day UUID v5 is identical on both platforms. Workout-save retries reuse the session id.
+- Additive EF migration `WorkoutHabitAutomation` and regenerated `docs/sql/initial_schema.sql`; existing habits receive minimum 10 and remain unlinked. No new entity type or relationship is needed; mobile uses the existing generic records table. Migration generated, not applied to the local PostgreSQL service.
+- Verification: backend build passed; **221 unit + 80 integration tests passed**. Dart build_runner completed; ten new Dart tests passed (shared vectors/UUID, hook reversals, manual ownership, form and Link/Dismiss persistence). **349 Flutter tests passed** and Flutter analysis reports **no issues**. No native Android code changed; no APK build, merge, release publication or CI watching.
+
 ## v0.12.0 action widgets (2026-11-30)
 
 - Water: daily target, +250/+500 ml and last-widget-record Undo; energy 1?5 writes EnergyCheckIn headlessly. Fitness shows kcal and active minutes; radio offers foreground Play/Pause and next favourite; quick actions has shared 2?8 tile configuration. Settings includes Hide sensitive values on widgets. Version bumped once to `0.12.0+19`.

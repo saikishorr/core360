@@ -178,6 +178,7 @@ class LocalStore {
   /// Creates or updates a record locally and queues it for sync. Returns the stored record.
   Future<Json> save(EntityType type, Json input, {bool runHooks = true}) async {
     final data = Json.of(input);
+    if (type == EntityType.habitLog && runHooks) data['autoWorkoutSources'] = null;
     final id = (data['id'] as String?) ?? newId();
     if (type == EntityType.deployment && data['environmentId'] != null) {
       // Same as DeploymentValidator: the environment's kind wins when it belongs to the same project.
@@ -227,7 +228,7 @@ class LocalStore {
       final now = AppTime.nowUtc();
       if (existing.version == 0) {
         await (db.delete(db.outbox)..where((o) => o.entityType.equals(type.typeName) & o.entityId.equals(id))).go();
-        if (removed!['routineItemId'] != null || removed!['isBuiltIn'] == true) {
+        if (type == EntityType.workoutSession || type == EntityType.habitLog || removed!['routineItemId'] != null || removed!['isBuiltIn'] == true) {
           // Generated and built-in records keep a local tombstone so the routine generator and the seeder respect the deletion.
           await (db.update(db.records)..where((r) => r.entityType.equals(type.typeName) & r.id.equals(id)))
               .write(RecordsCompanion(isDeleted: const Value(true), dirty: const Value(false), updatedAtMs: Value(now.millisecondsSinceEpoch)));

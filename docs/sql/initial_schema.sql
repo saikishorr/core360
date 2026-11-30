@@ -5977,5 +5977,34 @@ BEGIN
     VALUES ('20261126183931_GoalAwareFitness', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261130113455_WorkoutHabitAutomation') THEN
+    ALTER TABLE habits ADD "AutoCompleteMinMinutes" integer NOT NULL DEFAULT 10;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261130113455_WorkoutHabitAutomation') THEN
+    ALTER TABLE habits ADD "AutoCompleteSource" character varying(40);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261130113455_WorkoutHabitAutomation') THEN
+    ALTER TABLE habit_logs ADD "AutoWorkoutSources" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261130113455_WorkoutHabitAutomation') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261130113455_WorkoutHabitAutomation', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

@@ -3,6 +3,7 @@ import '../entities/entity_types.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
 import 'billing.dart';
+import 'workout_habits.dart';
 import 'fitness.dart';
 import 'fitness_data.dart';
 import 'invest.dart';
@@ -80,7 +81,10 @@ Future<void> runLocalHooks(LocalStore store, EntityType type, Json? previous, Js
     case EntityType.workoutScheduleSlot || EntityType.mealSlot || EntityType.mealPlan || EntityType.mealPlanDay || EntityType.workoutRoutine || EntityType.routineStep:
       // Template, plan or routine-length changes re-plan the coming week (server: WorkoutSlotPlanHook / MealSlotPlanHook).
       await refreshUpcomingFitness(store);
+    case EntityType.healthRecord:
+      await syncWorkoutHabits(store, type, previous, saved);
     case EntityType.workoutSession:
+      await syncWorkoutHabits(store, type, previous, saved);
       // A new session writes the workout log once, with the server's deterministic id (WorkoutSessionLogHook).
       if (previous != null || saved['healthRecordId'] != null || saved['isDeleted'] == true) return;
       final id = FitnessIds.sessionLog(saved.id);

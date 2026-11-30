@@ -1,3 +1,4 @@
+import '../home_widgets/home_widget_sync.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -439,10 +440,27 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
     return (sum / 3600 + 1e-9).round();
   }
 
+  bool _savingSession = false;
+  String? _savedSessionId;
+
   Future<void> _save() async {
+    if (_savingSession) return;
+    setState(() => _savingSession = true);
+    try {
+      await _saveSession();
+    } catch (_) {
+      if (mounted) showSnack(context, 'Could not save workout. Please try again.');
+    } finally {
+      if (mounted) setState(() => _savingSession = false);
+    }
+  }
+
+  Future<void> _saveSession() async {
     final end = AppTime.nowUtc();
     final steps = sessionStepResults(_r!, _results);
-    await ref.read(localStoreProvider).save(EntityType.workoutSession, {
+    final store = ref.read(localStoreProvider);
+    final saved = await store.save(EntityType.workoutSession, {
+      'id': _savedSessionId ??= newId(),
       'workoutRoutineId': _r!.routine.id,
       'routineName': _r!.routine.str('name'),
       'date': AppTime.isoDate(AppTime.dateOnly(AppTime.local(_startedAt!))),
@@ -458,8 +476,26 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
     });
     await PlayerStore.clear(ref.read(databaseProvider));
     if (!mounted) return;
-    showSnack(context, 'Workout saved to your health log');
-    context.pop();
+    final logs = (await store.all(EntityType.habitLog)).where((l) =>
+        l.str('autoWorkoutSources').contains('session:${saved.id}') && l.integer('count') > 0);
+    final habits = await store.all(EntityType.habit);
+    final feedback = <String>[];
+    for (final log in logs) {
+      final habit = habits.where((h) => h.id == log['habitId']).firstOrNull;
+      if (habit == null) continue;
+      final count = log.integer('count');
+      final target = habit.integer('targetCount', 1);
+      feedback.add(count >= target ? "✓ Habit '${habit.str('name')}' completed" : "Habit '${habit.str('name')}': $count/$target today");
+    }
+    await pushHomeWidgets(DataSnapshot({for (final type in EntityType.values) type: await store.all(type)}), db: store.db);
+    if (!mounted) return;
+    if (feedback.isNotEmpty) {
+      await showDialog<void>(context: context, builder: (c) => AlertDialog(
+        title: const Text('Workout saved'), content: Text(feedback.join('\n')),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Done'))],
+      ));
+    } else { showSnack(context, 'Workout saved to your health log'); }
+    if (mounted) context.pop();
   }
 
   Future<void> _discard() async {
@@ -795,7 +831,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
           const SizedBox(height: Spacing.lg),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-            onPressed: _save,
+            onPressed: _savingSession ? null : _save,
             child: const Text('Save session'),
           ),
           TextButton(onPressed: _discard, child: const Text('Discard')),
