@@ -85,6 +85,7 @@ class SessionNotifier extends Notifier<Session> {
     final userJson = await db.getValue(_userKey);
     final user = userJson == null ? <String, dynamic>{} : Map<String, dynamic>.from(jsonDecodeSafe(userJson));
     if (mode == SessionMode.signedIn && await ref.read(tokenStorageProvider).refreshToken() == null) {
+      await db.setValue(_modeKey, 'signedOut');
       state = const Session(mode: SessionMode.signedOut);
       return;
     }

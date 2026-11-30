@@ -98,7 +98,7 @@ Map<String, String> extraWidgetData(DataSnapshot s, DateTime today) {
         : MoneyFmt.format(safe.safeTodayMinor, compact: true),
     'widget_worth': MoneyFmt.format(worth, compact: true),
     'widget_fitness': done.isNotEmpty
-        ? 'Done \u2713 \u00b7 \u2248 ${done.fold(0, (v, w) => v + w.integer('estimatedKcal'))} kcal'
+        ? 'Done \u2713 \u00b7 \u2248 ${done.fold(0, (v, w) => v + w.integer('estimatedKcal'))} kcal / ${done.fold(0, (v, w) => v + w.integer('activeSeconds')) ~/ 60} min'
         : routine?.str('name') ??
               block?.str('title') ??
               'No workout planned today',
