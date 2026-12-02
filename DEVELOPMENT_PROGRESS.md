@@ -1,6 +1,15 @@
 # Core360 – Development Progress
 
-Last updated: 2026-11-30. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-12-02. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+## Radio responsiveness and browsing upgrades (2026-12-02)
+
+- Implemented selected options 1-11, 15 and 16. Directory browsing now uses 50-row pages with Load more, deduplicates station ids, preserves continuation across HTTPS-filtered pages, and shows a matching cached first page while refreshing or offline. Saved station lookups reuse a bounded device cache and resolve missing entries with at most four concurrent requests; mirror discovery is shared. Search is debounced and outdated results cannot replace a newer filter selection.
+- Removed independent favourite-card audio probes that competed with playback; ICY titles still come from the active player. Station rows remain lazily built, artwork decode dimensions are bounded, and playback status updates are isolated from list rebuilding. Android startup buffering is 1.5 seconds, rebuffering remains five seconds, and the stall watchdog waits 15 seconds before resetting a stream. Initial radio loading has a 12-second timeout; individual reconnect attempts are capped at eight seconds within the existing roughly 30-second budget.
+- Rapid station switches supersede pending loads; pause/stop cancel reconnect and pending autoplay. Stale load failures cannot overwrite the active station. Added Connecting/Buffering/Playing/Reconnecting/error feedback and previous/next favourite controls in the radio screen.
+- Added pinnable language shortcuts, retained category/country shortcuts, favourite collections with custom names and membership removal, native station sharing, and remembered filters/search/section/collection/last selected station. Selection restoration does not start audio automatically. Public station metadata and HTTPS links are cached locally; audio is never downloaded or recorded. Existing favourites/recent-id format and radio opt-in remain compatible.
+- Verification: backend build and all **221 unit + 80 integration tests passed**. Final Flutter analysis reports **no issues**. All **358 Flutter tests passed**, followed by **33 focused radio/media tests** on the final source. Nine new regressions cover collections/sharing, pagination through hidden rows, cache persistence/expiry/consent, rapid replacement, invalid replacement, pause during startup/reconnect, and offline preference restoration. Generated NuGet restore paths initially prevented test discovery; restored using the existing absolute package-cache path and verified actual test execution. No native Android source changed.
+- Device checks pending: playback startup and sustained listening on Wi-Fi/mobile data; Wi-Fi/mobile handoff and brief network loss; rapid switching and pause while connecting; long-list scrolling; native share sheet and lock-screen playback. These changes address observed code paths; no physical-device latency measurement or zero-buffering guarantee is claimed. App version remains `0.12.1+20`; no APK packaging or remote publication requested.
 
 ## v0.12.1 - Workout habit automation (2026-11-30)
 

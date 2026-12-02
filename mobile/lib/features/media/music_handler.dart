@@ -25,6 +25,13 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
            AudioPlayer(
              userAgent: musicUserAgent,
              useProxyForRequestHeaders: false,
+             audioLoadConfiguration: const AudioLoadConfiguration(
+               androidLoadControl: AndroidLoadControl(
+                 bufferForPlaybackDuration: Duration(milliseconds: 1500),
+                 bufferForPlaybackAfterRebufferDuration: Duration(seconds: 5),
+                 prioritizeTimeOverSizeThresholds: true,
+               ),
+             ),
            ) {
     history = MediaHistoryTracker(MediaHistory(db), 'music');
     radioHistory = MediaHistoryTracker(MediaHistory(db), 'radio');
@@ -58,7 +65,8 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
           state.playing &&
           state.processingState == ProcessingState.buffering) {
         _stallTimer = Timer(
-          const Duration(seconds: 5),
+          // Let the player's five-second rebuffer fill before discarding it.
+          const Duration(seconds: 15),
           () => unawaited(reconnectRadio()),
         );
       }
@@ -80,6 +88,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   late final MediaHistoryTracker radioHistory;
   Timer? _stallTimer;
   bool _retrying = false;
+  bool get reconnecting => _retrying;
   final Future<void> Function(Duration) _retryWait;
   final DateTime Function() _retryNow;
   int _retryEpoch = 0;
@@ -87,7 +96,11 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   static const reconnectDelays = [1, 2, 4, 8, 15];
   void updateIcyTitle(String? title) {
     final item = mediaItem.value;
-    if (!isLive || item == null || title == null || title.trim().isEmpty) {
+    if (!isLive ||
+        item == null ||
+        title == null ||
+        title.trim().isEmpty ||
+        item.title == title.trim()) {
       return;
     }
     mediaItem.add(item.copyWith(title: title.trim()));
@@ -95,13 +108,20 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> reconnectRadio() async {
-    if (_retrying || !isLive) return;
+    if (_retrying || _loading || !isLive) return;
     _retrying = true;
     final epoch = _retryEpoch;
     final item = mediaItem.value!;
     final deadline = _retryNow().add(const Duration(seconds: 30));
     try {
       await player.pause();
+      if (epoch != _retryEpoch) return;
+      playbackState.add(
+        playbackState.value.copyWith(
+          processingState: AudioProcessingState.buffering,
+          playing: false,
+        ),
+      );
       for (final seconds in reconnectDelays) {
         var remaining = deadline.difference(_retryNow());
         if (remaining <= Duration.zero) break;
@@ -120,7 +140,11 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         try {
           await player
               .setAudioSources([_source(item)], initialIndex: 0)
-              .timeout(remaining);
+              .timeout(
+                remaining < const Duration(seconds: 8)
+                    ? remaining
+                    : const Duration(seconds: 8),
+              );
           if (epoch != _retryEpoch) return;
           unawaited(play());
           return;
@@ -151,7 +175,10 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         );
       }
     } finally {
-      _retrying = false;
+      if (epoch == _retryEpoch) {
+        _retrying = false;
+        playbackState.add(playbackState.value.copyWith());
+      }
     }
   }
 
@@ -174,9 +201,11 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   final AppDatabase db;
   final AudioPlayer player;
   bool _loading = false;
+  bool _autoplayRequested = false;
   final _order = _QueueShuffleOrder();
   Future<void> _widgetUpdate = Future.value();
   int _loadEpoch = 0;
+  int _loadRequest = 0;
   bool get loading => _loading;
 
   void _publishCurrent(int? index) {
@@ -245,40 +274,63 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     int index, {
     bool autoplay = true,
   }) async {
-    if (_loading || items.isEmpty) return;
+    if (items.isEmpty || (_loading && items.first.isLive != true)) return;
+    final request = ++_loadRequest;
+    final intent = _retryEpoch;
     await _checkOnline(items);
+    if (request != _loadRequest) return;
     if (items.any((s) => s.isLive == true) && items.length != 1) {
       throw StateError('Radio replaces the queue');
     }
+    final epoch = ++_loadEpoch;
+    _autoplayRequested = autoplay && intent == _retryEpoch;
     _retryEpoch++;
+    _retrying = false;
     _stallTimer?.cancel();
     _loading = true;
-    final epoch = ++_loadEpoch;
     try {
       queue.add(items);
-      await player.setAudioSources(
+      if (items.first.isLive == true) {
+        mediaItem.add(items.first);
+        playbackState.add(
+          playbackState.value.copyWith(
+            processingState: AudioProcessingState.loading,
+            playing: false,
+            errorCode: null,
+            errorMessage: null,
+            controls: const [MediaControl.pause],
+            androidCompactActionIndices: const [0],
+            systemActions: const {},
+          ),
+        );
+      }
+      final loading = player.setAudioSources(
         items.map(_source).toList(),
         initialIndex: index.clamp(0, items.length - 1),
         shuffleOrder: _order,
       );
-      _loading = false;
+      await (items.first.isLive == true
+          ? loading.timeout(const Duration(seconds: 12))
+          : loading);
       if (epoch == _loadEpoch) {
+        _loading = false;
         _publishCurrent(player.currentIndex);
         _broadcast();
-        if (autoplay) unawaited(play());
+        if (_autoplayRequested) unawaited(play());
       }
     } catch (_) {
+      if (epoch != _loadEpoch) return;
       if (items.length == 1 &&
           items.first.isLive == true &&
           epoch == _loadEpoch) {
         mediaItem.add(items.first);
         _loading = false;
-        unawaited(reconnectRadio());
+        if (_autoplayRequested) unawaited(reconnectRadio());
       } else {
         rethrow;
       }
     } finally {
-      _loading = false;
+      if (epoch == _loadEpoch) _loading = false;
     }
   }
 
@@ -425,13 +477,21 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> play() async {
+    final epoch = _loadEpoch, retryEpoch = _retryEpoch;
+    _autoplayRequested = true;
     try {
       await _checkOnline(queue.value);
+      if (epoch != _loadEpoch || retryEpoch != _retryEpoch) return;
       if (player.processingState == ProcessingState.completed) {
         await player.seek(Duration.zero, index: 0);
       }
       await player.play();
     } catch (_) {
+      if (epoch != _loadEpoch || retryEpoch != _retryEpoch) return;
+      if (isLive) {
+        unawaited(reconnectRadio());
+        return;
+      }
       playbackState.add(
         playbackState.value.copyWith(
           processingState: AudioProcessingState.error,
@@ -446,8 +506,10 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> pause() {
     _retryEpoch++;
+    _retrying = false;
+    _autoplayRequested = false;
     _stallTimer?.cancel();
-    return player.pause();
+    return player.pause().then((_) => _broadcast());
   }
 
   @override
@@ -548,8 +610,12 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> stop() async {
     _retryEpoch++;
+    _retrying = false;
+    _autoplayRequested = false;
+    _loading = false;
     _stallTimer?.cancel();
     _loadEpoch++;
+    _loadRequest++;
     _historyTimer?.cancel();
     history.sample(mediaItem.value?.id, player.position, false);
     await history.flush();

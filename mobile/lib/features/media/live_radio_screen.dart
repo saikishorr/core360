@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/rendering.dart';
+import 'package:audio_service/audio_service.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
@@ -35,14 +35,16 @@ Future<void> playStation(
   RadioStation station,
 ) => radioAction(context, () async {
   final service = ref.read(radioServiceProvider);
+  final handler = ref.read(musicHandlerProvider);
+  final db = ref.read(databaseProvider);
+  if (handler == null) throw StateError('Player unavailable');
   await service.checkEnabled();
-  await ref.read(musicHandlerProvider)?.loadItems([station.item], 0);
-  await RadioFavourites(ref.read(databaseProvider))
-      .saveStation(station, recent: true);
+  await handler.loadItems([station.item], 0);
+  if (handler.mediaItem.value?.id != station.item.id) return;
+  await db.setValue('media.lastRadio', station.id);
+  await RadioFavourites(db).saveStation(station, recent: true);
   // A click-report outage must not prevent listening.
-  try {
-    await service.click(station.id);
-  } catch (_) {}
+  service.click(station.id).ignore();
 });
 
 Future<void> openMusicHomepage(String url) async {
@@ -94,94 +96,415 @@ class RadioScreen extends ConsumerStatefulWidget {
 }
 
 class _RadioScreenState extends ConsumerState<RadioScreen> {
-  String _section = 'Live radio', _country = 'IN', _language = '', _tag = '';
-  bool _saver = false, _mobile = false;
+  static const languages = [
+    '',
+    'Hindi',
+    'Tamil',
+    'Telugu',
+    'Kannada',
+    'Malayalam',
+    'Bengali',
+    'Marathi',
+    'Punjabi',
+    'Gujarati',
+    'English',
+  ];
+  static const tags = [
+    '',
+    'bollywood',
+    'filmi',
+    'devotional',
+    'bhajan',
+    'classical',
+    'carnatic',
+    'hindustani',
+    'retro',
+    'ghazal',
+    'sufi',
+    'news',
+  ];
+  static const countries = {
+    'IN': 'India',
+    '': 'All countries',
+    'US': 'USA',
+    'GB': 'UK',
+    'LK': 'Sri Lanka',
+    'NP': 'Nepal',
+  };
+  String _section = 'Live radio',
+      _country = 'IN',
+      _language = '',
+      _tag = '',
+      _collection = '';
+  String? _lastId;
+  bool _saver = false, _mobile = false, _loading = true, _more = false;
+  String? _error;
+  int _epoch = 0, _offset = 0;
+  int _selectionEpoch = 0;
   final _search = TextEditingController();
-  late Future<List<RadioStation>> _results = _request(initial: true);
-  late Future<List<Map<String, dynamic>>> _favourites = _favs();
-  Future<List<Map<String, dynamic>>> _favs() =>
-      RadioFavourites(ref.read(databaseProvider)).stations();
-  Future<List<RadioStation>> _request({bool initial = false}) {
-    final result = _load(initial: initial);
-    result.ignore(); // Observe failures before the next frame attaches FutureBuilder.
-    return result;
-  }
-
-  void _refresh() => setState(() {
-    _results = _request();
-  });
-  Future<List<RadioStation>> _load({bool initial = false}) async {
-    if (initial) {
-      _saver =
-          await ref.read(databaseProvider).getValue('media.dataSaver') ==
-          'true';
-    }
-    final api = ref.read(radioServiceProvider);
-    await api.checkEnabled();
-    if (_section != 'Live radio') {
-      final rows = await RadioFavourites(ref.read(databaseProvider))
-          .stations(recent: _section == 'Recently played');
-      final stations = <RadioStation>[];
-      for (final row in rows) {
-        final s = await api.station(row['id'] as String);
-        if (s != null) stations.add(s);
-      }
-      return stations;
-    }
-    try {
-      final mobile =
-          await MediaLibrary.channel.invokeMethod<bool>('mobileData') ?? false;
-      if (mounted && mobile != _mobile) setState(() => _mobile = mobile);
-    } catch (_) {}
-    return api.stations(
-      country: _country,
-      language: _language,
-      tag: _tag,
-      name: _search.text.trim(),
-      lowBitrate: _saver && _mobile,
-    );
-  }
+  List<RadioStation> _stations = [];
+  List<Map<String, dynamic>> _favourites = [];
+  Set<String> _pinned = {};
+  Map<String, List<String>> _collections = {};
+  final _scroll = ScrollController();
+  Timer? _debounce;
 
   @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    unawaited(_restore());
   }
 
-  Widget _station(RadioStation s) => Semantics(
-    label: '${s.name}, live radio, ${s.bitrate} kilobits per second',
-    button: true,
-    child: ListTile(
-      leading: RadioArtwork(s.logo, radio: true),
-      title: Text(s.name),
-      subtitle: Text('LIVE · ${s.bitrate} kbps'),
-      onTap: () => playStation(context, ref, s),
+  Future<void> _restore() async {
+    try {
+      final db = ref.read(databaseProvider);
+      final prefs =
+          jsonDecode(await db.getValue('media.radioBrowse') ?? '{}') as Map;
+      final collections = jsonDecode(
+        await db.getValue('media.radioCollections') ?? '{}',
+      ) as Map;
+      final favs = await RadioFavourites(db).stations();
+      final saver = await db.getValue('media.dataSaver') == 'true';
+      final last = await db.getValue('media.lastRadio');
+      bool mobile = false;
+      try {
+        mobile =
+            await MediaLibrary.channel.invokeMethod<bool>('mobileData') ??
+            false;
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _country = countries.containsKey(prefs['country'])
+            ? prefs['country'] as String
+            : 'IN';
+        _language = languages.contains(prefs['language'])
+            ? prefs['language'] as String
+            : '';
+        _tag = tags.contains(prefs['tag']) ? prefs['tag'] as String : '';
+        _section =
+            [
+              'Live radio',
+              'Favourites',
+              'Recently played',
+            ].contains(prefs['section'])
+            ? prefs['section'] as String
+            : 'Live radio';
+        _search.text = prefs['search'] as String? ?? '';
+        _pinned = (prefs['pinned'] as List? ?? [])
+            .whereType<String>()
+            .where(languages.contains)
+            .toSet();
+        _collections = collections.map(
+          (key, value) => MapEntry(
+            key as String,
+            (value as List).whereType<String>().toList(),
+          ),
+        );
+        _collection = _collections.containsKey(prefs['collection'])
+            ? prefs['collection'] as String
+            : '';
+        _favourites = favs;
+        _saver = saver;
+        _mobile = mobile;
+        _lastId = last;
+      });
+      final cache = jsonDecode(
+        await db.getValue('media.radioBrowseCache') ?? '{}',
+      ) as Map;
+      if (mounted && _section == 'Live radio' && cache['query'] == _query) {
+        setState(
+          () =>
+              _stations = musicRows(cache['stations'])
+                  .map(RadioStation.fromJson)
+                  .where((s) => s.playable)
+                  .toList(),
+        );
+      }
+    } catch (_) {
+      /* Preferences and directory cache can be recreated. */
+    }
+    if (mounted) await _load();
+  }
+
+  String get _query => jsonEncode([
+    _country,
+    _language,
+    _tag,
+    _search.text.trim(),
+    _saver && _mobile,
+  ]);
+  Future<void> _saveChoices() => ref
+      .read(databaseProvider)
+      .setValue(
+        'media.radioBrowse',
+        jsonEncode({
+          'country': _country,
+          'language': _language,
+          'tag': _tag,
+          'section': _section,
+          'search': _search.text.trim(),
+          'pinned': _pinned.toList(),
+          'collection': _collection,
+        }),
+      );
+
+  void _refresh() {
+    _debounce?.cancel();
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    unawaited(_load(clear: true));
+  }
+
+  Future<void> _load({bool append = false, bool clear = false}) async {
+    if (append && _loading) return;
+    final epoch = ++_epoch;
+    final api = ref.read(radioServiceProvider);
+    final db = ref.read(databaseProvider);
+    final section = _section,
+        query = _query,
+        country = _country,
+        language = _language,
+        tag = _tag,
+        name = _search.text.trim(),
+        collection = _collection;
+    final low = _saver && _mobile;
+    final offset = append ? _offset : 0;
+    setState(() {
+      _loading = true;
+      _error = null;
+      if (clear) _stations = [];
+      if (!append) _more = false;
+    });
+    try {
+      await _saveChoices();
+      await api.checkEnabled();
+      List<RadioStation> stations;
+      var more = false;
+      if (section == 'Live radio') {
+        final page = await api.stationPage(
+          country: country,
+          language: language,
+          tag: tag,
+          name: name,
+          lowBitrate: low,
+          offset: offset,
+        );
+        stations = page.stations;
+        more = page.hasMore;
+      } else {
+        var rows = await RadioFavourites(db)
+            .stations(recent: section == 'Recently played');
+        if (section == 'Favourites' && collection.isNotEmpty) {
+          rows = rows
+              .where((r) => (_collections[collection] ?? []).contains(r['id']))
+              .toList();
+        }
+        stations = await api.savedStations(rows);
+      }
+      if (!mounted || epoch != _epoch) return;
+      setState(() {
+        final merged = append ? [..._stations, ...stations] : stations;
+        final ids = <String>{};
+        _stations = merged.where((s) => ids.add(s.id)).toList();
+        _offset = offset + 50;
+        _more = more;
+        _loading = false;
+      });
+      if (section == 'Live radio' && !append) {
+        await db.setValue(
+          'media.radioBrowseCache',
+          jsonEncode({
+            'query': query,
+            'stations': stations.map((s) => s.toJson()).toList(),
+          }),
+        );
+      }
+    } catch (_) {
+      if (mounted && epoch == _epoch) {
+        setState(() {
+          _loading = false;
+          _error = "You're offline or radio is unavailable.";
+        });
+      }
+    }
+  }
+
+  Future<void> _play(RadioStation station) async {
+    _selectionEpoch++;
+    setState(() => _lastId = station.id);
+    await playStation(context, ref, station);
+  }
+
+  Future<void> _next(int direction) async {
+    if (_favourites.isEmpty) return;
+    final current =
+        _lastId ??
+        ref.read(musicHandlerProvider)?.mediaItem.value?.extras?['stationId'];
+    final index = _favourites.indexWhere((r) => r['id'] == current);
+    final next = index < 0
+        ? (direction > 0 ? 0 : _favourites.length - 1)
+        : (index + direction) % _favourites.length;
+    final epoch = ++_selectionEpoch;
+    setState(() => _lastId = _favourites[next]['id'] as String);
+    await radioAction(context, () async {
+      final station = await ref
+          .read(radioServiceProvider)
+          .station(_favourites[next]['id'] as String);
+      if (mounted && epoch == _selectionEpoch && station != null) {
+        await _play(station);
+      }
+    });
+  }
+
+  Future<void> _assignCollection(RadioStation station) async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add to collection'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final name in _collections.keys)
+                  ActionChip(
+                    label: Text(name),
+                    onPressed: () => Navigator.pop(ctx, name),
+                  ),
+              ],
+            ),
+            TextField(
+              controller: controller,
+              maxLength: 40,
+              decoration: const InputDecoration(
+                labelText: 'New collection',
+                hintText: 'Morning, Work, Relax',
+              ),
+              onSubmitted: (v) {
+                if (v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (controller.text.trim().isNotEmpty) {
+                Navigator.pop(ctx, controller.text.trim());
+              }
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+    // The dialog may still be animating when its Future completes.
+    Future<void>.delayed(const Duration(seconds: 1), controller.dispose);
+    if (name == null || !mounted) return;
+    final db = ref.read(databaseProvider);
+    if (!_favourites.any((r) => r['id'] == station.id)) {
+      await RadioFavourites(db).saveStation(station);
+    }
+    final ids = _collections.putIfAbsent(name, () => []);
+    if (!ids.contains(station.id)) ids.add(station.id);
+    await db.setValue('media.radioCollections', jsonEncode(_collections));
+    final favs = await RadioFavourites(db).stations();
+    if (mounted) setState(() => _favourites = favs);
+  }
+
+  Widget _station(RadioStation station) {
+    final favourite = _favourites.any((r) => r['id'] == station.id);
+    return ListTile(
+      key: ValueKey(station.id),
+      leading: RadioArtwork(station.logo, radio: true),
+      title: Text(station.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+      selected: _lastId == station.id,
+      subtitle: Text(
+        station.bitrate > 0 ? 'LIVE · ${station.bitrate} kbps' : 'LIVE',
+      ),
+      onTap: () => _play(station),
       trailing: PopupMenuButton<String>(
         onSelected: (action) => radioAction(context, () async {
-          if (action == 'Favourite') {
-            await RadioFavourites(ref.read(databaseProvider)).saveStation(s);
+          final db = ref.read(databaseProvider);
+          if (action == 'favourite') {
+            await RadioFavourites(db).saveStation(station);
+            if (favourite) {
+              for (final ids in _collections.values) {
+                ids.remove(station.id);
+              }
+              await db.setValue(
+                'media.radioCollections',
+                jsonEncode(_collections),
+              );
+            }
+            final favs = await RadioFavourites(db).stations();
             if (mounted) {
-              setState(() {
-                _favourites = _favs();
-              });
+              setState(() => _favourites = favs);
               if (_section == 'Favourites') _refresh();
             }
+          } else if (action == 'collection') {
+            await _assignCollection(station);
+          } else if (action == 'removeCollection') {
+            _collections[_collection]?.remove(station.id);
+            await db.setValue(
+              'media.radioCollections',
+              jsonEncode(_collections),
+            );
+            if (mounted) _refresh();
+          } else if (action == 'share') {
+            final box = context.findRenderObject() as RenderBox?;
+            await SharePlus.instance.share(
+              ShareParams(
+                title: station.name,
+                text:
+                    '${station.name}\n${station.homepage.isNotEmpty ? station.homepage : station.stream}',
+                sharePositionOrigin: box == null
+                    ? null
+                    : box.localToGlobal(Offset.zero) & box.size,
+              ),
+            );
           } else {
-            await openMusicHomepage(s.homepage);
+            await openMusicHomepage(station.homepage);
           }
         }),
         itemBuilder: (_) => [
-          const PopupMenuItem(
-            value: 'Favourite',
-            child: Text('Toggle favourite'),
+          PopupMenuItem(
+            value: 'favourite',
+            child: Text(favourite ? 'Remove favourite' : 'Add favourite'),
           ),
-          if (s.homepage.isNotEmpty)
+          const PopupMenuItem(
+            value: 'collection',
+            child: Text('Add to collection'),
+          ),
+          if (_section == 'Favourites' && _collection.isNotEmpty)
             const PopupMenuItem(
-              value: 'Homepage',
+              value: 'removeCollection',
+              child: Text('Remove from collection'),
+            ),
+          const PopupMenuItem(value: 'share', child: Text('Share station')),
+          if (station.homepage.isNotEmpty)
+            const PopupMenuItem(
+              value: 'homepage',
               child: Text('Station homepage'),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _chips(List<Widget> children) => SizedBox(
+    height: 48,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      children: [
+        for (final child in children)
+          Padding(padding: const EdgeInsets.only(right: 6), child: child),
+      ],
     ),
   );
 
@@ -190,35 +513,62 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
     if (!(ref.watch(radioEnabledProvider).value ?? false)) {
       return const SizedBox.shrink();
     }
+    final orderedLanguages = [...languages]
+      ..sort(
+        (a, b) => a.isEmpty
+            ? -1
+            : b.isEmpty
+            ? 1
+            : (_pinned.contains(b) ? 1 : 0).compareTo(
+                _pinned.contains(a) ? 1 : 0,
+              ),
+      );
     return CustomScrollView(
+      controller: _scroll,
       slivers: [
         SliverToBoxAdapter(
           child: Column(
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final section in [
-                      'Live radio',
-                      'Favourites',
-                      'Recently played',
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(section),
-                          selected: _section == section,
-                          onSelected: (_) {
-                            setState(() => _section = section);
-                            _refresh();
-                          },
-                        ),
-                      ),
-                  ],
-                ),
+              RadioPlaybackStatus(
+                onPrevious: _favourites.isEmpty ? null : () => _next(-1),
+                onNext: _favourites.isEmpty ? null : () => _next(1),
               ),
-              if (_section == 'Live radio')
+              _chips([
+                for (final section in [
+                  'Live radio',
+                  'Favourites',
+                  'Recently played',
+                ])
+                  ChoiceChip(
+                    label: Text(section),
+                    selected: _section == section,
+                    onSelected: (_) {
+                      setState(() => _section = section);
+                      _refresh();
+                    },
+                  ),
+              ]),
+              if (_section == 'Favourites')
+                _chips([
+                  ChoiceChip(
+                    label: const Text('All favourites'),
+                    selected: _collection.isEmpty,
+                    onSelected: (_) {
+                      setState(() => _collection = '');
+                      _refresh();
+                    },
+                  ),
+                  for (final name in _collections.keys)
+                    ChoiceChip(
+                      label: Text(name),
+                      selected: _collection == name,
+                      onSelected: (_) {
+                        setState(() => _collection = name);
+                        _refresh();
+                      },
+                    ),
+                ]),
+              if (_section == 'Live radio') ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: TextField(
@@ -232,186 +582,229 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
                       ),
                     ),
                     onSubmitted: (_) => _refresh(),
+                    onChanged: (_) {
+                      _debounce?.cancel();
+                      _debounce = Timer(
+                        const Duration(milliseconds: 400),
+                        _refresh,
+                      );
+                    },
                   ),
                 ),
-              if (_section == 'Live radio') ...[
-                Row(
+                Wrap(
+                  spacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const SizedBox(width: 16),
                     const Text('Country'),
-                    const SizedBox(width: 12),
                     DropdownButton<String>(
                       value: _country,
                       items: [
-                        for (final c in [
-                          ('IN', 'India'),
-                          ('', 'All countries'),
-                          ('US', 'USA'),
-                          ('GB', 'UK'),
-                          ('LK', 'Sri Lanka'),
-                          ('NP', 'Nepal'),
-                        ])
-                          DropdownMenuItem(value: c.$1, child: Text(c.$2)),
+                        for (final c in countries.entries)
+                          DropdownMenuItem(value: c.key, child: Text(c.value)),
                       ],
-                      onChanged: (c) {
-                        setState(() => _country = c!);
-                        _refresh();
-                      },
-                    ),
-                    const Spacer(),
-                    const Text('Data saver'),
-                    Switch(
-                      value: _saver,
-                      onChanged: (v) async {
-                        await ref
-                            .read(databaseProvider)
-                            .setValue('media.dataSaver', '$v');
-                        if (mounted) {
-                          setState(() => _saver = v);
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _country = value);
                           _refresh();
                         }
                       },
+                    ),
+                    const Text('Data saver'),
+                    Switch(
+                      value: _saver,
+                      onChanged: (value) => radioAction(context, () async {
+                        await ref
+                            .read(databaseProvider)
+                            .setValue('media.dataSaver', '$value');
+                        if (mounted) {
+                          setState(() => _saver = value);
+                          _refresh();
+                        }
+                      }),
                     ),
                   ],
                 ),
                 if (_saver && _mobile)
                   const Text(
-                    'Mobile data: lower-bitrate stations shown first.',
+                    'Mobile data: lower-bitrate stations first in each page.',
                   ),
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      for (final language in [
-                        '',
-                        'Hindi',
-                        'Tamil',
-                        'Telugu',
-                        'Kannada',
-                        'Malayalam',
-                        'Bengali',
-                        'Marathi',
-                        'Punjabi',
-                        'Gujarati',
-                        'English',
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: FilterChip(
-                            label: Text(
-                              language.isEmpty ? 'All languages' : language,
-                            ),
-                            selected: _language == language,
-                            onSelected: (_) {
-                              setState(() => _language = language);
-                              _refresh();
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      for (final tag in [
-                        '',
-                        'bollywood',
-                        'filmi',
-                        'devotional',
-                        'bhajan',
-                        'classical',
-                        'carnatic',
-                        'hindustani',
-                        'retro',
-                        'ghazal',
-                        'sufi',
-                        'news',
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: FilterChip(
-                            label: Text(tag.isEmpty ? 'All tags' : tag),
-                            selected: _tag == tag,
-                            onSelected: (_) {
-                              setState(() => _tag = tag);
-                              _refresh();
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                _chips([
+                  for (final language in orderedLanguages)
+                    InputChip(
+                      label: Text(
+                        language.isEmpty ? 'All languages' : language,
+                      ),
+                      selected: _language == language,
+                      onPressed: () {
+                        setState(() => _language = language);
+                        _refresh();
+                      },
+                      deleteIcon: Icon(
+                        _pinned.contains(language)
+                            ? Icons.push_pin
+                            : Icons.push_pin_outlined,
+                        size: 18,
+                      ),
+                      deleteButtonTooltipMessage: _pinned.contains(language)
+                          ? 'Unpin language'
+                          : 'Pin language',
+                      onDeleted: language.isEmpty
+                          ? null
+                          : () => radioAction(context, () async {
+                              setState(() {
+                                if (!_pinned.remove(language)) {
+                                  _pinned.add(language);
+                                }
+                              });
+                              await _saveChoices();
+                            }),
+                    ),
+                ]),
+                _chips([
+                  for (final tag in tags)
+                    FilterChip(
+                      label: Text(
+                        tag.isEmpty
+                            ? 'All categories'
+                            : tag == 'filmi'
+                            ? 'Film music'
+                            : tag,
+                      ),
+                      selected: _tag == tag,
+                      onSelected: (_) {
+                        setState(() => _tag = tag);
+                        _refresh();
+                      },
+                    ),
+                ]),
               ],
+              const SectionHeader('Live now'),
+              if (_loading && _stations.isNotEmpty)
+                const LinearProgressIndicator(),
+              if (_error != null)
+                ErrorState(
+                  error: _error!,
+                  onRetry: () =>
+                      unawaited(_load(append: _stations.isNotEmpty && _more)),
+                ),
             ],
           ),
         ),
-        FutureBuilder<List<RadioStation>>(
-          future: _results,
-          builder: (_, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const SliverToBoxAdapter(
-                child: SizedBox(height: 220, child: SkeletonList()),
-              );
-            }
-            if (snapshot.hasError) {
-              return SliverToBoxAdapter(
-                child: ErrorState(
-                  error: "You're offline or radio is unavailable.",
-                  onRetry: _refresh,
-                ),
-              );
-            }
-            final stations = snapshot.data ?? [];
-            return SliverList(
-              delegate: SliverChildBuilderDelegate((_, index) {
-                if (index == 0) return const SectionHeader('Live now');
-                if (index == 1) {
-                  return FutureBuilder<List<Map<String, dynamic>>>(
-                    future: _favourites,
-                    builder: (_, favs) {
-                      if (favs.hasError) {
-                        return const ListTile(
-                          title: Text('Unable to read favourite stations'),
-                        );
+        if (_loading && _stations.isEmpty)
+          const SliverToBoxAdapter(
+            child: SizedBox(height: 220, child: SkeletonList()),
+          ),
+        if (!_loading && _error == null && _stations.isEmpty)
+          const SliverToBoxAdapter(
+            child: EmptyState(
+              icon: Icons.radio,
+              title: 'No stations found',
+              message: 'Try another language, category or country, or add favourites.',
+            ),
+          ),
+        SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (_, index) => _station(_stations[index]),
+            childCount: _stations.length,
+          ),
+        ),
+        if (_more)
+          SliverToBoxAdapter(
+            child: TextButton(
+              onPressed: _loading ? null : () => unawaited(_load(append: true)),
+              child: Text(
+                _loading ? 'Loading stations…' : 'Load more stations',
+              ),
+            ),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 80)),
+      ],
+    );
+  }
+
+  @override
+  void dispose() {
+    _epoch++;
+    _selectionEpoch++;
+    _debounce?.cancel();
+    _scroll.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+}
+
+class RadioPlaybackStatus extends ConsumerWidget {
+  const RadioPlaybackStatus({super.key, this.onPrevious, this.onNext});
+  final VoidCallback? onPrevious, onNext;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final handler = ref.watch(musicHandlerProvider);
+    if (handler == null) return const SizedBox.shrink();
+    return StreamBuilder<MediaItem?>(
+      stream: handler.mediaItem,
+      initialData: handler.mediaItem.value,
+      builder: (_, item) {
+        if (item.data?.isLive != true) return const SizedBox.shrink();
+        return StreamBuilder<PlaybackState>(
+          stream: handler.playbackState,
+          initialData: handler.playbackState.value,
+          builder: (_, state) {
+            final status = state.data!;
+            final label = handler.reconnecting
+                ? 'Reconnecting'
+                : switch (status.processingState) {
+                    AudioProcessingState.loading => 'Connecting',
+                    AudioProcessingState.buffering => 'Buffering',
+                    AudioProcessingState.error =>
+                      'Station unavailable — try again',
+                    _ => status.playing ? 'Playing' : 'Paused',
+                  };
+            return ListTile(
+              title: Text(
+                item.data!.artist ?? item.data!.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(label),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Previous favourite',
+                    onPressed: onPrevious,
+                    icon: const Icon(Icons.skip_previous),
+                  ),
+                  IconButton(
+                    tooltip: status.playing || handler.reconnecting
+                        ? 'Pause radio'
+                        : 'Play radio',
+                    onPressed: () => radioAction(context, () async {
+                      if (status.playing || handler.reconnecting) {
+                        await handler.pause();
+                      } else if (status.processingState ==
+                          AudioProcessingState.error) {
+                        await handler.reconnectRadio();
+                      } else {
+                        unawaited(handler.play());
                       }
-                      if (!favs.hasData) return const LinearProgressIndicator();
-                      final rows = favs.data!;
-                      if (rows.isEmpty) {
-                        return const ListTile(
-                          title: Text('Favourite stations appear here'),
-                        );
-                      }
-                      return SizedBox(
-                        height: 108,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: rows.length,
-                          itemBuilder: (_, i) => SizedBox(
-                            width: 260,
-                            child: LiveStationCard(station: rows[i]),
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                }
-                if (stations.isEmpty) {
-                  return const EmptyState(
-                    icon: Icons.radio,
-                    title: 'No stations found',
-                    message: 'Try another language, tag or country, or add favourites.',
-                  );
-                }
-                return _station(stations[index - 2]);
-              }, childCount: stations.isEmpty ? 3 : stations.length + 2),
+                    }),
+                    icon: Icon(
+                      status.playing || handler.reconnecting
+                          ? Icons.pause
+                          : Icons.play_arrow,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Next favourite',
+                    onPressed: onNext,
+                    icon: const Icon(Icons.skip_next),
+                  ),
+                ],
+              ),
             );
           },
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -428,146 +821,11 @@ class RadioArtwork extends ConsumerWidget {
         ? Image.network(
             url,
             headers: const {'User-Agent': musicUserAgent},
-            cacheWidth: 160,
+            cacheWidth: 96,
+            cacheHeight: 96,
+            fit: BoxFit.contain,
             errorBuilder: (_, _, _) => Icon(radio ? Icons.radio : Icons.album),
           )
         : Icon(radio ? Icons.radio : Icons.album),
   );
-}
-
-class LiveStationCard extends ConsumerStatefulWidget {
-  const LiveStationCard({super.key, required this.station});
-  final Map<String, dynamic> station;
-  @override
-  ConsumerState<LiveStationCard> createState() => _LiveStationCardState();
-}
-
-class _LiveStationCardState extends ConsumerState<LiveStationCard>
-    with WidgetsBindingObserver {
-  Timer? _timer;
-  HttpClient? _client;
-  String _title = 'LIVE';
-  bool _active = true, _probing = false;
-  RadioStation? _station;
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_probe());
-    });
-    _timer = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) => unawaited(_probe()),
-    );
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _active = state == AppLifecycleState.resumed;
-    if (!_active) _client?.close(force: true);
-  }
-
-  Future<void> _probe() async {
-    if (!_active ||
-        _probing ||
-        !mounted ||
-        ModalRoute.of(context)?.isCurrent == false) {
-      return;
-    }
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize || !box.attached) return;
-    final rect = box.localToGlobal(Offset.zero) & box.size;
-    if (!rect.overlaps(Offset.zero & MediaQuery.sizeOf(context))) return;
-    final viewport = RenderAbstractViewport.maybeOf(box) as RenderBox?;
-    if (viewport != null &&
-        !rect.overlaps(viewport.localToGlobal(Offset.zero) & viewport.size)) {
-      return;
-    }
-    _probing = true;
-    try {
-      final api = ref.read(radioServiceProvider);
-      await api.checkEnabled();
-      if (!api.allowProbe(widget.station['id'] as String)) return;
-      final station =
-          _station ?? await api.station(widget.station['id'] as String);
-      if (!mounted || !_active || station == null) return;
-      _station = station;
-      await api.checkEnabled();
-      final client = _client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 5);
-      final title = await readIcyTitle(
-        client,
-        Uri.parse(station.stream),
-      ).timeout(const Duration(seconds: 8));
-      if (mounted && title != null) setState(() => _title = title);
-    } catch (_) {
-      /* Missing ICY metadata is normal. */
-    } finally {
-      _client?.close(force: true);
-      _client = null;
-      _probing = false;
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _client?.close(force: true);
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: '${widget.station['name']}, live radio, $_title',
-    button: true,
-    child: Card(
-      child: ListTile(
-        title: Text(widget.station['name'] as String, maxLines: 1),
-        subtitle: Text(_title, maxLines: 2),
-        onTap: () => radioAction(context, () async {
-          final s =
-              _station ??
-              await ref
-                  .read(radioServiceProvider)
-                  .station(widget.station['id'] as String);
-          if (s != null && context.mounted) await playStation(context, ref, s);
-        }),
-      ),
-    ),
-  );
-}
-
-Future<String?> readIcyTitle(HttpClient client, Uri uri) async {
-  if (!isHttps(uri.toString())) return null;
-  final request = await client.getUrl(uri);
-  request.followRedirects = false;
-  request.headers.set('User-Agent', musicUserAgent);
-  request.headers.set('Icy-MetaData', '1');
-  final response = await request.close();
-  final interval = int.tryParse(response.headers.value('icy-metaint') ?? '');
-  if (response.statusCode != 200 ||
-      interval == null ||
-      interval <= 0 ||
-      interval > 256000) {
-    return null;
-  }
-  final bytes = <int>[];
-  await for (final chunk in response) {
-    bytes.addAll(chunk);
-    if (bytes.length > interval) {
-      final length = bytes[interval] * 16;
-      if (length == 0) return null;
-      if (bytes.length >= interval + 1 + length) {
-        final metadata = utf8.decode(
-          bytes.sublist(interval + 1, interval + 1 + length),
-          allowMalformed: true,
-        );
-        return RegExp("StreamTitle='(.*?)';").firstMatch(metadata)?.group(1);
-      }
-    }
-    if (bytes.length > 270000) return null;
-  }
-  return null;
 }

@@ -235,16 +235,7 @@ void main() {
       http.headers.every((h) => h['User-Agent'] == musicUserAgent),
       isTrue,
     );
-    final at = DateTime.utc(2026);
-    expect(service.allowProbe('one', now: at), isTrue);
-    expect(
-      service.allowProbe('one', now: at.add(const Duration(seconds: 29))),
-      isFalse,
-    );
-    expect(
-      service.allowProbe('one', now: at.add(const Duration(seconds: 30))),
-      isTrue,
-    );
+
   });
 
   testWidgets(

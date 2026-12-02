@@ -135,6 +135,16 @@ class RadioStation {
   final String id, name, stream, logo, homepage, country;
   final bool ok;
   final int bitrate;
+  Map<String, dynamic> toJson() => {
+    'stationuuid': id,
+    'name': name,
+    'url_resolved': stream,
+    'favicon': logo,
+    'homepage': homepage,
+    'countrycode': country,
+    'lastcheckok': ok ? 1 : 0,
+    'bitrate': bitrate,
+  };
   bool get playable => id.isNotEmpty && ok && isHttps(stream);
   MediaItem get item => MediaItem(
     id: 'radio:$id',
@@ -163,18 +173,86 @@ class RadioService {
   final RadioTransport transport;
   final Random random;
   final Future<List<String>> Function() discoverRadioNames;
-  final _lastProbe = <String, DateTime>{};
-  bool allowProbe(String id, {DateTime? now}) {
-    final at = now ?? DateTime.now();
-    if (_lastProbe[id] != null &&
-        at.difference(_lastProbe[id]!) < const Duration(seconds: 30)) {
-      return false;
+  List<String> _radioHosts = [];
+  Future<void>? _discovery;
+  final _stationCache = <String, RadioStation>{};
+  Future<void> discoverRadio() async {
+    await checkEnabled();
+    if (_radioHosts.isNotEmpty) return;
+    final pending = _discovery ??= _discoverRadio();
+    try {
+      await pending;
+    } finally {
+      if (identical(_discovery, pending)) _discovery = null;
     }
-    _lastProbe[id] = at;
-    return true;
   }
 
-  List<String> _radioHosts = [];
+  /// Public directory metadata only, bounded and stored in the device database.
+  Future<void> rememberStations(List<RadioStation> stations) async {
+    await restoreCache();
+    for (final station in stations) {
+      _stationCache.remove(station.id);
+      _stationCache[station.id] = station;
+    }
+    while (_stationCache.length > 200) {
+      _stationCache.remove(_stationCache.keys.first);
+    }
+    await db.setValue(
+      'media.radioStationCache',
+      jsonEncode(_stationCache.values.map((s) => s.toJson()).toList()),
+    );
+    await db.setValue(
+      'media.radioCacheTime',
+      DateTime.now().toUtc().toIso8601String(),
+    );
+  }
+
+  Future<void> restoreCache() async {
+    if (_stationCache.isNotEmpty) return;
+    try {
+      final saved = DateTime.tryParse(
+        await db.getValue('media.radioCacheTime') ?? '',
+      );
+      if (saved == null ||
+          DateTime.now().toUtc().difference(saved) > const Duration(hours: 6)) {
+        return;
+      }
+      for (final row in musicRows(
+        jsonDecode(await db.getValue('media.radioStationCache') ?? '[]'),
+      )) {
+        final station = RadioStation.fromJson(row);
+        if (station.playable) _stationCache[station.id] = station;
+      }
+    } catch (_) {
+      /* An invalid cache is disposable. */
+    }
+  }
+
+  Future<List<RadioStation>> savedStations(
+    List<Map<String, dynamic>> rows,
+  ) async {
+    await checkEnabled();
+    await restoreCache();
+    final result = <RadioStation>[];
+    // Limit concurrency so a large favourites collection cannot saturate the radio stream.
+    for (var start = 0; start < rows.length; start += 4) {
+      final batch = await Future.wait(
+        rows.skip(start).take(4).map((row) async {
+          try {
+            return await station(row['id'] as String);
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
+      result.addAll(batch.whereType<RadioStation>());
+    }
+    if (rows.isNotEmpty && result.isEmpty) {
+      throw const RadioException('Saved stations unavailable');
+    }
+    return result;
+  }
+
   int hiddenHttpIndia = 0;
   bool _closed = false;
   Future<void> checkEnabled() async {
@@ -194,7 +272,7 @@ class RadioService {
     String path,
     Map<String, String> query,
   ) async {
-    for (final host in [...hosts]) {
+    for (final host in [...hosts].take(3)) {
       try {
         final result = await _get(
           Uri.parse(host).replace(path: path, queryParameters: query),
@@ -213,7 +291,7 @@ class RadioService {
     );
   }
 
-  Future<void> discoverRadio() async {
+  Future<void> _discoverRadio() async {
     if (_radioHosts.isNotEmpty) return;
     List<Map<String, dynamic>> rows;
     try {
@@ -248,6 +326,8 @@ class RadioService {
     String language = '',
     String tag = '',
     String name = '',
+    int offset = 0,
+    int limit = 50,
   }) => {
     if (country.isNotEmpty) 'countrycode': country,
     if (language.isNotEmpty) 'language': language.toLowerCase(),
@@ -256,7 +336,8 @@ class RadioService {
     'hidebroken': 'true',
     'order': 'votes',
     'reverse': 'true',
-    'limit': '1000',
+    'limit': '$limit',
+    'offset': '$offset',
   };
   Future<List<RadioStation>> stations({
     String country = 'IN',
@@ -264,13 +345,40 @@ class RadioService {
     String tag = '',
     String name = '',
     bool lowBitrate = false,
+    int offset = 0,
+    int limit = 50,
+  }) async => (await stationPage(
+    country: country,
+    language: language,
+    tag: tag,
+    name: name,
+    lowBitrate: lowBitrate,
+    offset: offset,
+    limit: limit,
+  )).stations;
+
+  Future<RadioPage> stationPage({
+    String country = 'IN',
+    String language = '',
+    String tag = '',
+    String name = '',
+    bool lowBitrate = false,
+    int offset = 0,
+    int limit = 50,
   }) async {
     await checkEnabled();
     await discoverRadio();
     final json = await _fallback(
       _radioHosts,
       '/json/stations/search',
-      radioQuery(country: country, language: language, tag: tag, name: name),
+      radioQuery(
+        country: country,
+        language: language,
+        tag: tag,
+        name: name,
+        offset: offset,
+        limit: limit,
+      ),
     );
     final all = musicRows(json).map(RadioStation.fromJson).toList();
     hiddenHttpIndia = all
@@ -289,10 +397,14 @@ class RadioService {
         ),
       );
     }
-    return result;
+    await rememberStations(result);
+    return RadioPage(result, all.length == limit);
   }
 
   Future<RadioStation?> station(String id) async {
+    await checkEnabled();
+    await restoreCache();
+    if (_stationCache.containsKey(id)) return _stationCache[id];
     await discoverRadio();
     final rows = musicRows(
       await _fallback(
@@ -301,7 +413,12 @@ class RadioService {
         {},
       ),
     );
-    return rows.map(RadioStation.fromJson).where((s) => s.playable).firstOrNull;
+    final station = rows
+        .map(RadioStation.fromJson)
+        .where((s) => s.playable)
+        .firstOrNull;
+    if (station != null) await rememberStations([station]);
+    return station;
   }
 
   Future<void> click(String id) async {
@@ -313,6 +430,12 @@ class RadioService {
     _closed = true;
     transport.close();
   }
+}
+
+class RadioPage {
+  const RadioPage(this.stations, this.hasMore);
+  final List<RadioStation> stations;
+  final bool hasMore;
 }
 
 /// Device-only preferences; never sent to the service or placed in sync/outbox.
