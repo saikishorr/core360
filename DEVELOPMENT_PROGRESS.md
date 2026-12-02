@@ -1,6 +1,13 @@
 # Core360 – Development Progress
 
-Last updated: 2026-12-02. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-12-03. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+
+## Radio APK packaging (verified 2026-12-03)
+
+- Built all six APKs with `scripts/build-apks.sh` from application source commit `9405e52`: `dist/Core360-0.12.1-{full,lite}-{universal,arm64-v8a,armeabi-v7a}.apk`. These replace the same-version files and include the radio responsiveness/browsing changes. No application source changes during packaging.
+- All six signatures and package versions verified: `0.12.1`, universal code 20, ARM32 code 1020, ARM64 code 2020. Both flavors' ARM app binaries match their universal APKs. Checksums: `dist/Core360-0.12.1-SHA256SUMS.txt`. Build log: ignored `mobile/build/radio-apk-packaging.log`.
+- Source verification remains 358 Flutter tests, 301 backend tests and clean Flutter analysis, with 33 final focused radio/media tests. Physical-device playback checks remain pending. Keep the same flavor and ABI when updating an installed split APK. No remote publication.
 
 ## Radio responsiveness and browsing upgrades (2026-12-02)
 
