@@ -25,6 +25,30 @@ Json shift() => {
 };
 void main() {
   setUp(() => AppTime.init());
+  test('completed routine reminders are removed from the next plan', () {
+    final data = <EntityType, List<Json>>{
+      EntityType.calendarEvent: [{'id': 'completed', 'title': 'Meal', 'startUtc': at(12).toIso8601String(), 'endUtc': at(13).toIso8601String(), 'reminderMinutesBefore': 15}],
+    };
+    expect(planNotifications(data, const NotificationPrefs(), at(10)), hasLength(1));
+    data[EntityType.routineLog] = [{'calendarEventId': 'completed', 'status': 'done'}];
+    expect(planNotifications(data, const NotificationPrefs(), at(10)), isEmpty);
+  });
+  test('shared planning energy vectors', () {
+    expect(ShiftSyncCalc.planningEnergy(null, null, 480, 480), 3);
+    expect(ShiftSyncCalc.planningEnergy(4, 240, 480, 660), 2);
+    expect(ShiftSyncCalc.planningEnergy(1, 120, 480, 720), 1);
+    expect(ShiftSyncCalc.planningEnergy(5, 480, 480, 480), 5);
+  });
+  test('elapsed generated task is replanned; completed and locked work stays fixed', () {
+    final task = <String, dynamic>{'id': 'task', 'title': 'Study', 'status': 'todo', 'estimatedMinutes': 30, 'dueAtUtc': at(8).toIso8601String()};
+    final event = <String, dynamic>{'id': 'event', 'taskId': 'task', 'title': 'Study', 'description': 'ShiftSync plan', 'startUtc': at(7).toIso8601String(), 'endUtc': at(8).toIso8601String()};
+    final p = proposeShiftDay([], [event], [task], at(10));
+    expect(p.taskIds, contains('task'));
+    expect(p.plan.blocks.single.startUtc, at(10));
+    expect(isMovableShiftTask({...event, 'isUserEdited': true}, [task], at(10)), isFalse);
+    expect(isMovableShiftTask(event, [{...task, 'status': 'done'}], at(10)), isFalse);
+    expect(isMovableShiftTask(event, [task], at(7,30)), isFalse);
+  });
   test('task fixed on another day is not proposed today', () {
     final tomorrow = at(10).add(const Duration(days: 2));
     final proposal = proposeShiftDay(

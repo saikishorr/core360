@@ -2,6 +2,14 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [Unreleased] - 2026-12-15
+
+- Preserve completed routine/workout history during shift regeneration; include overtime and cancel completed-activity reminders.
+- Reschedule elapsed generated tasks automatically when no explicit planning-mode preference exists; preserve locks and future-day reservations. Account for recorded sleep and workload in energy eligibility.
+- Add ProjectRelay, DevMedic, ReleaseGuard and WorkLens entry points using existing DevDesk records, plus dashboard planning and actionable weekly-review enhancements.
+- Automated verification and configuration/device limits: [completion report](docs/AUTOMATION_COMPLETION_REPORT.md).
+
+
 ## [0.11.0] - 2026-11-29 - Restore live radio
 
 - Restores Radio Browser live radio independently of Audius: India-first search and language/tag/country filters, favourites, recent stations, Live now, data saver, ICY titles, notification/widget integration, device-only radio listening totals and bounded reconnects.

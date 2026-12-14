@@ -457,6 +457,13 @@ void main() {
       final s = await snapshotOf(store);
       final fitness = Capacity.forWeek(s, monday).$2.firstWhere((c) => c.commitment['kind'] == 'fitness');
       expect(fitness.actualMinutes, 36);
+      // Completed workout plans remain historical even after their template is disabled.
+      for (final slot in await store.all(EntityType.workoutScheduleSlot)) {
+        await store.save(EntityType.workoutScheduleSlot, {...slot, 'isActive': false}, runHooks: false);
+      }
+      await reconcileFitnessDays(store, [monday]);
+      expect((await store.get(EntityType.calendarEvent, moved.id))!.utc('startUtc'), moved.utc('startUtc'));
+
     });
 
     test('progression and weight feedback insights carry approval-only actions with their reasons', () async {

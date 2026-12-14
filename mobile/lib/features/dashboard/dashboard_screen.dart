@@ -1,3 +1,4 @@
+import '../shiftwork/shiftsync_panel.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -190,6 +191,7 @@ class DashboardScreen extends ConsumerWidget {
         final shift = shifts.firstOrNull;
         final onShift = shift != null && shift.utc('startUtc')!.isBefore(nowUtc);
         return _Block(w, route: '/life/calendar', action: 'Calendar', child: Column(children: [
+          ShiftSyncPanel(energy: s[EntityType.energyCheckIn], health: s[EntityType.healthRecord], sleepTarget: s[EntityType.planningProfile].firstOrNull?.integer('sleepTargetMinutes', 480) ?? 480, shifts: s[EntityType.workShift], events: s[EntityType.calendarEvent], tasks: s[EntityType.taskItem]),
           if (shift != null)
             _Line(
               icon: Icons.badge_outlined,

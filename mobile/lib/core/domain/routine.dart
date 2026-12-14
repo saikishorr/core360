@@ -68,7 +68,7 @@ abstract final class RoutinePlanner {
     for (final item in ordered) {
       final anchor = switch (item['anchor']) {
         'shiftStart' when shift != null => shift.utc('startUtc'),
-        'shiftEnd' when shift != null => shift.utc('endUtc'),
+        'shiftEnd' when shift != null => shift.utc('endUtc')?.add(Duration(minutes: shift.integer('overtimeMinutes'))),
         'dayStart' => dayStart,
         _ => null,
       };
@@ -156,16 +156,17 @@ Future<void> _reconcileOffDay(LocalStore store, DateTime date, List<Json> templa
 }
 
 Future<void> _apply(LocalStore store, List<Json> existing, List<PlannedBlock> desired, String? shiftId, DateTime date, Json? template) async {
+  final protected = (await store.all(EntityType.routineLog)).where((l) => l['status'] != 'skipped').map((l) => l['calendarEventId']).toSet();
   final wanted = desired.map((d) => d.id).toSet();
   for (final e in existing) {
-    if (e.flag('isUserEdited') || wanted.contains(e.id)) continue;
+    if (e.flag('isUserEdited') || protected.contains(e.id) || wanted.contains(e.id)) continue;
     await store.remove(EntityType.calendarEvent, e.id, runHooks: false);
   }
   final iso = AppTime.isoDate(date);
   for (final b in desired) {
     final found = await store.getWithDeleted(EntityType.calendarEvent, b.id);
     final current = found?.$1;
-    if (current != null && current.flag('isUserEdited')) continue;
+    if (protected.contains(b.id) || (current != null && current.flag('isUserEdited'))) continue;
     final record = {
       ...?current,
       'id': b.id,

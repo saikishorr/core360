@@ -1,6 +1,15 @@
 # Core360 – Development Progress
 
-Last updated: 2026-12-14. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-12-15. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+
+## Automatic planning and workspace tools (verified 2026-12-15)
+
+- ShiftSync now preserves completed/partial routine and fitness blocks, including matching completed workout sessions; overtime moves shift-end routine anchors and is included in fitness planning. Manual cab timestamps and existing locks remain authoritative. Completed activity reminders are suppressed during the existing cancellation/replan flow.
+- Automatic mode defaults on only when the device has no saved preference. Relevant local writes and app upkeep reschedule elapsed unfinished generated tasks and today's movable blocks; future-day reservations and ongoing/completed/locked work remain fixed. Matching .NET/Dart energy eligibility incorporates recorded sleep, energy and workload.
+- DevDesk now exposes ProjectRelay (context/handover), DevMedic (reviewed diagnostic text imports and solution history), ReleaseGuard (regression/security evidence), and WorkLens (reusable templates, SQL library, issues and handovers), using existing synced entities and editors. The home schedule includes ShiftSync; weekly reviews add actionable recovery/learning/project recommendations.
+- Verification: backend build and **229 unit + 84 integration tests passed**; final focused backend **8 unit + 12 integration passed**. Code generation passed, Flutter analysis reports **no issues**, full Flutter suite **379 passed**, final focused suite **53 passed**. No Android source changes, new migrations or packages; existing Lite regressions passed. No APK packaging or remote publishing.
+- Operational limits: existing routine/fitness/meal configuration and task estimates remain prerequisites. Conflicting fixed commitments require resolution; energy is an eligibility heuristic. Diagnostic reports are imported as reviewed notes, and release readiness reflects recorded evidence rather than executing scanners. Device delivery/background behavior remains unverified. Full evidence and scope: [completion report](docs/AUTOMATION_COMPLETION_REPORT.md).
 
 
 ## ShiftSync v0.13.0+21 (2026-12-14) - automated verification complete; device acceptance pending

@@ -150,6 +150,13 @@ public sealed class FitnessApiTests(ApiFactory factory)
         var after = (await Events(c)).EnumerateArray().Single(e => e.GetProperty("routineKind").GetString() == "workout" && e.GetProperty("routineDate").GetString() == "2030-12-02");
         Assert.True(after.GetProperty("startUtc").GetDateTime().ToUniversalTime() >= new DateTime(2030, 12, 2, 12, 0, 0, DateTimeKind.Utc));
         Assert.Equal(workout.GetProperty("id").GetGuid(), after.GetProperty("id").GetGuid());
+        await Create(c, "workout-sessions", new { workoutRoutineId = routine, routineName = "Full Body A", date = "2030-12-02", status = "completed", startedAtUtc = "2030-12-02T12:00:00Z", endedAtUtc = "2030-12-02T12:30:00Z", activeSeconds = 1200, estimatedKcal = 75, results = "[]" });
+        var latest = await moved.ReadDataAsync();
+        var cancelled = await c.PutJsonAsync($"/api/v1/shifts/{shiftId}", new { shiftDate = "2030-12-02", shiftType = "regular", status = "cancelled", startUtc = "2030-12-02T03:30:00Z", endUtc = "2030-12-02T11:30:00Z", version = latest.GetProperty("version").GetInt64() });
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        var kept = (await Events(c)).EnumerateArray().Single(e => e.GetProperty("id").GetGuid() == after.GetProperty("id").GetGuid());
+        Assert.Equal(after.GetProperty("startUtc").GetDateTime(), kept.GetProperty("startUtc").GetDateTime());
+
     }
 
     [Fact]

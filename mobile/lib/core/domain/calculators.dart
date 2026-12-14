@@ -336,6 +336,14 @@ abstract final class WorkoutHabitRules {
 
 /// Mirrored in DomainServices.cs. Half-open UTC intervals; fixed blocks are never moved.
 abstract final class ShiftSyncCalc {
+  /// Conservative eligibility heuristic; missing sleep is unknown, never zero.
+  static int planningEnergy(int? energy, int? sleepMinutes, int sleepTarget, int workMinutes) {
+    var level = energy ?? 3;
+    if (sleepMinutes != null && sleepMinutes < sleepTarget - 120) level--;
+    if (workMinutes > 600) level--;
+    return level.clamp(1, 5);
+  }
+
   static Json cabDefaults(Json template, DateTime date, DateTime shiftEnd) {
     DateTime? time(String key, DateTime day) {
       final value = template.strOrNull(key);

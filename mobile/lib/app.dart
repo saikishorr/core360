@@ -1,3 +1,5 @@
+import 'core/domain/shiftsync.dart';
+import 'core/entities/entity_types.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +68,7 @@ class _Core360AppState extends ConsumerState<Core360App>
           });
       ref.read(notificationServiceProvider).start();
       _upkeep();
+      _planningTimer = Timer.periodic(const Duration(minutes: 5), (_) => _upkeep());
       registerBackgroundSync();
       // Give the session/lock redirect a moment before opening the screen a widget points to.
       Future<void>.delayed(const Duration(milliseconds: 800), () {
@@ -75,6 +78,7 @@ class _Core360AppState extends ConsumerState<Core360App>
   }
 
   DateTime? _lastUpkeep;
+  Timer? _planningTimer;
 
   /// Local, offline work done when the app opens or resumes (at most every 30 minutes):
   /// keeps the coming week's routine blocks in step with shifts and templates.
@@ -90,6 +94,7 @@ class _Core360AppState extends ConsumerState<Core360App>
       () async {
         await refreshUpcomingRoutine(ref.read(localStoreProvider));
         await refreshUpcomingFitness(ref.read(localStoreProvider));
+        await autoShiftPlan(ref.read(localStoreProvider), EntityType.workShift);
         // Opt-in passive signals: read once when the app opens (no-op while every signal is off).
         await ref.read(signalsProvider.notifier).refreshAndImport();
       }().catchError((Object _) {}),
@@ -98,6 +103,7 @@ class _Core360AppState extends ConsumerState<Core360App>
 
   @override
   void dispose() {
+    _planningTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

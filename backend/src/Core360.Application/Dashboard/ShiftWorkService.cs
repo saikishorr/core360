@@ -33,14 +33,21 @@ public sealed class ShiftWorkService(IAppDbContext db, ICurrentUser currentUser,
         var events = await db.Set<CalendarEvent>().AsNoTracking().Where(e => !e.IsDeleted).ToListAsync(ct);
         var tasks = await db.Set<TaskItem>().AsNoTracking().Where(t => !t.IsDeleted && (t.Status == TaskItemStatus.Todo || t.Status == TaskItemStatus.InProgress)).ToListAsync(ct);
         var energy = await db.Set<EnergyCheckIn>().AsNoTracking().Where(e => !e.IsDeleted && e.AtUtc >= start && e.AtUtc <= now).OrderByDescending(e => e.AtUtc).Select(e => (int?)e.Level).FirstOrDefaultAsync(ct);
-        var fixedEvents = events.Where(e => !(e.Description == "ShiftSync plan" && !e.IsUserEdited && e.StartUtc > now)).ToList();
+        var yesterday = date.AddDays(-1);
+        var sleeps = await db.Set<HealthRecord>().AsNoTracking().Where(h => !h.IsDeleted && h.Metric == HealthMetric.Sleep && h.Date >= yesterday && h.Date <= date).ToListAsync(ct);
+        var latestDate = sleeps.OrderByDescending(h => h.Date).FirstOrDefault()?.Date;
+        int? sleep = sleeps.Count == 0 ? null : sleeps.Where(h => h.Date == latestDate).Sum(h => (int)h.Value);
+        var target = await db.Set<PlanningProfile>().AsNoTracking().Select(p => (int?)p.SleepTargetMinutes).FirstOrDefaultAsync(ct) ?? 480;
+        var work = shifts.Where(s => RoutinePlanner.IsActiveShift(s) && s.ShiftDate == date).Sum(s => ShiftCalculator.WorkedMinutes(s));
+        energy = ShiftSyncCalculator.PlanningEnergy(energy, sleep, target, work);
+        var fixedEvents = events.Where(e => !(e.Description == "ShiftSync plan" && !e.IsUserEdited && (e.StartUtc > now && e.StartUtc < end || e.EndUtc < now) && tasks.Any(t => t.Id == e.TaskId))).ToList();
         var blocks = shifts.SelectMany(s => ShiftSyncCalculator.Protected(s).Select(b => b with { Id = $"{s.Id}:{b.Id}" }))
             .Concat(fixedEvents.Where(e => !(e.LinkedEntityType == nameof(WorkShift) && !e.IsUserEdited && new[] { "preparation", "outbound", "return" }.Any(k => e.Id == DeterministicId.Create($"core360:cab:{e.LinkedEntityId}:{k}")))).Select(e => new ScheduleBlock(e.Id.ToString(), e.Title, e.StartUtc, e.EndUtc)))
             .Concat(tasks.Where(t => t.StartAtUtc != null && t.EstimatedMinutes > 0).Select(t => new ScheduleBlock(t.Id.ToString(), t.Title, t.StartAtUtc!.Value, t.StartAtUtc.Value.AddMinutes(t.EstimatedMinutes!.Value))))
             .Where(b => b.StartUtc < end && b.EndUtc > start);
         var planned = fixedEvents.Where(e => e.TaskId != null).Select(e => e.TaskId).ToHashSet();
         var requests = tasks.Where(t => t.StartAtUtc == null && t.EstimatedMinutes > 0 && !planned.Contains(t.Id))
-            .Select(t => new ScheduleRequest(t.Id.ToString(), t.Title, t.EstimatedMinutes!.Value, (int)t.Priority, t.DueAtUtc, (t.Kind == TaskKind.Study || t.ProjectId != null) && t.EstimatedMinutes > 60 ? 3 : 1));
+            .Select(t => new ScheduleRequest(t.Id.ToString(), t.Title, t.EstimatedMinutes!.Value, (int)t.Priority, t.DueAtUtc > now ? t.DueAtUtc : null, (t.Kind == TaskKind.Study || t.ProjectId != null) && t.EstimatedMinutes > 60 ? 3 : 1));
         var plan = ShiftSyncCalculator.Plan(now, end, blocks, requests, energy: energy);
         return plan with { Conflicts = plan.Conflicts.Concat(shifts.Where(s => s.StartUtc < end && s.EndUtc > start).SelectMany(ShiftSyncCalculator.CabConflicts)).ToList() };
     }

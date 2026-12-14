@@ -37,12 +37,12 @@ class ShiftSyncPanel extends ConsumerStatefulWidget {
 class _ShiftSyncPanelState extends ConsumerState<ShiftSyncPanel> {
   Timer? _ticker;
   bool _busy = false;
-  String _mode = 'approval';
+  String _mode = 'automatic';
   @override
   void initState() {
     super.initState();
     ref.read(databaseProvider).getValue('shiftsync.mode').then((v) {
-      if (mounted) setState(() => _mode = v ?? 'approval');
+      if (mounted) setState(() => _mode = v ?? 'automatic');
     });
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
@@ -84,15 +84,9 @@ class _ShiftSyncPanelState extends ConsumerState<ShiftSyncPanel> {
             .toList()
           ..sort((a, b) => b.str('atUtc').compareTo(a.str('atUtc')));
     final level = checkins.firstOrNull?.integer('level');
-    final sleeps = widget.health
-        .where(
-          (h) =>
-              h['metric'] == 'sleep' && h.str('date') == AppTime.isoDate(today),
-        )
-        .toList();
-    final slept = sleeps.isEmpty
-        ? null
-        : sleeps.fold<int>(0, (sum, h) => sum + h.dbl('value').round());
+    final sleeps = widget.health.where((h) => h['metric'] == 'sleep' && h.date('date') != null && !h.date('date')!.isAfter(today) && !h.date('date')!.isBefore(today.subtract(const Duration(days: 1)))).toList()..sort((a,b) => b.str('date').compareTo(a.str('date')));
+    final latestDate = sleeps.firstOrNull?['date'];
+    final slept = sleeps.isEmpty ? null : sleeps.where((h) => h['date'] == latestDate).fold<int>(0, (sum,h) => sum + h.integer('value'));
     final work = widget.shifts
         .where((s) => s.str('shiftDate') == AppTime.isoDate(today))
         .fold<int>(0, (sum, s) => sum + ShiftCalc.workedMinutes(s));
@@ -101,7 +95,12 @@ class _ShiftSyncPanelState extends ConsumerState<ShiftSyncPanel> {
       widget.events,
       widget.tasks,
       now,
-      energy: level,
+      energy: ShiftSyncCalc.planningEnergy(
+        level,
+        slept,
+        widget.sleepTarget,
+        work,
+      ),
     );
     final plan = proposal.plan;
     final hasSleep = proposal.hasSleep;

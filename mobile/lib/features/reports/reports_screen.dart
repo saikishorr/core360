@@ -133,11 +133,14 @@ final class PersonalReview {
   double get savingsRate => income == 0 ? 0 : (income - expense) / income;
 
   List<String> attentionAreas() => [
-        if (tasksOverdue > 0) '$tasksOverdue overdue task(s)',
+        if (tasksOverdue > 0) '$tasksOverdue overdue task(s): review estimates and let ShiftSync allocate the next available slots.',
         if (habitConsistency < 0.5 && habitConsistency > 0) 'Habit consistency below 50%',
         if (income > 0 && savingsRate < 0.1) 'Savings rate below 10%',
         if (expense > income && income > 0) 'Spending exceeded income',
         if (applicationsSent > 0 && interviewsReached == 0) 'Applications are not converting to interviews – revisit your resume',
+        if (overtimeMinutes > 120) 'Overtime exceeded two hours: protect recovery sleep and reduce optional commitments next week.',
+        if (learningMinutes == 0) 'No learning recorded: reserve one short study block in an available high-energy period.',
+        if (projectTasksDone == 0 && pendingResponsibilities.isNotEmpty) 'Review project blockers and choose one deliverable for the coming week.',
         ...?invest?.attention(),
         ...?fitness?.attention(),
       ];

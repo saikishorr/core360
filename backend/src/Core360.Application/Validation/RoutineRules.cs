@@ -127,6 +127,9 @@ public sealed class RoutineShiftHook : IEntityWriteHook<WorkShift>
         var templates = await ctx.Db.Set<RoutineTemplate>().AsNoTracking().Where(t => !t.IsDeleted).ToListAsync(ct);
         var existing = await ctx.Db.Set<CalendarEvent>().IgnoreQueryFilters()
             .Where(e => e.UserId == ctx.UserId && e.RoutineShiftId == shift.Id).ToListAsync(ct);
+        var protectedIds = (await ctx.Db.Set<RoutineLog>().AsNoTracking()
+            .Where(l => !l.IsDeleted && l.CalendarEventId != null && l.Status != RoutineLogStatus.Skipped)
+            .Select(l => l.CalendarEventId!.Value).ToListAsync(ct)).ToHashSet();
         var fitnessDates = new[] { shift.ShiftDate, previous?.ShiftDate ?? shift.ShiftDate }.Distinct().ToList();
         if (templates.Count == 0 && existing.Count == 0)
         {
@@ -141,7 +144,7 @@ public sealed class RoutineShiftHook : IEntityWriteHook<WorkShift>
 
         var template = RoutinePlanner.IsActiveShift(shift) ? RoutinePlanner.Resolve(templates, shift) : null;
         var desired = template is null ? [] : RoutinePlanner.Generate(template, items, shift, shift.ShiftDate, zone);
-        Apply(existing, desired, shift.Id, shift.ShiftDate, template, ctx);
+        Apply(existing, desired, shift.Id, shift.ShiftDate, template, ctx, protectedIds);
 
         // Off days: a date with no active shift gets the off-day routine; a date that gains a shift loses it.
         var offTemplate = RoutinePlanner.Resolve(templates, null);
@@ -152,17 +155,17 @@ public sealed class RoutineShiftHook : IEntityWriteHook<WorkShift>
             var existingOff = await ctx.Db.Set<CalendarEvent>().IgnoreQueryFilters()
                 .Where(e => e.UserId == ctx.UserId && e.RoutineShiftId == null && e.RoutineItemId != null && e.LinkedEntityType == null && e.RoutineDate == date).ToListAsync(ct);
             var desiredOff = hasShift || offTemplate is null ? [] : RoutinePlanner.Generate(offTemplate, items, null, date, zone);
-            Apply(existingOff, desiredOff, null, date, offTemplate, ctx);
+            Apply(existingOff, desiredOff, null, date, offTemplate, ctx, protectedIds);
         }
 
         // Workouts and meals are anchored to the (new) sleep blocks and the shift, so they are planned last.
         await FitnessPlanSync.ReplanAsync(ctx, fitnessDates, shift, ct);
     }
 
-    private static void Apply(List<CalendarEvent> existing, IReadOnlyList<PlannedBlock> desired, Guid? shiftId, DateOnly date, RoutineTemplate? template, WriteContext ctx)
+    private static void Apply(List<CalendarEvent> existing, IReadOnlyList<PlannedBlock> desired, Guid? shiftId, DateOnly date, RoutineTemplate? template, WriteContext ctx, HashSet<Guid> protectedIds)
     {
         var wanted = desired.Select(d => d.Id).ToHashSet();
-        foreach (var e in existing.Where(e => !e.IsDeleted && !e.IsUserEdited && !wanted.Contains(e.Id)))
+        foreach (var e in existing.Where(e => !e.IsDeleted && !e.IsUserEdited && !protectedIds.Contains(e.Id) && !wanted.Contains(e.Id)))
         {
             e.IsDeleted = true;
             e.DeletedAtUtc = ctx.NowUtc;
@@ -180,7 +183,7 @@ public sealed class RoutineShiftHook : IEntityWriteHook<WorkShift>
                 continue;
             }
 
-            if (e.IsUserEdited)
+            if (e.IsUserEdited || protectedIds.Contains(e.Id))
             {
                 continue;
             }

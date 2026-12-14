@@ -69,9 +69,7 @@ Future<void> applyShiftPlan(
       for (final e in events)
         if (e.utc('startUtc') != null &&
             e.utc('endUtc') != null &&
-            !(e['description'] == 'ShiftSync plan' &&
-                !e.flag('isUserEdited') &&
-                e.utc('startUtc')!.isAfter(now)))
+            !isMovableShiftTask(e, tasks, now))
           ScheduleBlock(
             e.id,
             e.str('title'),
@@ -87,6 +85,7 @@ Future<void> applyShiftPlan(
           task.integer('estimatedMinutes') !=
               b.endUtc.difference(b.startUtc).inMinutes ||
           (task.utc('dueAtUtc') != null &&
+              task.utc('dueAtUtc')!.isAfter(now) &&
               b.endUtc.isAfter(task.utc('dueAtUtc')!)) ||
           fixed.any(
             (f) => ShiftSyncCalc.overlaps(
@@ -104,12 +103,7 @@ Future<void> applyShiftPlan(
         .map((b) => DeterministicId.create('core360:shiftplan:$day:${b.id}'))
         .toSet();
     for (final e in events) {
-      if (e['description'] == 'ShiftSync plan' &&
-          !e.flag('isUserEdited') &&
-          e.utc('startUtc') != null &&
-          e.utc('startUtc')!.isAfter(now) &&
-          AppTime.isoDate(AppTime.local(e.utc('startUtc')!)) == day &&
-          !desired.contains(e.id)) {
+      if (isMovableShiftTask(e, tasks, now) && !desired.contains(e.id)) {
         await store.remove(EntityType.calendarEvent, e.id, runHooks: false);
         changes.add({'id': e.id, 'before': e, 'after': null});
       }
@@ -212,6 +206,22 @@ Future<bool> undoShiftPlan(LocalStore store) async =>
       return true;
     });
 
+/// Only unfinished generated task blocks may move; an in-progress interval stays fixed.
+bool isMovableShiftTask(Json event, List<Json> tasks, DateTime now) {
+  final task = tasks.where((t) => t.id == event['taskId']).firstOrNull;
+  return event['description'] == 'ShiftSync plan' &&
+      !event.flag('isUserEdited') &&
+      task != null &&
+      const {'todo', 'inProgress'}.contains(task['status']) &&
+      ((event.utc('startUtc') != null &&
+              event.utc('startUtc')!.isAfter(now) &&
+              AppTime.sameDay(
+                AppTime.local(event.utc('startUtc')!),
+                AppTime.local(now),
+              )) ||
+          (event.utc('endUtc')?.isBefore(now) ?? false));
+}
+
 final class ShiftDayProposal {
   const ShiftDayProposal(this.plan, this.taskIds, this.hasSleep);
   final ScheduleResult plan;
@@ -229,11 +239,9 @@ ShiftDayProposal proposeShiftDay(
   final day = AppTime.local(now);
   final start = AppTime.startOfDayUtc(day);
   final end = AppTime.startOfDayUtc(DateTime(day.year, day.month, day.day + 1));
-  bool movable(Json e) =>
-      e['description'] == 'ShiftSync plan' &&
-      !e.flag('isUserEdited') &&
-      (e.utc('startUtc')?.isAfter(now) ?? false);
-  final fixedEvents = events.where((e) => !movable(e)).toList();
+  final fixedEvents = events
+      .where((e) => !isMovableShiftTask(e, tasks, now))
+      .toList();
   final blocks = <ScheduleBlock>[
     for (final s in shifts)
       ...ShiftSyncCalc.protected(s).map(
@@ -287,7 +295,9 @@ ShiftDayProposal proposeShiftDay(
           const {'none': 0, 'low': 1, 'medium': 2, 'high': 3, 'urgent': 4}[t
                   .str('priority')] ??
               0,
-          deadlineUtc: t.utc('dueAtUtc'),
+          deadlineUtc: (t.utc('dueAtUtc')?.isAfter(now) ?? false)
+              ? t.utc('dueAtUtc')
+              : null,
           minEnergy:
               (t['kind'] == 'study' || t['projectId'] != null) &&
                   t.integer('estimatedMinutes') > 60
@@ -324,10 +334,14 @@ Future<void> autoShiftPlan(LocalStore store, EntityType type) async {
     EntityType.calendarEvent,
     EntityType.taskItem,
     EntityType.energyCheckIn,
+    EntityType.healthRecord,
+    EntityType.planningProfile,
   }.contains(type)) {
     return;
   }
-  if (await store.db.getValue('shiftsync.mode') != 'automatic') return;
+  if ((await store.db.getValue('shiftsync.mode') ?? 'automatic') != 'automatic') {
+    return;
+  }
   final now = AppTime.nowUtc();
   final energy =
       (await store.all(EntityType.energyCheckIn))
@@ -342,12 +356,50 @@ Future<void> autoShiftPlan(LocalStore store, EntityType type) async {
           )
           .toList()
         ..sort((a, b) => b.str('atUtc').compareTo(a.str('atUtc')));
+  final shifts = await store.all(EntityType.workShift);
+  final sleeps =
+      (await store.all(EntityType.healthRecord))
+          .where(
+            (h) =>
+                h['metric'] == 'sleep' &&
+                h.date('date') != null &&
+                !h.date('date')!.isAfter(AppTime.today()) &&
+                !h
+                    .date('date')!
+                    .isBefore(
+                      AppTime.today().subtract(const Duration(days: 1)),
+                    ),
+          )
+          .toList()
+        ..sort((a, b) => b.str('date').compareTo(a.str('date')));
+  final latestDate = sleeps.firstOrNull?['date'];
+  final sleep = sleeps.isEmpty
+      ? null
+      : sleeps
+            .where((h) => h['date'] == latestDate)
+            .fold<int>(0, (n, h) => n + h.integer('value'));
+  final work = shifts
+      .where(
+        (s) =>
+            RoutinePlanner.isActiveShift(s) &&
+            s['shiftDate'] == AppTime.isoDate(AppTime.today()),
+      )
+      .fold<int>(0, (n, s) => n + ShiftCalc.workedMinutes(s));
+  final target =
+      (await store.all(EntityType.planningProfile)).firstOrNull
+          ?.integer('sleepTargetMinutes', 480) ??
+      480;
   final proposal = proposeShiftDay(
-    await store.all(EntityType.workShift),
+    shifts,
     await store.all(EntityType.calendarEvent),
     await store.all(EntityType.taskItem),
     now,
-    energy: energy.firstOrNull?.integer('level'),
+    energy: ShiftSyncCalc.planningEnergy(
+      energy.firstOrNull?.integer('level'),
+      sleep,
+      target,
+      work,
+    ),
   );
   if (!proposal.hasSleep || proposal.plan.conflicts.isNotEmpty) return;
   try {
@@ -373,7 +425,8 @@ Future<void> markShiftTaskMissed(LocalStore store, String eventId) async {
       return;
     }
     final task = await store.get(EntityType.taskItem, e['taskId'] as String);
-    if (task == null || !const {'todo', 'inProgress'}.contains(task['status'])) {
+    if (task == null ||
+        !const {'todo', 'inProgress'}.contains(task['status'])) {
       return;
     }
     final start = e.utc('startUtc'), end = e.utc('endUtc');

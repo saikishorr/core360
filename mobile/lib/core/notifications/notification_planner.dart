@@ -141,6 +141,7 @@ final class PlannedNotification {
 
 /// Every entity type [planNotifications] reads – the notification service loads exactly these (checked by a test against this file).
 const plannerInputTypes = [
+  EntityType.routineLog, EntityType.workoutSession,
   EntityType.taskItem, EntityType.reminder, EntityType.calendarEvent, EntityType.workShift, EntityType.interview, EntityType.jobApplication,
   EntityType.subscription, EntityType.loan, EntityType.certification, EntityType.goal, EntityType.habit, EntityType.dayCloseOut,
   EntityType.planningProfile, EntityType.energyCheckIn, EntityType.healthRecord, EntityType.deployment, EntityType.infraAsset, EntityType.backupSchedule,
@@ -235,7 +236,12 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
     if (r.flag('isCompleted')) continue;
     add('reminder-${r.id}', r.str('title'), r.str('notes', 'Reminder'), r.utc('snoozedUntilUtc') ?? r.utc('remindAtUtc'), NotifyCategory.parse(r['category'] as String?));
   }
+  final completedWorkouts = (data[EntityType.workoutSession] ?? const <Json>[]).where((w) => w['status'] == 'completed').toList();
+  final completedBlocks = (data[EntityType.routineLog] ?? const <Json>[]).where((l) => l['status'] == 'done').map((l) => l['calendarEventId']).toSet();
+  final completedTasks = (data[EntityType.taskItem] ?? const <Json>[]).where((t) => const {'done', 'archived'}.contains(t['status'])).map((t) => t.id).toSet();
   for (final e in data[EntityType.calendarEvent] ?? const <Json>[]) {
+    if (e['linkedEntityType'] == 'WorkoutRoutine' && completedWorkouts.any((w) => w['workoutRoutineId'] == e['linkedEntityId'] && w['date'] == e['routineDate'])) continue;
+    if (completedBlocks.contains(e.id) || (e['taskId'] != null && completedTasks.contains(e['taskId']))) continue;
     final start = e.utc('startUtc');
     final lead = e.intOrNull('reminderMinutesBefore');
     if (start == null || lead == null) continue;

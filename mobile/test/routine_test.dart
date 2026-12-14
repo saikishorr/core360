@@ -155,6 +155,19 @@ void main() {
       expect(after.where((b) => b['routineDate'] == '2026-04-01' && b['routineKind'] == 'workout'), hasLength(1));
     });
 
+    test('completed blocks survive shift move and cancellation; overtime shifts pending blocks', () async {
+      final shift = await store.save(EntityType.workShift, nightShift(DateTime(2026, 5, 1)));
+      final before = await blocks();
+      final meal = before.firstWhere((b) => b['routineKind'] == 'meal');
+      final sleep = before.firstWhere((b) => b['routineKind'] == 'sleep');
+      await store.save(EntityType.routineLog, {'calendarEventId': meal.id, 'status': 'done', 'date': '2026-05-01'});
+      await store.save(EntityType.workShift, {...shift, 'overtimeMinutes': 90});
+      expect((await store.get(EntityType.calendarEvent, sleep.id))!.utc('startUtc'), sleep.utc('startUtc')!.add(const Duration(minutes: 90)));
+      await store.save(EntityType.workShift, {...shift, 'status': 'cancelled'});
+      expect((await store.get(EntityType.calendarEvent, meal.id))!.utc('startUtc'), meal.utc('startUtc'));
+      expect(await store.get(EntityType.calendarEvent, sleep.id), isNull);
+    });
+
     test('bulk-scheduled shifts each get their own blocks', () async {
       for (var d = 1; d <= 3; d++) {
         await store.save(EntityType.workShift, nightShift(DateTime(2026, 5, d), id: 'shift-$d'));

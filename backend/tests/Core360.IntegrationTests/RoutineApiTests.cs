@@ -32,6 +32,29 @@ public sealed class RoutineApiTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Completed_blocks_survive_cancellation_and_overtime_moves_pending_sleep()
+    {
+        var (c, _) = await factory.RegisterAsync();
+        await SetupRoutineAsync(c);
+        var shift = await Post(c, "/api/v1/shifts", new { shiftDate = "2026-05-01", shiftType = "night", status = "scheduled", startUtc = "2026-05-01T15:30:00Z", endUtc = "2026-05-01T23:30:00Z" });
+        var blocks = await Blocks(c);
+        var meal = blocks.Single(b => b.GetProperty("title").GetString() == "Dinner");
+        var sleep = blocks.Single(b => b.GetProperty("title").GetString() == "Sleep");
+        await Post(c, "/api/v1/routine-logs", new { date = "2026-05-01", calendarEventId = meal.GetProperty("id").GetGuid(), title = "Dinner", kind = "meal", status = "done", plannedMinutes = 30, actualMinutes = 30 });
+        var edit = JsonSerializer.Deserialize<Dictionary<string, object?>>(shift.GetRawText())!;
+        edit["overtimeMinutes"] = 90;
+        var response = await c.PutJsonAsync($"/api/v1/shifts/{shift.GetProperty("id").GetGuid()}", edit);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = await response.ReadDataAsync();
+        Assert.Equal(sleep.GetProperty("startUtc").GetDateTime().AddMinutes(90), (await Blocks(c)).Single(b => b.GetProperty("title").GetString() == "Sleep").GetProperty("startUtc").GetDateTime());
+        edit = JsonSerializer.Deserialize<Dictionary<string, object?>>(updated.GetRawText())!;
+        edit["status"] = "cancelled";
+        Assert.Equal(HttpStatusCode.OK, (await c.PutJsonAsync($"/api/v1/shifts/{shift.GetProperty("id").GetGuid()}", edit)).StatusCode);
+        Assert.Contains(await Blocks(c), b => b.GetProperty("id").GetGuid() == meal.GetProperty("id").GetGuid());
+        Assert.DoesNotContain(await Blocks(c), b => b.GetProperty("id").GetGuid() == sleep.GetProperty("id").GetGuid());
+    }
+
+    [Fact]
     public async Task Overnight_shift_generates_blocks_and_moving_it_moves_only_unedited_blocks()
     {
         var (c, _) = await factory.RegisterAsync();

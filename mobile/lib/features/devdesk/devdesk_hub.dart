@@ -1,3 +1,4 @@
+import 'workspace_tools.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -39,6 +40,7 @@ import 'snippet_screens.dart';
 
 final devDeskRoutes = <RouteBase>[
   GoRoute(path: '/dev/customize', builder: (_, _) => const DevDeskCustomizeScreen()),
+  ...workspaceToolRoutes,
   ...projectWorkspaceRoutes,
   ...bugRoutes,
   ...releaseRoutes,
@@ -173,6 +175,7 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 96), children: [
               const ModuleHeader(module: AppModule.dev, title: 'Developer workspace', subtitle: 'Projects, tasks, bugs, snippets and technical notes'),
               const SizedBox(height: Spacing.md),
+              Wrap(spacing: 8, children: [for (final tool in workspaceTools) ActionChip(label: Text(tool), onPressed: () => context.push('/dev/tools/$tool'))]),
               if (projects.isNotEmpty) _projectFilter(projects),
               if (projects.isEmpty)
                 Padding(

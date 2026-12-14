@@ -68,7 +68,7 @@ public static class RoutinePlanner
             var anchor = item.Anchor switch
             {
                 RoutineAnchor.ShiftStart when shift is not null => shift.StartUtc,
-                RoutineAnchor.ShiftEnd when shift is not null => shift.EndUtc,
+                RoutineAnchor.ShiftEnd when shift is not null => shift.EndUtc.AddMinutes(shift.OvertimeMinutes),
                 RoutineAnchor.DayStart => dayStart,
                 _ => (DateTime?)null, // shift-anchored item in an off-day template: nothing to anchor to
             };

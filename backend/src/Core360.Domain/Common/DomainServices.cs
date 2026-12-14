@@ -258,6 +258,14 @@ public static class WorkoutHabitRules
 /// <summary>Deterministic ShiftSync maths, mirrored in mobile calculators.dart. All intervals are half-open UTC.</summary>
 public static class ShiftSyncCalculator
 {
+    public static int PlanningEnergy(int? energy, int? sleepMinutes, int sleepTarget, int workMinutes)
+    {
+        var level = energy ?? 3;
+        if (sleepMinutes is { } sleep && sleep < sleepTarget - 120) level--;
+        if (workMinutes > 600) level--;
+        return Math.Clamp(level, 1, 5);
+    }
+
     public static (DateTime? PickupUtc, DateTime? ReturnUtc) CabTimes(ShiftTemplate template, DateOnly date, DateTime shiftEnd, TimeZoneInfo zone)
     {
         DateTime? pickup = template.CabPickupTime is { } p ? TimeZoneHelper.LocalToUtc(date, p, zone) : null;

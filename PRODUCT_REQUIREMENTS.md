@@ -814,3 +814,10 @@ it is not medical advice. Scheduling/history settings are device-local; backend 
 proposal endpoint and equivalent cab generation/calculations. See SHIFTSYNC_SPEC.md for the full acceptance
 scope and SHIFTSYNC_FINAL_REPORT.md for verified coverage, limitations and production-readiness evidence.
 Android reminders remain subject to permission, battery and inexact-alarm restrictions.
+
+
+## 22. Automatic planning and workspace tools (2026-12-14)
+
+ShiftSync regeneration must retain recorded completed/partial routine activities and completed/partial workout sessions as well as user locks. End-anchored routines and fitness planning include overtime. Device automatic task planning is the default only for unset preferences; explicit manual/approval settings persist. Elapsed unfinished generated tasks can be rescheduled without changing their original due dates, while future-day reservations stay fixed. Eligibility incorporates recorded sleep, energy and workload using equivalent server/device rules.
+
+ProjectRelay, DevMedic, ReleaseGuard and WorkLens compose existing projects, notes, tasks, issues, releases and the knowledge base. They provide current handover text, reviewed diagnostic text import/history, regression/security evidence tracking, reusable work templates and shift handovers. No duplicate business entities or independent synchronization mechanism. Dashboard and weekly reviews expose the existing planning data and actionable follow-up recommendations. See `docs/AUTOMATION_COMPLETION_REPORT.md` for acceptance evidence and operational limits.

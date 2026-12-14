@@ -341,15 +341,24 @@ public static class FitnessPlanSync
         var sleep = (await ctx.Db.Set<CalendarEvent>().Where(e => e.RoutineKind == RoutineItemKind.Sleep && e.StartUtc < windowEnd && e.EndUtc > windowStart).ToListAsync(ct))
             .Concat(ctx.SideEffects.OfType<CalendarEvent>().Where(e => e.RoutineKind == RoutineItemKind.Sleep))
             .Where(e => !e.IsDeleted).DistinctBy(e => e.Id).Select(e => new TimeSpanUtc(e.StartUtc, e.EndUtc)).ToList();
-        var shiftSpans = shifts.Where(RoutinePlanner.IsActiveShift).Select(s => new TimeSpanUtc(s.StartUtc, s.EndUtc)).ToList();
+        var shiftSpans = shifts.Where(RoutinePlanner.IsActiveShift).Select(s => new TimeSpanUtc(s.StartUtc, s.EndUtc.AddMinutes(s.OvertimeMinutes))).ToList();
 
+        var protectedIds = (await ctx.Db.Set<RoutineLog>().AsNoTracking()
+            .Where(l => !l.IsDeleted && l.CalendarEventId != null && l.Status != RoutineLogStatus.Skipped)
+            .Select(l => l.CalendarEventId!.Value).ToListAsync(ct)).ToHashSet();
+        var completedSessions = await ctx.Db.Set<WorkoutSession>().AsNoTracking()
+            .Where(w => !w.IsDeleted && dates.Contains(w.Date) && w.Status != WorkoutSessionStatus.Abandoned).ToListAsync(ct);
+        foreach (var e in existing.Where(e => e.LinkedEntityType == nameof(WorkoutRoutine)))
+        {
+            if (completedSessions.Any(w => w.Date == e.RoutineDate && w.WorkoutRoutineId == e.LinkedEntityId)) protectedIds.Add(e.Id);
+        }
         foreach (var date in dates)
         {
             var dayRow = days.FirstOrDefault(d => d.DayOfWeek == DietRules.WeekdayOf(date));
             var meals = dayRow is null ? [] : mealSlots.Where(s => s.MealPlanDayId == dayRow.Id)
                 .Select(s => new PlannedMealSlot(s.Id, s.Name, s.Anchor, s.OffsetMinutes, s.DurationMinutes, s.ReminderEnabled, s.SortOrder)).ToList();
             var desired = FitnessPlanner.PlanDay(date, workouts, meals, shiftSpans, sleep, zone);
-            Apply(existing.Where(e => e.RoutineDate == date).ToList(), desired, date, ctx);
+            Apply(existing.Where(e => e.RoutineDate == date).ToList(), desired, date, ctx, protectedIds);
         }
     }
 
@@ -394,10 +403,10 @@ public static class FitnessPlanSync
             })
             .ToList();
 
-    private static void Apply(List<CalendarEvent> existing, IReadOnlyList<FitnessBlock> desired, DateOnly date, WriteContext ctx)
+    private static void Apply(List<CalendarEvent> existing, IReadOnlyList<FitnessBlock> desired, DateOnly date, WriteContext ctx, HashSet<Guid> protectedIds)
     {
         var wanted = desired.Select(d => d.Id).ToHashSet();
-        foreach (var e in existing.Where(e => !e.IsDeleted && !e.IsUserEdited && !wanted.Contains(e.Id)))
+        foreach (var e in existing.Where(e => !e.IsDeleted && !e.IsUserEdited && !protectedIds.Contains(e.Id) && !wanted.Contains(e.Id)))
         {
             e.IsDeleted = true;
             e.DeletedAtUtc = ctx.NowUtc;
@@ -415,7 +424,7 @@ public static class FitnessPlanSync
                 continue;
             }
 
-            if (e.IsUserEdited)
+            if (e.IsUserEdited || protectedIds.Contains(e.Id))
             {
                 continue;
             }

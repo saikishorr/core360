@@ -194,7 +194,7 @@ Future<void> reconcileFitnessDays(LocalStore store, Iterable<DateTime> dates) as
   ];
   final shiftSpans = <TimeSpanUtc>[
     for (final s in shifts)
-      if (RoutinePlanner.isActiveShift(s) && s.utc('startUtc') != null && s.utc('endUtc') != null) (s.utc('startUtc')!, s.utc('endUtc')!),
+      if (RoutinePlanner.isActiveShift(s) && s.utc('startUtc') != null && s.utc('endUtc') != null) (s.utc('startUtc')!, s.utc('endUtc')!.add(Duration(minutes: s.integer('overtimeMinutes')))),
   ];
 
   for (final iso in isoDates) {
@@ -216,15 +216,20 @@ Future<void> refreshUpcomingFitness(LocalStore store, {int days = 7, DateTime? t
 }
 
 Future<void> _applyFitness(LocalStore store, List<Json> existing, List<FitnessBlock> desired, String iso) async {
+  final protected = (await store.all(EntityType.routineLog)).where((l) => l['status'] != 'skipped').map((l) => l['calendarEventId']).toSet();
+  final sessions = (await store.all(EntityType.workoutSession)).where((w) => w['date'] == iso && const {'completed', 'partial'}.contains(w['status'])).toList();
+  for (final e in existing) {
+    if (e['linkedEntityType'] == 'WorkoutRoutine' && sessions.any((w) => w['workoutRoutineId'] == e['linkedEntityId'])) protected.add(e.id);
+  }
   final wanted = desired.map((d) => d.id).toSet();
   for (final e in existing) {
-    if (e.flag('isUserEdited') || wanted.contains(e.id)) continue;
+    if (e.flag('isUserEdited') || protected.contains(e.id) || wanted.contains(e.id)) continue;
     await store.remove(EntityType.calendarEvent, e.id, runHooks: false);
   }
   for (final b in desired) {
     final found = await store.getWithDeleted(EntityType.calendarEvent, b.id);
     final current = found?.$1;
-    if (current != null && current.flag('isUserEdited')) continue;
+    if (protected.contains(b.id) || (current != null && current.flag('isUserEdited'))) continue;
     final unchanged =
         current != null &&
         found!.$2 == false &&
