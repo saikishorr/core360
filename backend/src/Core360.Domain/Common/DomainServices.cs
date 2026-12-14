@@ -253,3 +253,79 @@ public static class WorkoutHabitRules
         !habit.IsDeleted && !habit.IsArchived && habit.AutoCompleteSource == HabitAutoCompleteSource.Workout
         && day >= habit.StartDate && HabitCalculator.IsScheduled(habit, day) && minutes >= habit.AutoCompleteMinMinutes;
 }
+
+
+/// <summary>Deterministic ShiftSync maths, mirrored in mobile calculators.dart. All intervals are half-open UTC.</summary>
+public static class ShiftSyncCalculator
+{
+    public static (DateTime? PickupUtc, DateTime? ReturnUtc) CabTimes(ShiftTemplate template, DateOnly date, DateTime shiftEnd, TimeZoneInfo zone)
+    {
+        DateTime? pickup = template.CabPickupTime is { } p ? TimeZoneHelper.LocalToUtc(date, p, zone) : null;
+        var endDate = TimeZoneHelper.LocalDate(shiftEnd, zone);
+        DateTime? home = template.CabReturnTime is { } r ? TimeZoneHelper.LocalToUtc(endDate, r, zone) : null;
+        if (home < shiftEnd) home = TimeZoneHelper.LocalToUtc(endDate.AddDays(1), template.CabReturnTime!.Value, zone);
+        return (pickup, home);
+    }
+
+    // Planning heuristic, not a health assessment. Unknown inputs yield an incomplete score.
+    public static int? CapacityScore(int? sleepMinutes, int sleepTarget, int? energy, int freeMinutes, int workMinutes) =>
+        sleepMinutes is null || energy is null || sleepTarget <= 0 ? null :
+        Math.Clamp(Math.Min(40, sleepMinutes.Value * 40 / sleepTarget) + energy.Value * 8 + Math.Min(20, Math.Max(0, freeMinutes) / 12) - Math.Max(0, workMinutes - 480) / 30, 0, 100);
+    public static DateTime Reminder(DateTime pickup, int lead) => pickup.AddMinutes(-lead);
+    public static int CountdownSeconds(DateTime pickup, DateTime now) => Math.Max(0, (int)Math.Ceiling((pickup - now).TotalSeconds));
+    public static bool Overlaps(DateTime a, DateTime b, DateTime c, DateTime d) => a < d && c < b;
+
+    public static IReadOnlyList<string> CabConflicts(WorkShift s)
+    {
+        if (!RoutinePlanner.IsActiveShift(s) || s.CabCancelled) return [];
+        var warnings = new List<string>();
+        if (s.CabPickupUtc is { } pickup && pickup.AddMinutes(s.TravelMinutes) > s.StartUtc)
+            warnings.Add("Scheduled cab travel arrives after the shift starts");
+        if (s.CabReturnUtc is { } home && home.AddMinutes(-s.TravelMinutes) < s.EndUtc.AddMinutes(s.OvertimeMinutes))
+            warnings.Add("Return travel starts before work and overtime finish");
+        return warnings;
+    }
+    public static IReadOnlyList<ScheduleBlock> Protected(WorkShift s)
+    {
+        if (!RoutinePlanner.IsActiveShift(s)) return [];
+        var blocks = new List<ScheduleBlock> { new("shift", "Work shift", s.StartUtc, s.EndUtc.AddMinutes(s.OvertimeMinutes)) };
+        if (!s.CabCancelled && s.CabPickupUtc is { } pickup)
+        {
+            if (s.PreparationMinutes > 0) blocks.Add(new("preparation", "Preparation", pickup.AddMinutes(-s.PreparationMinutes), pickup));
+            blocks.Add(new("outbound", "Scheduled cab / travel", pickup, pickup.AddMinutes(Math.Max(1, s.TravelMinutes))));
+        }
+        if (!s.CabCancelled && s.CabReturnUtc is { } home)
+            blocks.Add(new("return", "Return travel", home.AddMinutes(-Math.Max(1, s.TravelMinutes)), home));
+        return blocks;
+    }
+
+    public static ScheduleResult Plan(DateTime start, DateTime end, IEnumerable<ScheduleBlock> protectedBlocks,
+        IEnumerable<ScheduleRequest> requests, int bufferMinutes = 10, int? energy = null)
+    {
+        var blocks = protectedBlocks.OrderBy(b => b.StartUtc).ThenBy(b => b.Id, StringComparer.Ordinal).ToList();
+        var conflicts = new List<string>();
+        for (var i = 0; i < blocks.Count; i++)
+            for (var j = i + 1; j < blocks.Count && blocks[j].StartUtc < blocks[i].EndUtc; j++)
+                if (Overlaps(blocks[i].StartUtc, blocks[i].EndUtc, blocks[j].StartUtc, blocks[j].EndUtc))
+                    conflicts.Add($"{blocks[i].Title} overlaps {blocks[j].Title}");
+        var unscheduled = new List<string>();
+        foreach (var r in requests.OrderByDescending(r => r.Priority).ThenBy(r => r.DeadlineUtc ?? DateTime.MaxValue).ThenBy(r => r.Id, StringComparer.Ordinal))
+        {
+            var at = start;
+            var limit = r.DeadlineUtc is { } due && due < end ? due : end;
+            if (r.MinEnergy > (energy ?? 3) || r.DurationMinutes <= 0) { unscheduled.Add(r.Id); continue; }
+            foreach (var b in blocks.OrderBy(b => b.StartUtc))
+            {
+                if (b.EndUtc <= at) continue;
+                if (at.AddMinutes(r.DurationMinutes + bufferMinutes) <= b.StartUtc) break;
+                at = b.EndUtc.AddMinutes(bufferMinutes);
+            }
+            if (at.AddMinutes(r.DurationMinutes) > limit) { unscheduled.Add(r.Id); continue; }
+            blocks.Add(new(r.Id, r.Title, at, at.AddMinutes(r.DurationMinutes)));
+        }
+        return new(blocks.OrderBy(b => b.StartUtc).ThenBy(b => b.Id, StringComparer.Ordinal).ToList(), conflicts, unscheduled);
+    }
+}
+public sealed record ScheduleBlock(string Id, string Title, DateTime StartUtc, DateTime EndUtc);
+public sealed record ScheduleRequest(string Id, string Title, int DurationMinutes, int Priority, DateTime? DeadlineUtc = null, int MinEnergy = 1);
+public sealed record ScheduleResult(IReadOnlyList<ScheduleBlock> Blocks, IReadOnlyList<string> Conflicts, IReadOnlyList<string> Unscheduled);

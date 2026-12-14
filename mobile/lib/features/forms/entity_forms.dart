@@ -202,8 +202,8 @@ final Map<EntityType, FormDefinition> entityForms = {
       return s != null && e != null && e.isBefore(s) ? {'endUtc': 'End must be after start'} : {};
     },
     // A generated routine block that the user edits or deletes is never regenerated over.
-    beforeSave: (d) => d['routineItemId'] == null ? d : (d..['isUserEdited'] = true),
-    beforeDelete: (d) => d['routineItemId'] == null ? null : {...d, 'isUserEdited': true},
+    beforeSave: (d) => d['routineItemId'] == null && d['linkedEntityType'] != 'WorkShift' && d['description'] != 'ShiftSync plan' ? d : (d..['isUserEdited'] = true),
+    beforeDelete: (d) => d['routineItemId'] == null && d['linkedEntityType'] != 'WorkShift' && d['description'] != 'ShiftSync plan' ? null : {...d, 'isUserEdited': true},
     fields: const [
       TextSpec('title', 'Title', required: true, maxLength: 200),
       EnumSpec('eventType', 'Type', ['personal', 'appointment', 'meeting', 'interview', 'financialDeadline', 'timeBlock', 'study', 'holiday', 'other']),
@@ -229,10 +229,15 @@ final Map<EntityType, FormDefinition> entityForms = {
   ),
   EntityType.shiftTemplate: FormDefinition(
     title: 'shift template',
-    defaults: () => {'shiftType': 'regular', 'startTime': '09:00:00', 'endTime': '18:00:00', 'breakMinutes': 60, 'colorHex': '#2563EB'},
+    defaults: () => {'shiftType': 'regular', 'startTime': '09:00:00', 'endTime': '18:00:00', 'breakMinutes': 60, 'colorHex': '#2563EB', 'preparationMinutes': 45, 'travelMinutes': 60, 'cabReminderMinutes': 30},
     fields: const [
       TextSpec('name', 'Name', required: true, hint: 'e.g. General, Night, Afternoon'),
-      EnumSpec('shiftType', 'Type', ['regular', 'rotational', 'night', 'split']),
+      EnumSpec('shiftType', 'Type', ['regular', 'morning', 'afternoon', 'evening', 'night', 'rotational', 'flexible', 'custom', 'split']),
+      TimeSpec('cabPickupTime', 'Default cab pickup (optional)'),
+      TimeSpec('cabReturnTime', 'Default arrival home (optional)'),
+      IntSpec('preparationMinutes', 'Preparation', min: 0, max: 480, suffix: 'min'),
+      IntSpec('travelMinutes', 'Travel each way', min: 0, max: 480, suffix: 'min'),
+      IntSpec('cabReminderMinutes', 'Cab reminder lead', min: 0, max: 1440, suffix: 'min'),
       TimeSpec('startTime', 'Start time', required: true),
       TimeSpec('endTime', 'End time', required: true, helper: 'An end time earlier than the start means the shift ends the next day'),
       IntSpec('breakMinutes', 'Break', min: 0, max: 600, suffix: 'min'),
@@ -287,7 +292,7 @@ final Map<EntityType, FormDefinition> entityForms = {
   ),
   EntityType.workShift: FormDefinition(
     title: 'shift',
-    defaults: () => {'shiftDate': _today(), 'shiftType': 'regular', 'status': 'scheduled', '_start': '09:00:00', '_end': '18:00:00', 'breakMinutes': 60, 'overtimeMinutes': 0},
+    defaults: () => {'shiftDate': _today(), 'shiftType': 'regular', 'status': 'scheduled', '_start': '09:00:00', '_end': '18:00:00', 'breakMinutes': 60, 'overtimeMinutes': 0, 'preparationMinutes': 45, 'travelMinutes': 60, 'cabReminderMinutes': 30, 'cabReminderEnabled': true, 'cabCancelled': false, 'cabQuietHoursException': false},
     prepare: (d) {
       final s = d.utc('startUtc');
       final e = d.utc('endUtc');
@@ -307,10 +312,18 @@ final Map<EntityType, FormDefinition> entityForms = {
     },
     fields: const [
       DateSpec('shiftDate', 'Shift starts on', required: true),
+      DateTimeSpec('cabPickupUtc', 'Scheduled cab pickup', helper: 'Manual schedule, not live vehicle location'),
+      DateTimeSpec('cabReturnUtc', 'Scheduled arrival home'),
+      IntSpec('preparationMinutes', 'Preparation before pickup', min: 0, max: 480, suffix: 'min'),
+      IntSpec('travelMinutes', 'Travel each way', min: 0, max: 480, suffix: 'min'),
+      BoolSpec('cabCancelled', 'Cab cancelled'),
+      BoolSpec('cabReminderEnabled', 'Cab reminder enabled'),
+      IntSpec('cabReminderMinutes', 'Cab reminder lead', min: 0, max: 1440, suffix: 'min', helper: '30 by default; also supports 90, 60, 15 or 5'),
+      BoolSpec('cabQuietHoursException', 'Allow essential cab reminder during quiet hours'),
       RefSpec('shiftTemplateId', 'Template', EntityType.shiftTemplate),
       TimeSpec('_start', 'Start time', required: true),
       TimeSpec('_end', 'End time', required: true, helper: 'Overnight shifts end on the next day automatically'),
-      EnumSpec('shiftType', 'Type', ['regular', 'rotational', 'night', 'split']),
+      EnumSpec('shiftType', 'Type', ['regular', 'morning', 'afternoon', 'evening', 'night', 'rotational', 'flexible', 'custom', 'split']),
       EnumSpec('status', 'Status', ['scheduled', 'worked', 'leave', 'holiday', 'off', 'cancelled']),
       IntSpec('breakMinutes', 'Break', min: 0, max: 600, suffix: 'min'),
       IntSpec('overtimeMinutes', 'Overtime', min: 0, max: 960, suffix: 'min'),

@@ -98,6 +98,9 @@ public sealed class ShiftTemplateValidator : IEntityValidator<ShiftTemplate>
 {
     public Task ValidateAsync(ShiftTemplate e, ShiftTemplate? previous, WriteContext ctx, CancellationToken ct)
     {
+        ctx.Errors.When(e.PreparationMinutes is < 0 or > 480, nameof(e.PreparationMinutes), "Preparation must be 0-480 minutes.");
+        ctx.Errors.When(e.TravelMinutes is < 0 or > 480, nameof(e.TravelMinutes), "Travel must be 0-480 minutes.");
+        ctx.Errors.When(e.CabReminderMinutes is < 0 or > 1440, nameof(e.CabReminderMinutes), "Reminder must be 0-1440 minutes.");
         var minutes = (e.EndTime - e.StartTime).TotalMinutes; // TimeOnly subtraction wraps across midnight
         ctx.Errors.When(e.StartTime == e.EndTime, nameof(e.EndTime), "Shift start and end cannot be the same.");
         ctx.Errors.When(e.BreakMinutes < 0 || e.BreakMinutes >= minutes, nameof(e.BreakMinutes), "Break must be shorter than the shift.");
@@ -110,6 +113,9 @@ public sealed class WorkShiftValidator : IEntityValidator<WorkShift>
     public Task ValidateAsync(WorkShift e, WorkShift? previous, WriteContext ctx, CancellationToken ct)
     {
         var err = ctx.Errors;
+        ctx.Errors.When(e.PreparationMinutes is < 0 or > 480, nameof(e.PreparationMinutes), "Preparation must be 0-480 minutes.");
+        ctx.Errors.When(e.TravelMinutes is < 0 or > 480, nameof(e.TravelMinutes), "Travel must be 0-480 minutes.");
+        ctx.Errors.When(e.CabReminderMinutes is < 0 or > 1440, nameof(e.CabReminderMinutes), "Reminder must be 0-1440 minutes.");
         var duration = (e.EndUtc - e.StartUtc).TotalMinutes;
         err.When(duration <= 0, nameof(e.EndUtc), "Shift must end after it starts.");
         err.When(duration > 24 * 60, nameof(e.EndUtc), "A shift cannot be longer than 24 hours.");

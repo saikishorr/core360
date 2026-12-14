@@ -1,3 +1,4 @@
+import '../domain/shiftsync.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -213,7 +214,10 @@ class LocalStore {
       if (!localOnly) await _enqueue(type, id, 'upsert', data, existing?.version);
     });
 
-    if (runHooks) await runLocalHooks(this, type, previous, data);
+    if (runHooks) {
+      await runLocalHooks(this, type, previous, data);
+      await autoShiftPlan(this, type);
+    }
     onLocalChange?.call();
     return data;
   }
@@ -244,7 +248,10 @@ class LocalStore {
     final before = removed;
     if (before == null) return;
     // Hooks see deletions too (e.g. deleting a shift removes its generated routine blocks).
-    if (runHooks) await runLocalHooks(this, type, before, {...before, 'isDeleted': true});
+    if (runHooks) {
+      await runLocalHooks(this, type, before, {...before, 'isDeleted': true});
+      await autoShiftPlan(this,type);
+    }
     onLocalChange?.call();
   }
 

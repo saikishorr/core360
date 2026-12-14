@@ -6006,5 +6006,104 @@ BEGIN
     VALUES ('20261130113455_WorkoutHabitAutomation', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE work_shifts ADD "CabCancelled" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE work_shifts ADD "CabPickupUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE work_shifts ADD "CabQuietHoursException" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE work_shifts ADD "CabReminderEnabled" boolean NOT NULL DEFAULT TRUE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE work_shifts ADD "CabReminderMinutes" integer NOT NULL DEFAULT 30;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE work_shifts ADD "CabReturnUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE work_shifts ADD "PreparationMinutes" integer NOT NULL DEFAULT 45;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE work_shifts ADD "TravelMinutes" integer NOT NULL DEFAULT 60;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE shift_templates ADD "CabPickupTime" time without time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE shift_templates ADD "CabReminderMinutes" integer NOT NULL DEFAULT 30;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE shift_templates ADD "CabReturnTime" time without time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE shift_templates ADD "PreparationMinutes" integer NOT NULL DEFAULT 45;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    ALTER TABLE shift_templates ADD "TravelMinutes" integer NOT NULL DEFAULT 60;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261213193604_ShiftSyncCab') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261213193604_ShiftSyncCab', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

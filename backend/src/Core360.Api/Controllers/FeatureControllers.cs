@@ -47,6 +47,10 @@ public sealed class DashboardController(DashboardService dashboard, ShiftWorkSer
         Ok(await shiftWork.GetAdherenceAsync(from, to, ct));
 
     /// <summary>Upcoming short recovery windows between shifts (requires a routine template).</summary>
+    [HttpGet("shiftsync")]
+    public async Task<ActionResult<ApiResponse<ScheduleResult>>> ShiftSync(CancellationToken ct) =>
+        Ok(await shiftWork.GetShiftSyncAsync(ct));
+
     [HttpGet("recovery")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<RecoveryGapDto>>>> Recovery([FromQuery] int days = 7, CancellationToken ct = default) =>
         Ok(await shiftWork.GetRecoveryGapsAsync(days, ct));

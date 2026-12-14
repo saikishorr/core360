@@ -110,6 +110,7 @@ class _Core360AppState extends ConsumerState<Core360App>
         lock.onBackground();
       case AppLifecycleState.resumed:
         lock.onForeground();
+        unawaited(ref.read(notificationServiceProvider).replan().catchError((Object _) {}));
         // Headless widget engines have separate Drift stream notifications.
         ref.invalidate(snapshotProvider);
         ref.read(syncEngineProvider).sync();

@@ -1,7 +1,15 @@
 # Core360 – Development Progress
 
-Last updated: 2026-12-03. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-12-14. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
+
+## ShiftSync v0.13.0+21 (2026-12-14) - automated verification complete; device acceptance pending
+
+- Existing shift/template entities extended with independent cab timestamps, configurable lead/reminders, quiet-hours exception, preparation/travel and cancellation; additive `20261213193604_ShiftSyncCab` migration and SQL regenerated. AGENTS.md unchanged.
+- Matching domain calculators and cab write hooks; stable generated calendar ids, conflict detection, protected fixed blocks, task proposals with deadlines/buffers/energy, and a nonnegative schedule countdown. Backend read-only endpoint: `GET /api/v1/dashboard/shiftsync`.
+- Existing shift screen gains ordered repeating rota creation, holiday/leave exclusion, countdown/timeline, delay/cancel/overtime, task planning modes, local history/guarded undo, missed-task logs, energy/sleep/report links and manual finance entry actions. Resulting plans sync through the existing outbox; no automatic financial transactions.
+- Backend final build passed, **225 unit + 83 integration tests passed**. Both Kotlin tasks passed (**35 Full + 22 Lite**). Isolated PostgreSQL apply/rollback/reapply preserves synthetic legacy data and safe defaults; existing databases untouched. Flutter code generation completed. Final Flutter analysis is clean, all **370 Flutter tests passed**, and 12 focused ShiftSync tests passed. All six Full/Lite APKs built and passed signature/version/flavor/source/binary checks; see SHIFTSYNC_FINAL_REPORT.md.
+- Android delivery/reboot/permissions remain unobserved: no device connected; hypervisor driver absent; the normal software-emulator attempt failed. Existing debug signing fallback is used for sideload builds, not a production keystore. Actual evidence, APK paths, checksums and scope limits are recorded in SHIFTSYNC_FINAL_REPORT.md. No remote publication.
 
 ## Radio APK packaging (verified 2026-12-03)
 

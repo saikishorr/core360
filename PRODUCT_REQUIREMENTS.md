@@ -791,3 +791,26 @@ Make reasonable technical decisions independently. Ask questions only when a cri
 The final objective is to develop **Core360 as a reliable, secure, maintainable and professional Personal ERP platform that users can depend on every day to manage their life, wealth and career.**
 
 Begin by inspecting the repository, preparing the architecture and development documentation, and implementing Phase 1. Do not stop after generating a conceptual plan.
+
+## 21. ShiftSync (v0.13.0)
+
+ShiftSync extends the existing shifts, routines, task manager, calendar, notifications and planning services.
+Profiles support named shift types and template-based ordered rotations with weekday selection, holidays,
+approved leave and dated overrides. Dated shifts store independent manual cab pickup and arrival-home
+instants in UTC, preparation and travel durations, reminder lead/enabled, cancellation and an explicit
+quiet-hours exception. The live countdown reflects the configured schedule, not vehicle location.
+
+The deterministic server/device planner protects fixed shifts, overtime, preparation/travel, calendar
+commitments, scheduled tasks and routine sleep/meals. It proposes estimated tasks by priority/deadline,
+with buffers and energy eligibility, and reports conflicts or unallocated work. Sleep protection is required
+before task plans may be applied. Device modes are manual, approval and automatic; planned calendar
+records use normal offline writes and sync. Local transactional history supports guarded undo. Explicitly
+marked missed tasks create skipped routine logs separately from plans. Existing energy/sleep, capacity and
+weekly/monthly actual reports are reused. Travel costs and overtime/allowance income require the user to
+enter amounts/accounts and save in the existing Finance editor; ShiftSync never invents money movements.
+
+The capacity score is an explained planning heuristic and is incomplete without recorded sleep/energy;
+it is not medical advice. Scheduling/history settings are device-local; backend REST supplies a user-scoped
+proposal endpoint and equivalent cab generation/calculations. See SHIFTSYNC_SPEC.md for the full acceptance
+scope and SHIFTSYNC_FINAL_REPORT.md for verified coverage, limitations and production-readiness evidence.
+Android reminders remain subject to permission, battery and inexact-alarm restrictions.

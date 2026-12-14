@@ -153,7 +153,7 @@ public sealed class Reminder : UserOwnedEntity, ILinkable
     public Guid? LinkedEntityId { get; set; }
 }
 
-public enum ShiftType { Regular, Rotational, Night, Split }
+public enum ShiftType { Regular, Rotational, Night, Split, Morning, Afternoon, Evening, Flexible, Custom }
 
 public sealed class ShiftTemplate : UserOwnedEntity
 {
@@ -172,6 +172,12 @@ public sealed class ShiftTemplate : UserOwnedEntity
     public string? ColorHex { get; set; }
 
     public bool CrossesMidnight => EndTime <= StartTime;
+
+    public TimeOnly? CabPickupTime { get; set; }
+    public TimeOnly? CabReturnTime { get; set; }
+    public int PreparationMinutes { get; set; } = 45;
+    public int TravelMinutes { get; set; } = 60;
+    public int CabReminderMinutes { get; set; } = 30;
 }
 
 public enum ShiftStatus { Scheduled, Worked, Leave, Holiday, Off, Cancelled }
@@ -179,6 +185,15 @@ public enum ShiftStatus { Scheduled, Worked, Leave, Holiday, Off, Cancelled }
 /// <summary>A concrete shift. <see cref="ShiftDate"/> is the local date on which the shift starts.</summary>
 public sealed class WorkShift : UserOwnedEntity
 {
+    public DateTime? CabPickupUtc { get; set; }
+    public DateTime? CabReturnUtc { get; set; }
+    public bool CabCancelled { get; set; }
+    public int PreparationMinutes { get; set; } = 45;
+    public int TravelMinutes { get; set; } = 60;
+    public int CabReminderMinutes { get; set; } = 30;
+    public bool CabReminderEnabled { get; set; } = true;
+    public bool CabQuietHoursException { get; set; }
+
     public DateOnly ShiftDate { get; set; }
 
     public Guid? ShiftTemplateId { get; set; }

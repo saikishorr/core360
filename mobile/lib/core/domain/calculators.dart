@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+
 import 'dart:math' as math;
 
 import '../db/local_store.dart';
@@ -10,7 +11,12 @@ import '../utils/json.dart';
 /// How much must be put aside to reach a savings target before a date (the target date itself is excluded).
 /// Mirrors the server's SavingsPlanCalculator; amounts are rounded up so the target is never missed.
 final class SavingsPace {
-  const SavingsPace(this.daysLeft, this.perDayMinor, this.perWeekMinor, this.perMonthMinor);
+  const SavingsPace(
+    this.daysLeft,
+    this.perDayMinor,
+    this.perWeekMinor,
+    this.perMonthMinor,
+  );
 
   final int daysLeft;
   final int perDayMinor;
@@ -18,33 +24,64 @@ final class SavingsPace {
   final int perMonthMinor;
 
   /// Null when nothing remains to be saved or no days are left.
-  static SavingsPace? of(int remainingMinor, DateTime today, DateTime targetDate) {
-    final days = DateTime.utc(targetDate.year, targetDate.month, targetDate.day).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+  static SavingsPace? of(
+    int remainingMinor,
+    DateTime today,
+    DateTime targetDate,
+  ) {
+    final days = DateTime.utc(
+      targetDate.year,
+      targetDate.month,
+      targetDate.day,
+    ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
     if (remainingMinor <= 0 || days <= 0) return null;
     int ceilDiv(int a, int b) => (a + b - 1) ~/ b;
-    return SavingsPace(days, ceilDiv(remainingMinor, days), math.min(remainingMinor, ceilDiv(remainingMinor * 7, days)), math.min(remainingMinor, ceilDiv(remainingMinor * 365, days * 12)));
+    return SavingsPace(
+      days,
+      ceilDiv(remainingMinor, days),
+      math.min(remainingMinor, ceilDiv(remainingMinor * 7, days)),
+      math.min(remainingMinor, ceilDiv(remainingMinor * 365, days * 12)),
+    );
   }
 }
 
 abstract final class ShiftCalc {
   /// UTC interval for a shift starting on local [date]. End <= start means the shift ends the next day.
-  static (DateTime, DateTime) interval(DateTime date, String startHms, String endHms) {
+  static (DateTime, DateTime) interval(
+    DateTime date,
+    String startHms,
+    String endHms,
+  ) {
     final s = _parse(startHms);
     final e = _parse(endHms);
     final crosses = e.$1 * 60 + e.$2 <= s.$1 * 60 + s.$2;
     final endDate = crosses ? date.add(const Duration(days: 1)) : date;
     return (
       AppTime.toUtc(DateTime(date.year, date.month, date.day, s.$1, s.$2)),
-      AppTime.toUtc(DateTime(endDate.year, endDate.month, endDate.day, e.$1, e.$2)),
+      AppTime.toUtc(
+        DateTime(endDate.year, endDate.month, endDate.day, e.$1, e.$2),
+      ),
     );
   }
 
   static int workedMinutes(Json shift) {
-    if (const {'leave', 'holiday', 'off', 'cancelled'}.contains(shift['status'])) return 0;
+    if (const {
+      'leave',
+      'holiday',
+      'off',
+      'cancelled',
+    }.contains(shift['status'])) {
+      return 0;
+    }
     final start = shift.utc('startUtc');
     final end = shift.utc('endUtc');
     if (start == null || end == null) return 0;
-    return math.max(0, end.difference(start).inMinutes - shift.integer('breakMinutes') + shift.integer('overtimeMinutes'));
+    return math.max(
+      0,
+      end.difference(start).inMinutes -
+          shift.integer('breakMinutes') +
+          shift.integer('overtimeMinutes'),
+    );
   }
 
   static (int, int) _parse(String hms) {
@@ -69,7 +106,9 @@ abstract final class FinanceCalc {
     };
   }
 
-  static int balance(Json account, Iterable<Json> txs) => account.integer('openingBalanceMinor') + txs.fold(0, (sum, t) => sum + effectOn(t, account.id));
+  static int balance(Json account, Iterable<Json> txs) =>
+      account.integer('openingBalanceMinor') +
+      txs.fold(0, (sum, t) => sum + effectOn(t, account.id));
 
   static bool inMonth(Json tx, int year, int month) {
     final at = tx.utc('occurredAtUtc');
@@ -88,31 +127,46 @@ abstract final class FinanceCalc {
       if (t['transactionType'] == 'income') income += amount;
       if (t['transactionType'] == 'expense') {
         expense += amount;
-        byCategory.update(t['categoryId'] as String?, (v) => v + amount, ifAbsent: () => amount);
+        byCategory.update(
+          t['categoryId'] as String?,
+          (v) => v + amount,
+          ifAbsent: () => amount,
+        );
       }
     }
     return MonthTotals(income, expense, byCategory);
   }
 
   /// Budget usage for a month; a month-specific budget overrides the recurring one for the same category.
-  static List<BudgetStatus> budgets(Iterable<Json> budgets, MonthTotals totals, DateTime month) {
+  static List<BudgetStatus> budgets(
+    Iterable<Json> budgets,
+    MonthTotals totals,
+    DateTime month,
+  ) {
     final monthKey = AppTime.isoDate(DateTime(month.year, month.month));
-    final applicable = budgets.where((b) => b['isActive'] != false && (b['month'] == null || b['month'] == monthKey));
+    final applicable = budgets.where(
+      (b) =>
+          b['isActive'] != false &&
+          (b['month'] == null || b['month'] == monthKey),
+    );
     final byCategory = <String?, Json>{};
     for (final b in applicable) {
       final key = b['categoryId'] as String?;
-      if (!byCategory.containsKey(key) || b['month'] != null) byCategory[key] = b;
+      if (!byCategory.containsKey(key) || b['month'] != null) {
+        byCategory[key] = b;
+      }
     }
     return byCategory.values.map((b) {
       final cat = b['categoryId'] as String?;
       final spent = cat == null ? totals.expense : totals.byCategory[cat] ?? 0;
       return BudgetStatus(b, spent);
-    }).toList()
-      ..sort((a, b) => b.used.compareTo(a.used));
+    }).toList()..sort((a, b) => b.used.compareTo(a.used));
   }
 
   static int savingsProgress(String goalId, Iterable<Json> contributions) =>
-      contributions.where((c) => c['savingsGoalId'] == goalId).fold(0, (s, c) => s + c.integer('amountMinor'));
+      contributions
+          .where((c) => c['savingsGoalId'] == goalId)
+          .fold(0, (s, c) => s + c.integer('amountMinor'));
 
   static int monthlyCost(Json sub) {
     final a = sub.integer('amountMinor');
@@ -135,7 +189,9 @@ abstract final class FinanceCalc {
   }
 
   static int loanOutstanding(Json loan, Iterable<Json> payments) {
-    final repaid = payments.where((p) => p['loanId'] == loan.id && p['status'] == 'paid').fold(0, (s, p) => s + p.integer('principalComponentMinor'));
+    final repaid = payments
+        .where((p) => p['loanId'] == loan.id && p['status'] == 'paid')
+        .fold(0, (s, p) => s + p.integer('principalComponentMinor'));
     return math.max(0, loan.integer('principalMinor') - repaid);
   }
 }
@@ -178,7 +234,9 @@ abstract final class HabitCalc {
 
   static int countOn(Iterable<Json> logs, DateTime day) {
     final key = AppTime.isoDate(day);
-    return logs.where((l) => l['date'] == key).fold(0, (s, l) => s + l.integer('count', 1));
+    return logs
+        .where((l) => l['date'] == key)
+        .fold(0, (s, l) => s + l.integer('count', 1));
   }
 
   static int streak(Json habit, Iterable<Json> logs, DateTime today) {
@@ -201,7 +259,12 @@ abstract final class HabitCalc {
   }
 
   /// Share of scheduled days in the last [days] on which the target was met.
-  static double consistency(Json habit, Iterable<Json> logs, DateTime today, {int days = 30}) {
+  static double consistency(
+    Json habit,
+    Iterable<Json> logs,
+    DateTime today, {
+    int days = 30,
+  }) {
     var scheduled = 0;
     var done = 0;
     for (var i = 0; i < days; i++) {
@@ -215,9 +278,16 @@ abstract final class HabitCalc {
 }
 
 abstract final class TaskCalc {
-  static bool isOpen(Json t) => t['status'] != 'done' && t['status'] != 'archived';
+  static bool isOpen(Json t) =>
+      t['status'] != 'done' && t['status'] != 'archived';
 
-  static const _priorityRank = {'urgent': 4, 'high': 3, 'medium': 2, 'low': 1, 'none': 0};
+  static const _priorityRank = {
+    'urgent': 4,
+    'high': 3,
+    'medium': 2,
+    'low': 1,
+    'none': 0,
+  };
 
   static int priorityRank(Json t) => _priorityRank[t['priority']] ?? 0;
 
@@ -227,7 +297,9 @@ abstract final class TaskCalc {
     if (p != 0) return p;
     final da = a.utc('dueAtUtc');
     final db = b.utc('dueAtUtc');
-    if (da == null && db == null) return a.str('title').compareTo(b.str('title'));
+    if (da == null && db == null) {
+      return a.str('title').compareTo(b.str('title'));
+    }
     if (da == null) return 1;
     if (db == null) return -1;
     return da.compareTo(db);
@@ -236,13 +308,269 @@ abstract final class TaskCalc {
   static double progress(Iterable<Json> items) {
     final list = items.toList();
     if (list.isEmpty) return 0;
-    return list.where((t) => t['status'] == 'done' || t['isDone'] == true || t['isCompleted'] == true).length / list.length;
+    return list
+            .where(
+              (t) =>
+                  t['status'] == 'done' ||
+                  t['isDone'] == true ||
+                  t['isCompleted'] == true,
+            )
+            .length /
+        list.length;
   }
 }
 
 abstract final class WorkoutHabitRules {
-  static String logId(String habitId, String date) => const Uuid().v5(Namespace.url.value, 'core360:habit-log:${habitId.toLowerCase()}:$date');
+  static String logId(String habitId, String date) => const Uuid().v5(
+    Namespace.url.value,
+    'core360:habit-log:${habitId.toLowerCase()}:$date',
+  );
   static bool eligible(Json habit, DateTime day, num minutes) =>
-      !habit.flag('isDeleted') && !habit.flag('isArchived') && habit['autoCompleteSource'] == 'workout' &&
-      !(habit.date('startDate')?.isAfter(day) ?? false) && HabitCalc.isScheduled(habit, day) && minutes >= habit.integer('autoCompleteMinMinutes', 10);
+      !habit.flag('isDeleted') &&
+      !habit.flag('isArchived') &&
+      habit['autoCompleteSource'] == 'workout' &&
+      !(habit.date('startDate')?.isAfter(day) ?? false) &&
+      HabitCalc.isScheduled(habit, day) &&
+      minutes >= habit.integer('autoCompleteMinMinutes', 10);
+}
+
+/// Mirrored in DomainServices.cs. Half-open UTC intervals; fixed blocks are never moved.
+abstract final class ShiftSyncCalc {
+  static Json cabDefaults(Json template, DateTime date, DateTime shiftEnd) {
+    DateTime? time(String key, DateTime day) {
+      final value = template.strOrNull(key);
+      if (value == null) return null;
+      final parts = value.split(':');
+      return AppTime.toUtc(
+        DateTime(
+          day.year,
+          day.month,
+          day.day,
+          int.parse(parts[0]),
+          int.parse(parts[1]),
+        ),
+      );
+    }
+
+    final pickup = time('cabPickupTime', date);
+    final localEnd = AppTime.local(shiftEnd);
+    var home = time('cabReturnTime', localEnd);
+    if (home != null && home.isBefore(shiftEnd)) {
+      home = time(
+        'cabReturnTime',
+        DateTime(localEnd.year, localEnd.month, localEnd.day + 1),
+      );
+    }
+    return {
+      if (pickup != null) 'cabPickupUtc': AppTime.isoUtc(pickup),
+      if (home != null) 'cabReturnUtc': AppTime.isoUtc(home),
+      'preparationMinutes': template.integer('preparationMinutes', 45),
+      'travelMinutes': template.integer('travelMinutes', 60),
+      'cabReminderMinutes': template.integer('cabReminderMinutes', 30),
+      'cabReminderEnabled': true,
+    };
+  }
+
+  static int? capacityScore(
+    int? sleepMinutes,
+    int sleepTarget,
+    int? energy,
+    int freeMinutes,
+    int workMinutes,
+  ) => sleepMinutes == null || energy == null || sleepTarget <= 0
+      ? null
+      : (math.min(40, sleepMinutes * 40 ~/ sleepTarget) +
+                energy * 8 +
+                math.min(20, math.max(0, freeMinutes) ~/ 12) -
+                math.max(0, workMinutes - 480) ~/ 30)
+            .clamp(0, 100)
+            .toInt();
+  static DateTime reminder(DateTime pickup, int lead) =>
+      pickup.subtract(Duration(minutes: lead));
+  static int countdownSeconds(DateTime pickup, DateTime now) =>
+      math.max(0, (pickup.difference(now).inMicroseconds / 1000000).ceil());
+  static bool overlaps(DateTime a, DateTime b, DateTime c, DateTime d) =>
+      a.isBefore(d) && c.isBefore(b);
+  static List<String> cabConflicts(Json s) {
+    if (s.flag('isDeleted') ||
+        s.flag('cabCancelled') ||
+        !const {'scheduled', 'worked'}.contains(s['status'])) {
+      return [];
+    }
+    final pickup = s.utc('cabPickupUtc'),
+        home = s.utc('cabReturnUtc'),
+        start = s.utc('startUtc'),
+        end = s.utc('endUtc');
+    return [
+      if (pickup != null &&
+          start != null &&
+          pickup
+              .add(Duration(minutes: s.integer('travelMinutes', 60)))
+              .isAfter(start))
+        'Scheduled cab travel arrives after the shift starts',
+      if (home != null &&
+          end != null &&
+          home
+              .subtract(Duration(minutes: s.integer('travelMinutes', 60)))
+              .isBefore(
+                end.add(Duration(minutes: s.integer('overtimeMinutes'))),
+              ))
+        'Return travel starts before work and overtime finish',
+    ];
+  }
+
+  static List<ScheduleBlock> protected(Json s) {
+    if (s.flag('isDeleted') ||
+        !const {'scheduled', 'worked'}.contains(s['status'])) {
+      return [];
+    }
+    final start = s.utc('startUtc'), end = s.utc('endUtc');
+    if (start == null || end == null) return [];
+    final blocks = [
+      ScheduleBlock(
+        'shift',
+        'Work shift',
+        start,
+        end.add(Duration(minutes: s.integer('overtimeMinutes'))),
+      ),
+    ];
+    if (!s.flag('cabCancelled')) {
+      final pickup = s.utc('cabPickupUtc'), home = s.utc('cabReturnUtc');
+      final prep = s.integer('preparationMinutes', 45),
+          travel = math.max(1, s.integer('travelMinutes', 60));
+      if (pickup != null) {
+        if (prep > 0) {
+          blocks.add(
+            ScheduleBlock(
+              'preparation',
+              'Preparation',
+              pickup.subtract(Duration(minutes: prep)),
+              pickup,
+            ),
+          );
+        }
+        blocks.add(
+          ScheduleBlock(
+            'outbound',
+            'Scheduled cab / travel',
+            pickup,
+            pickup.add(Duration(minutes: travel)),
+          ),
+        );
+      }
+      if (home != null) {
+        blocks.add(
+          ScheduleBlock(
+            'return',
+            'Return travel',
+            home.subtract(Duration(minutes: travel)),
+            home,
+          ),
+        );
+      }
+    }
+    return blocks;
+  }
+
+  static ScheduleResult plan(
+    DateTime start,
+    DateTime end,
+    Iterable<ScheduleBlock> protectedBlocks,
+    Iterable<ScheduleRequest> requests, {
+    int bufferMinutes = 10,
+    int? energy,
+  }) {
+    int order(ScheduleBlock a, ScheduleBlock b) {
+      final c = a.startUtc.compareTo(b.startUtc);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    }
+
+    final blocks = protectedBlocks.toList()..sort(order);
+    final conflicts = <String>[], unscheduled = <String>[];
+    for (var i = 0; i < blocks.length; i++) {
+      for (
+        var j = i + 1;
+        j < blocks.length && blocks[j].startUtc.isBefore(blocks[i].endUtc);
+        j++
+      ) {
+        if (overlaps(
+          blocks[i].startUtc,
+          blocks[i].endUtc,
+          blocks[j].startUtc,
+          blocks[j].endUtc,
+        )) {
+          conflicts.add('${blocks[i].title} overlaps ${blocks[j].title}');
+        }
+      }
+    }
+    final sorted = requests.toList()
+      ..sort((a, b) {
+        var c = b.priority.compareTo(a.priority);
+        if (c == 0) {
+          c = (a.deadlineUtc ?? DateTime.utc(9999)).compareTo(
+            b.deadlineUtc ?? DateTime.utc(9999),
+          );
+        }
+        return c != 0 ? c : a.id.compareTo(b.id);
+      });
+    for (final r in sorted) {
+      var at = start;
+      final limit = r.deadlineUtc != null && r.deadlineUtc!.isBefore(end)
+          ? r.deadlineUtc!
+          : end;
+      if (r.minEnergy > (energy ?? 3) || r.durationMinutes <= 0) {
+        unscheduled.add(r.id);
+        continue;
+      }
+      for (final b in blocks.toList()..sort(order)) {
+        if (!b.endUtc.isAfter(at)) continue;
+        if (!at
+            .add(Duration(minutes: r.durationMinutes + bufferMinutes))
+            .isAfter(b.startUtc)) {
+          break;
+        }
+        at = b.endUtc.add(Duration(minutes: bufferMinutes));
+      }
+      if (at.add(Duration(minutes: r.durationMinutes)).isAfter(limit)) {
+        unscheduled.add(r.id);
+        continue;
+      }
+      blocks.add(
+        ScheduleBlock(
+          r.id,
+          r.title,
+          at,
+          at.add(Duration(minutes: r.durationMinutes)),
+        ),
+      );
+    }
+    blocks.sort(order);
+    return ScheduleResult(blocks, conflicts, unscheduled);
+  }
+}
+
+final class ScheduleBlock {
+  const ScheduleBlock(this.id, this.title, this.startUtc, this.endUtc);
+  final String id, title;
+  final DateTime startUtc, endUtc;
+}
+
+final class ScheduleRequest {
+  const ScheduleRequest(
+    this.id,
+    this.title,
+    this.durationMinutes,
+    this.priority, {
+    this.deadlineUtc,
+    this.minEnergy = 1,
+  });
+  final String id, title;
+  final int durationMinutes, priority, minEnergy;
+  final DateTime? deadlineUtc;
+}
+
+final class ScheduleResult {
+  const ScheduleResult(this.blocks, this.conflicts, this.unscheduled);
+  final List<ScheduleBlock> blocks;
+  final List<String> conflicts, unscheduled;
 }

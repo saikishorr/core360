@@ -1,3 +1,4 @@
+import '../shiftwork/shiftsync_panel.dart';
 import 'workout_habit_card.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -724,7 +725,10 @@ class ShiftsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(snapshotProvider).value;
+    final state = ref.watch(snapshotProvider);
+    if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (state.hasError) return Scaffold(appBar: AppBar(title: const Text('Shifts')), body: Center(child: TextButton(onPressed: ()=>ref.invalidate(snapshotProvider), child: const Text('Could not load shifts. Retry'))));
+    final s = state.value;
     final today = AppTime.today();
     final weekStart = today.subtract(Duration(days: today.weekday - 1));
     final shifts = [...?s?[EntityType.workShift]]..sort((a, b) => a.str('startUtc').compareTo(b.str('startUtc')));
@@ -761,6 +765,7 @@ class ShiftsScreen extends ConsumerWidget {
               const SizedBox(height: Spacing.md),
               OutlinedButton.icon(onPressed: () => _bulkSchedule(context, ref, templates), icon: const Icon(Icons.date_range), label: const Text('Schedule shifts from a template')),
             ],
+            ShiftSyncPanel(energy: s?[EntityType.energyCheckIn] ?? [], health: s?[EntityType.healthRecord] ?? [], sleepTarget: s?[EntityType.planningProfile].firstOrNull?.integer('sleepTargetMinutes',480) ?? 480, shifts: shifts, events: s?[EntityType.calendarEvent] ?? [], tasks: s?[EntityType.taskItem] ?? []),
             const SectionHeader('Upcoming'),
             if (upcoming.isEmpty) const EmptyState(icon: Icons.badge_outlined, title: 'No upcoming shifts', message: 'Create a shift template, then schedule your rota in bulk.'),
             for (final x in upcoming)
@@ -818,6 +823,7 @@ class ShiftsScreen extends ConsumerWidget {
   /// Creates shifts from a template for each selected weekday in a date range (rotational rota support).
   Future<void> _bulkSchedule(BuildContext context, WidgetRef ref, List<Json> templates) async {
     Json template = templates.first;
+    final cycle = <Json>[];
     final range = await showDateRangePicker(context: context, firstDate: AppTime.today().subtract(const Duration(days: 30)), lastDate: AppTime.today().add(const Duration(days: 365)));
     if (range == null || !context.mounted) return;
     final weekdays = <int>{1, 2, 3, 4, 5};
@@ -834,6 +840,12 @@ class ShiftsScreen extends ConsumerWidget {
               onChanged: (v) => set(() => template = v ?? template),
             ),
             const SizedBox(height: 12),
+            const Text('Optional repeating daily rotation (selection order):'),
+            Wrap(spacing: 4, children: [for (final t in templates)
+              FilterChip(label: Text(t.str('name')), selected: cycle.contains(t), onSelected: (v) => set(() { if (v) { cycle.add(t); } else { cycle.remove(t); } })),
+            ]),
+            if (cycle.isNotEmpty) Text(cycle.map((t)=>t.str('name')).join(' ? ')),
+            const SizedBox(height: 12),
             Wrap(spacing: 4, children: [
               for (final (i, d) in const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexed)
                 FilterChip(label: Text(d), selected: weekdays.contains(i + 1), onSelected: (v) => set(() => v ? weekdays.add(i + 1) : weekdays.remove(i + 1))),
@@ -846,11 +858,15 @@ class ShiftsScreen extends ConsumerWidget {
     if (ok != true) return;
     final store = ref.read(localStoreProvider);
     final existing = (await store.all(EntityType.workShift)).map((x) => x['shiftDate']).toSet();
+    final holidays = (await store.all(EntityType.holiday)).map((h)=>h.str('date')).toSet();
+    final leave = (await store.all(EntityType.leaveRecord)).where((l)=>const {'approved','taken'}.contains(l['status'])).toList();
     var created = 0;
     for (var d = range.start; !d.isAfter(range.end); d = d.add(const Duration(days: 1))) {
-      if (!weekdays.contains(d.weekday) || existing.contains(AppTime.isoDate(d))) continue;
+      if (!weekdays.contains(d.weekday) || existing.contains(AppTime.isoDate(d)) || holidays.contains(AppTime.isoDate(d)) || leave.any((l)=>l.date('startDate') != null && l.date('endDate') != null && !d.isBefore(l.date('startDate')!) && !d.isAfter(l.date('endDate')!))) continue;
+      if (cycle.isNotEmpty) template = cycle[d.difference(range.start).inDays % cycle.length];
       final (st, en) = ShiftCalc.interval(d, template.str('startTime'), template.str('endTime'));
       await store.save(EntityType.workShift, {
+        ...ShiftSyncCalc.cabDefaults(template, d, en),
         'shiftDate': AppTime.isoDate(d),
         'shiftTemplateId': template.id,
         'shiftType': template['shiftType'],

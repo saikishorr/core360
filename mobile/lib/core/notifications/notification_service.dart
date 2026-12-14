@@ -50,7 +50,7 @@ Future<void> _snooze(FlutterLocalNotificationsPlugin plugin, NotificationRespons
     notificationDetails: _details(NotifyCategory.parse(p['category'] as String?)),
     androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     title: p['title'] as String?,
-    body: p['body'] as String?,
+    body: p['category'] == 'cab' ? 'Check your scheduled cab pickup time in ShiftSync.' : p['body'] as String?,
     payload: response.payload,
   );
 }
@@ -71,6 +71,8 @@ class NotificationService {
   StreamSubscription<void>? _sub;
   Timer? _debounce;
   bool _ready = false;
+  Future<void>? _replanInFlight;
+  bool _replanAgain = false;
 
   Future<void> start() async {
     try {
@@ -115,6 +117,15 @@ class NotificationService {
 
   Future<void> replan() async {
     if (!_ready) return;
+    if (_replanInFlight != null) { _replanAgain = true; return _replanInFlight; }
+    final work = () async {
+      do { _replanAgain = false; await _replanOnce(); } while (_replanAgain && _ready);
+    }();
+    _replanInFlight = work;
+    try { await work; } finally { _replanInFlight = null; }
+  }
+
+  Future<void> _replanOnce() async {
     final data = {for (final t in plannerInputTypes) t: await _store.all(t)};
     final now = AppTime.nowUtc();
     // Price alerts fire once per triggering price: remember when each was scheduled (pruned after 60 days).

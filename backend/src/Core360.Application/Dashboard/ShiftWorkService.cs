@@ -18,6 +18,33 @@ public sealed record EnergyForecastDto(SleepDebtResult SleepDebt, IReadOnlyList<
 /// <summary>Read models for shift workers: plan adherence and short recovery windows (same maths as the device).</summary>
 public sealed class ShiftWorkService(IAppDbContext db, ICurrentUser currentUser, IClock clock)
 {
+    /// <summary>Read-only proposal; existing commitments and actual records are untouched.</summary>
+    public async Task<ScheduleResult> GetShiftSyncAsync(CancellationToken ct)
+    {
+        var zone = await ZoneAsync(ct);
+        var now = clock.UtcNow;
+        var date = TimeZoneHelper.LocalDate(now, zone);
+        var start = TimeZoneHelper.LocalToUtc(date, TimeOnly.MinValue, zone);
+        var end = TimeZoneHelper.LocalToUtc(date.AddDays(1), TimeOnly.MinValue, zone);
+        // Match the device snapshot before clipping protected intervals to today:
+        // independent cab times can cross dates, and tasks fixed on another day
+        // must not be proposed again today.
+        var shifts = await db.Set<WorkShift>().AsNoTracking().Where(s => !s.IsDeleted).ToListAsync(ct);
+        var events = await db.Set<CalendarEvent>().AsNoTracking().Where(e => !e.IsDeleted).ToListAsync(ct);
+        var tasks = await db.Set<TaskItem>().AsNoTracking().Where(t => !t.IsDeleted && (t.Status == TaskItemStatus.Todo || t.Status == TaskItemStatus.InProgress)).ToListAsync(ct);
+        var energy = await db.Set<EnergyCheckIn>().AsNoTracking().Where(e => !e.IsDeleted && e.AtUtc >= start && e.AtUtc <= now).OrderByDescending(e => e.AtUtc).Select(e => (int?)e.Level).FirstOrDefaultAsync(ct);
+        var fixedEvents = events.Where(e => !(e.Description == "ShiftSync plan" && !e.IsUserEdited && e.StartUtc > now)).ToList();
+        var blocks = shifts.SelectMany(s => ShiftSyncCalculator.Protected(s).Select(b => b with { Id = $"{s.Id}:{b.Id}" }))
+            .Concat(fixedEvents.Where(e => !(e.LinkedEntityType == nameof(WorkShift) && !e.IsUserEdited && new[] { "preparation", "outbound", "return" }.Any(k => e.Id == DeterministicId.Create($"core360:cab:{e.LinkedEntityId}:{k}")))).Select(e => new ScheduleBlock(e.Id.ToString(), e.Title, e.StartUtc, e.EndUtc)))
+            .Concat(tasks.Where(t => t.StartAtUtc != null && t.EstimatedMinutes > 0).Select(t => new ScheduleBlock(t.Id.ToString(), t.Title, t.StartAtUtc!.Value, t.StartAtUtc.Value.AddMinutes(t.EstimatedMinutes!.Value))))
+            .Where(b => b.StartUtc < end && b.EndUtc > start);
+        var planned = fixedEvents.Where(e => e.TaskId != null).Select(e => e.TaskId).ToHashSet();
+        var requests = tasks.Where(t => t.StartAtUtc == null && t.EstimatedMinutes > 0 && !planned.Contains(t.Id))
+            .Select(t => new ScheduleRequest(t.Id.ToString(), t.Title, t.EstimatedMinutes!.Value, (int)t.Priority, t.DueAtUtc, (t.Kind == TaskKind.Study || t.ProjectId != null) && t.EstimatedMinutes > 60 ? 3 : 1));
+        var plan = ShiftSyncCalculator.Plan(now, end, blocks, requests, energy: energy);
+        return plan with { Conflicts = plan.Conflicts.Concat(shifts.Where(s => s.StartUtc < end && s.EndUtc > start).SelectMany(ShiftSyncCalculator.CabConflicts)).ToList() };
+    }
+
     public async Task<AdherenceSummary> GetAdherenceAsync(DateOnly? from, DateOnly? to, CancellationToken ct)
     {
         var zone = await ZoneAsync(ct);

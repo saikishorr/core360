@@ -7049,6 +7049,15 @@ namespace Core360.Infrastructure.Persistence.Migrations
                     b.Property<int>("BreakMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<TimeOnly?>("CabPickupTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("CabReminderMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly?>("CabReturnTime")
+                        .HasColumnType("time without time zone");
+
                     b.Property<string>("ColorHex")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -7070,6 +7079,9 @@ namespace Core360.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int>("PreparationMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ShiftType")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -7077,6 +7089,9 @@ namespace Core360.Infrastructure.Persistence.Migrations
 
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("time without time zone");
+
+                    b.Property<int>("TravelMinutes")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -7326,6 +7341,24 @@ namespace Core360.Infrastructure.Persistence.Migrations
                     b.Property<int>("BreakMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("CabCancelled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("CabPickupUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("CabQuietHoursException")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CabReminderEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("CabReminderMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CabReturnUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -7343,6 +7376,9 @@ namespace Core360.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20000)");
 
                     b.Property<int>("OvertimeMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PreparationMinutes")
                         .HasColumnType("integer");
 
                     b.Property<DateOnly>("ShiftDate")
@@ -7363,6 +7399,9 @@ namespace Core360.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<int>("TravelMinutes")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");

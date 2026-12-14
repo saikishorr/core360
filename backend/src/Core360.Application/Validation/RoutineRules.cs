@@ -106,7 +106,7 @@ public sealed class GeneratedBlockEditValidator : IEntityValidator<CalendarEvent
 {
     public Task ValidateAsync(CalendarEvent e, CalendarEvent? previous, WriteContext ctx, CancellationToken ct)
     {
-        if (!ctx.ClientRunsHooks && previous is { RoutineItemId: not null, IsUserEdited: false }
+        if (!ctx.ClientRunsHooks && previous is { IsUserEdited: false } && (previous.RoutineItemId != null || previous.LinkedEntityType == nameof(WorkShift) || previous.Description == "ShiftSync plan")
             && (previous.StartUtc != e.StartUtc || previous.EndUtc != e.EndUtc || previous.Title != e.Title || previous.ReminderMinutesBefore != e.ReminderMinutesBefore))
         {
             e.IsUserEdited = true;

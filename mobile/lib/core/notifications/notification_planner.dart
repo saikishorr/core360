@@ -12,6 +12,7 @@ enum NotifyCategory {
   taskDeadline('Task deadlines'),
   meeting('Meetings & events'),
   shift('Office shifts'),
+  cab('Scheduled cab pickup'),
   billPayment('Bill payments'),
   budget('Budget alerts'),
   emi('EMI payments'),
@@ -130,7 +131,12 @@ final class PlannedNotification {
   /// In-app route opened when the notification is tapped (e.g. /checkin).
   final String? route;
 
-  int get id => key.hashCode & 0x7fffffff;
+  int get id {
+    // Explicit FNV-1a: stable across isolates, app launches and runtime versions.
+    var hash = 0x811c9dc5;
+    for (final unit in key.codeUnits) { hash = ((hash ^ unit) * 0x01000193) & 0xffffffff; }
+    return hash & 0x7fffffff;
+  }
 }
 
 /// Every entity type [planNotifications] reads – the notification service loads exactly these (checked by a test against this file).
@@ -152,16 +158,21 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
   final end = nowUtc.add(horizon);
   final out = <PlannedNotification>[];
 
-  DateTime? add(String key, String title, String body, DateTime? when, NotifyCategory category, {String? route}) {
+  DateTime? add(String key, String title, String body, DateTime? when, NotifyCategory category, {String? route, bool bypassQuiet = false, DateTime? expiresUtc}) {
     if (when == null || !prefs.isEnabled(category)) return null;
     var at = when.toUtc();
     if (!at.isAfter(nowUtc) || at.isAfter(end)) return null;
     final local = AppTime.local(at);
-    if (prefs.isQuiet(local.hour * 60 + local.minute)) {
+    if (!bypassQuiet && prefs.isQuiet(local.hour * 60 + local.minute)) {
       final endMin = prefs.quietEndMinutes!;
       var target = DateTime(local.year, local.month, local.day, endMin ~/ 60, endMin % 60);
       if (!target.isAfter(local)) target = target.add(const Duration(days: 1));
       at = AppTime.toUtc(target);
+    }
+    if (expiresUtc != null && !at.isBefore(expiresUtc)) return null;
+    if (category == NotifyCategory.cab && expiresUtc != null) {
+      final pickup = expiresUtc.subtract(const Duration(seconds: 1));
+      body = 'Only ${pickup.difference(at).inMinutes} minutes left until your scheduled cab pickup at ${DateFmt.time(AppTime.local(pickup))}!';
     }
     out.add(PlannedNotification(key: key, title: title, body: body, whenUtc: at, category: category, route: route));
     return at;
@@ -169,6 +180,16 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
 
   DateTime? atLocal(DateTime? date, int hour) => date == null ? null : AppTime.toUtc(DateTime(date.year, date.month, date.day, hour));
 
+  for (final s in data[EntityType.workShift] ?? const <Json>[]) {
+    final pickup = s.utc('cabPickupUtc');
+    if (pickup == null || s.flag('isDeleted') || s.flag('cabCancelled') || s['cabReminderEnabled'] == false ||
+        !const {'scheduled', 'worked'}.contains(s['status'])) { continue; }
+    final lead = s.integer('cabReminderMinutes', 30);
+    add('cab-${s.id}', 'Scheduled cab pickup',
+        'Only $lead minutes left until your scheduled cab pickup at ${DateFmt.time(AppTime.local(pickup))}!',
+        ShiftSyncCalc.reminder(pickup, lead), NotifyCategory.cab, route: '/life/shifts',
+        bypassQuiet: s.flag('cabQuietHoursException'), expiresUtc: pickup.add(const Duration(seconds: 1)));
+  }
   for (final t in data[EntityType.taskItem] ?? const <Json>[]) {
     if (!TaskCalc.isOpen(t)) continue;
     add('task-reminder-${t.id}', t.str('title'), 'Task reminder', t.utc('reminderAtUtc'), NotifyCategory.taskDeadline);

@@ -1,3 +1,4 @@
+import 'shiftsync.dart';
 import '../db/local_store.dart';
 import '../entities/entity_types.dart';
 import '../utils/formatters.dart';
@@ -72,6 +73,7 @@ Future<void> runLocalHooks(LocalStore store, EntityType type, Json? previous, Js
       });
     case EntityType.workShift:
       // Creating, moving, cancelling or deleting a shift regenerates that day's routine blocks (server: RoutineShiftHook).
+      await reconcileCab(store, saved);
       await reconcileRoutineForShift(store, saved, previous);
       // Workouts and meals follow the new sleep blocks and the shift (server: FitnessPlanSync from RoutineShiftHook).
       await reconcileFitnessDays(store, {
