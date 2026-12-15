@@ -3,6 +3,14 @@
 Last updated: 2026-12-15. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
 
+## ShiftSync phone interface simplification (2026-12-15)
+
+- Main view now leads with scheduled cab pickup, current/next saved activity, concise action-needed feedback and Add/Edit shift. Routine, cab changes and planning/settings expand only when needed; capacity formulas, finance shortcuts, modes, history, missed-task tools and proposed slots no longer crowd the initial view.
+- Weekly totals and bulk rota scheduling moved into Week & rota below the daily summary. Home dashboard uses a compact overview and Open ShiftSync link, removing duplicate schedule rows and advanced controls. Daily summaries use saved task times instead of unapproved proposals.
+- Existing automation, manual cab values, locks, destructive confirmations and notification behavior retained; no schema, backend or native Android changes. The design is recorded in SHIFTSYNC_SPEC.md.
+- Verification: Flutter analysis clean; **380 Flutter tests passed**, including narrow-screen light/dark expansion checks and compact saved-task display. Backend **229 unit + 84 integration tests passed**. Logs: ignored `mobile/build/shiftsync-simple-{analyze,tests,backend}.log`. No physical-device verification or APK rebuild in this UI-only task; the earlier packaged APKs predate this change.
+
+
 ## Automation APK packaging (2026-12-15)
 
 - Built all six `0.13.0+21` Full/Lite APKs from application source commit `812a504` using `scripts/build-apks.sh`, replacing the same-version files in `dist/`. Includes the latest ShiftSync and workspace changes; application source unchanged during packaging.

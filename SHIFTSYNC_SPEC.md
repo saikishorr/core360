@@ -32,3 +32,16 @@ Test normal/overnight/rotating shifts, holidays, date overrides, 30-minute cab r
 
 ## Deliverables
 Actual working source changes, migrations and rollback instructions, tests, updated documentation and SHIFTSYNC_FINAL_REPORT.md. Score functionality, quality, security/privacy, performance, reliability and readiness only where evidence supports it. Report blockers honestly. See AGENTS.md for execution rules.
+
+
+## Phone interface simplification (2026-12-15)
+
+The initial ShiftSync view prioritizes the scheduled cab countdown, current/next saved activity, a short actionable status and Add/Edit shift. Avoid showing capacity formulas, unknown-input diagnostics, finance shortcuts or scheduling controls before the daily summary.
+
+- Today's routine expands to show the remaining saved activities; unapproved task proposals belong in planning details.
+- Cab changes expands to reveal delay, cancellation and overtime controls; destructive confirmation remains required.
+- Planning & settings expands to show mode, capacity explanation, conflicts, approval, missed tasks, undo, history and proposed timeline. Existing behavior and saved preferences are retained.
+- Week & rota holds weekly totals and bulk scheduling below the daily summary.
+- The home dashboard uses a compact summary with Open ShiftSync, without duplicate schedule rows or advanced controls.
+
+This is a presentation change, with no changes to scheduling calculations, persistence, cab defaults or notification behavior. Validate narrow screens in light/dark themes and verify that collapsed controls remain reachable.

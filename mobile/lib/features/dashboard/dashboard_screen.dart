@@ -185,23 +185,8 @@ class DashboardScreen extends ConsumerWidget {
           ProgressLine(value: progress, color: context.accentOf(AppModule.life), label: 'Task completion today'),
         ]));
       case DashWidget.schedule:
-        final events = s[EntityType.calendarEvent].where((e) => (e.utc('endUtc') ?? nowUtc).isAfter(nowUtc) && e.utc('startUtc')!.isBefore(nowUtc.add(const Duration(days: 2)))).toList()
-          ..sort((a, b) => a.utc('startUtc')!.compareTo(b.utc('startUtc')!));
-        final shifts = s[EntityType.workShift].where((x) => x['status'] == 'scheduled' && x.utc('endUtc')!.isAfter(nowUtc)).toList()..sort((a, b) => a.utc('startUtc')!.compareTo(b.utc('startUtc')!));
-        final shift = shifts.firstOrNull;
-        final onShift = shift != null && shift.utc('startUtc')!.isBefore(nowUtc);
-        return _Block(w, route: '/life/calendar', action: 'Calendar', child: Column(children: [
-          ShiftSyncPanel(energy: s[EntityType.energyCheckIn], health: s[EntityType.healthRecord], sleepTarget: s[EntityType.planningProfile].firstOrNull?.integer('sleepTargetMinutes', 480) ?? 480, shifts: s[EntityType.workShift], events: s[EntityType.calendarEvent], tasks: s[EntityType.taskItem]),
-          if (shift != null)
-            _Line(
-              icon: Icons.badge_outlined,
-              color: context.accentOf(AppModule.life),
-              title: onShift ? 'On shift until ${DateFmt.time(AppTime.local(shift.utc('endUtc')!))}' : 'Next shift ${DateFmt.relative(shift.utc('startUtc')!)}',
-              subtitle: '${DateFmt.time(AppTime.local(shift.utc('startUtc')!))} – ${DateFmt.time(AppTime.local(shift.utc('endUtc')!))} · ${shift.str('shiftType').humanized}',
-            ),
-          for (final e in events.take(3)) _Line(icon: Icons.event_outlined, title: e.str('title'), subtitle: DateFmt.relative(e.utc('startUtc')!)),
-          if (shift == null && events.isEmpty) const _Muted('No events or shifts in the next 2 days.'),
-        ]));
+        return _Block(w, route: '/life/calendar', action: 'Calendar', child:
+          ShiftSyncPanel(compact: true, energy: s[EntityType.energyCheckIn], health: s[EntityType.healthRecord], sleepTarget: s[EntityType.planningProfile].firstOrNull?.integer('sleepTargetMinutes', 480) ?? 480, shifts: s[EntityType.workShift], events: s[EntityType.calendarEvent], tasks: s[EntityType.taskItem]));
       case DashWidget.recovery:
         // Only shown once routines are set up and a short gap is coming up in the next 7 days.
         final gaps = RoutinePlanner.recoveryGaps(s[EntityType.workShift], s[EntityType.routineTemplate])

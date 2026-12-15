@@ -86,7 +86,7 @@ void main() {
   });
   for (final brightness in [Brightness.light, Brightness.dark]) {
     testWidgets(
-      'ShiftSync renders countdown and incomplete capacity on a small screen $brightness',
+      'ShiftSync keeps phone overview simple and reveals settings $brightness',
       (tester) async {
         final db = AppDatabase(NativeDatabase.memory());
         final store = LocalStore(db);
@@ -128,16 +128,45 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 50));
         expect(find.text('ShiftSync'), findsOneWidget);
-        expect(
-          find.textContaining('Daily capacity score: incomplete'),
-          findsOneWidget,
-        );
-        expect(find.textContaining('Scheduled pickup in'), findsOneWidget);
+        expect(find.textContaining('Daily capacity score:'), findsNothing);
+        expect(find.text('Delay 15 min'), findsNothing);
+        expect(find.text('Approve task plan'), findsNothing);
+        expect(find.textContaining('Cab in '), findsOneWidget);
+        expect(find.text('Edit shift'), findsOneWidget);
+        await tester.tap(find.text('Cab changes'));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Delay 15 min'), findsOneWidget);
+        await tester.tap(find.text('Cab changes'));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.ensureVisible(find.text('Planning & settings'));
+        await tester.tap(find.text('Planning & settings'));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.textContaining('Daily capacity score: incomplete'), findsOneWidget);
+        expect(find.text('Approve task plan'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
   }
+
+  testWidgets('compact overview shows saved tasks without planning controls', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final now = AppTime.nowUtc();
+    await tester.pumpWidget(ProviderScope(overrides: [databaseProvider.overrideWithValue(db)], child: MaterialApp(home: Scaffold(body: ShiftSyncPanel(
+      compact: true, shifts: const [],
+      tasks: const [{'id': 'saved-task', 'title': 'Saved study', 'status': 'todo', 'estimatedMinutes': 30}],
+      events: [{'id': 'saved-event', 'title': 'Saved study', 'taskId': 'saved-task', 'description': 'ShiftSync plan', 'startUtc': now.subtract(const Duration(minutes: 1)).toIso8601String(), 'endUtc': now.add(const Duration(minutes: 29)).toIso8601String()}],
+    )))));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Saved study'), findsOneWidget);
+    expect(find.text('Now'), findsOneWidget);
+    expect(find.text('Open ShiftSync'), findsOneWidget);
+    expect(find.text('Planning & settings'), findsNothing);
+    expect(find.text('Edit shift'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   test('stale task duration rejects an approved proposal', () async {
     final db = AppDatabase(NativeDatabase.memory());

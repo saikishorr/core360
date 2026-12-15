@@ -757,17 +757,19 @@ class ShiftsScreen extends ConsumerWidget {
         ),
         body: TabBarView(children: [
           ListView(padding: Spacing.page, children: [
-            StatGrid(children: [
-              StatTile(label: 'Worked this week', value: DateFmt.duration(weekMinutes), icon: Icons.timelapse, color: context.accentOf(AppModule.life)),
-              StatTile(label: 'Overtime this week', value: DateFmt.duration(overtime), icon: Icons.more_time, color: AppColors.warning),
-            ]),
-            if (templates.isNotEmpty) ...[
-              const SizedBox(height: Spacing.md),
-              OutlinedButton.icon(onPressed: () => _bulkSchedule(context, ref, templates), icon: const Icon(Icons.date_range), label: const Text('Schedule shifts from a template')),
-            ],
             ShiftSyncPanel(energy: s?[EntityType.energyCheckIn] ?? [], health: s?[EntityType.healthRecord] ?? [], sleepTarget: s?[EntityType.planningProfile].firstOrNull?.integer('sleepTargetMinutes',480) ?? 480, shifts: shifts, events: s?[EntityType.calendarEvent] ?? [], tasks: s?[EntityType.taskItem] ?? []),
+            ExpansionTile(title: const Text('Week & rota'), children: [
+              StatGrid(children: [
+                StatTile(label: 'Worked this week', value: DateFmt.duration(weekMinutes), icon: Icons.timelapse, color: context.accentOf(AppModule.life)),
+                StatTile(label: 'Overtime this week', value: DateFmt.duration(overtime), icon: Icons.more_time, color: AppColors.warning),
+              ]),
+              if (templates.isNotEmpty) ...[
+                const SizedBox(height: Spacing.md),
+                OutlinedButton.icon(onPressed: () => _bulkSchedule(context, ref, templates), icon: const Icon(Icons.date_range), label: const Text('Schedule shifts from a template')),
+              ],
+            ]),
             const SectionHeader('Upcoming'),
-            if (upcoming.isEmpty) const EmptyState(icon: Icons.badge_outlined, title: 'No upcoming shifts', message: 'Create a shift template, then schedule your rota in bulk.'),
+            if (upcoming.isEmpty) const EmptyState(icon: Icons.badge_outlined, title: 'No upcoming shifts', message: 'Tap Add shift to enter your working hours. You can set up a repeating rota later.'),
             for (final x in upcoming)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
