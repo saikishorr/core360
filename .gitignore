@@ -38,3 +38,4 @@ mobile/ios/Flutter/Generated.xcconfig
 .DS_Store
 Thumbs.db
 dist/
+scripts/**/__pycache__/

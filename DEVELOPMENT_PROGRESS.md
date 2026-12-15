@@ -1,6 +1,16 @@
 # Core360 – Development Progress
 
-Last updated: 2026-12-15. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-12-16. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+
+## Windows Command Prompt and HTML APK builder (verified 2026-12-16)
+
+- Added root `apk-builder.cmd`: opens a local HTML build page via Python's standard-library server. Choose Full/Lite/both and universal/all ARM packages; one button starts a build, displays progress/logs, supports retry and provides APK/checksum downloads. No Python or JavaScript packages required.
+- Added root `build-apks.cmd` and native `scripts/build-apks.ps1` for direct Command Prompt builds without Git Bash. Defaults match the existing six-package shell workflow; the page defaults to Full universal. Existing signing/version/IPv4 behavior retained. Selection-specific checksums and successful-run output metadata prevent presenting old APKs as new build results.
+- Loopback-only server, fixed build command/allowlisted options, Host/Origin checks, session token, restricted download paths and cross-process build lock. No changes to app source, backend, native Android, user records or signing keys. Original shell script remains available.
+- Verified **8 Python tests**, JavaScript syntax, PowerShell parsing, desktop/390px browser rendering, real button click and disabled duplicate button. A concurrent native Command Prompt build was correctly rejected by the exclusive lock. The button built `dist/Core360-0.13.0-full-universal.apk` (87,798,144 bytes), including the simplified ShiftSync UI from `fbc536d`; HTTP download, SHA-256, ZIP integrity, version and existing signing certificate verified. Checksum: `dist/Core360-0.13.0-full-universal-SHA256SUMS.txt`.
+- App verification remains **380 Flutter tests, clean analysis, 229 backend unit + 84 integration tests** on the unchanged app source. This task's real build exercised Full universal; other flavor/package selections reuse the native build loop but were not separately rebuilt. Earlier APK variants remain from prior packaging.
+- Instructions: [local build page](scripts/apk_builder/README.md). Ignored evidence: `mobile/build/apk-builder-{desktop,mobile}.png`, `apk-builder-real-build.log`, `apk-builder-delivery-verification.json`. No remote publication.
 
 
 ## ShiftSync phone interface simplification (2026-12-15)

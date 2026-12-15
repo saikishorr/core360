@@ -303,6 +303,17 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 - PostgreSQL data and uploaded files live in the `db-data` and `blobs` Docker volumes.
 - Schedule backups with cron, for example `15 2 * * * /opt/core360/deploy/backup.sh >> /var/log/core360-backup.log 2>&1`. Test restores regularly. The restore command is in the script header.
 
+### APK build page (Windows Command Prompt)
+
+```cmd
+cd /d D:\Saikishor\App
+apk-builder.cmd
+```
+
+The local HTML page opens in your browser. Choose Full/Lite and click **Build APKs** to see progress and download the result. APKs are also saved in `dist`. Keep the Command Prompt open during builds. Python 3 and the existing Flutter/Android tools are required; Git Bash is not needed.
+
+To build directly in Command Prompt: `build-apks.cmd -Flavor full -Package universal`. With no options, `build-apks.cmd` creates all six packages. See [build page instructions](scripts/apk_builder/README.md).
+
 ### Android release build
 
 1. Create a keystore:

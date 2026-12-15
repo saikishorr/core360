@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="build-token" content="__SESSION_TOKEN__">
+  <title>Core360 APK Builder</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><span class="brand">CORE360</span><span class="badge">Local build</span></header>
+    <h1>Your app. Ready for your phone.</h1>
+    <p class="intro">Build the latest Core360 code into an Android APK.</p>
+    <section class="card" aria-labelledby="build-title">
+      <h2 id="build-title">Create an APK</h2>
+      <form id="build-form">
+        <div class="options">
+          <label>App flavor<select id="flavor" name="flavor"><option value="full">Full</option><option value="lite">Lite</option><option value="both">Full and Lite</option></select><span>Lite excludes notification capture.</span></label>
+          <label>Package<select id="package" name="package"><option value="universal">Universal - works across Android devices</option><option value="all">Universal + ARM64 + ARM32</option></select><span>Choose universal if you are unsure.</span></label>
+        </div>
+        <button id="build-button" type="submit" disabled>Connecting...</button>
+        <p class="hint">Builds can take several minutes. Keep the Command Prompt window open. Same-version APKs in <code>dist</code> will be replaced.</p>
+      </form>
+    </section>
+    <section class="card" aria-labelledby="status-title">
+      <div class="status-heading"><h2 id="status-title">Build status</h2><span id="state" class="badge">Connecting</span></div>
+      <p id="status" role="status" aria-live="polite">Connecting to your local builder...</p>
+      <p id="error" role="alert" hidden></p>
+      <div id="downloads"></div>
+      <details><summary>Build log</summary><pre id="log" tabindex="0" aria-label="Build output">No build started yet.</pre></details>
+    </section>
+    <footer>Runs on this computer using your installed Flutter and Android tools. Files stay in your project's <code>dist</code> folder. Signing follows your existing Android configuration.</footer>
+  </main>
+</body>
+</html>

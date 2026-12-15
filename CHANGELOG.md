@@ -2,6 +2,13 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [Unreleased] - 2026-12-16 - Windows APK builder
+
+- Add `apk-builder.cmd` to open a local HTML page with APK build controls, live status/logs, retry and downloads.
+- Add `build-apks.cmd` for native Command Prompt builds without Git Bash, sharing the same version/signing setup and output naming as the existing shell workflow.
+- See [builder instructions](scripts/apk_builder/README.md). The page and direct builds use an exclusive lock to prevent overlapping builds.
+
+
 ## [Unreleased] - 2026-12-15
 
 - Preserve completed routine/workout history during shift regeneration; include overtime and cancel completed-activity reminders.
