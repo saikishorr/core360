@@ -3,6 +3,14 @@
 Last updated: 2026-12-15. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
 
+## Automation APK packaging (2026-12-15)
+
+- Built all six `0.13.0+21` Full/Lite APKs from application source commit `812a504` using `scripts/build-apks.sh`, replacing the same-version files in `dist/`. Includes the latest ShiftSync and workspace changes; application source unchanged during packaging.
+- Signature verification matches the previous sideload certificate. Versions: universal 21, ARM32 1021, ARM64 2021. Archive integrity, notification icon, cleartext disabled, Full/Lite notification-listener distinction, and universal/split ARM application-binary consistency checks passed. Flutter's installed fingerprint algorithm matched all **143 Dart source files in each flavor compilation cache**.
+- Files: `dist/Core360-0.13.0-{full,lite}-{universal,arm64-v8a,armeabi-v7a}.apk`; checksums: `dist/Core360-0.13.0-SHA256SUMS.txt`. Evidence: ignored `mobile/build/automation-apk-build.log`, `automation-apk-verification.json`, and `automation-compilation-sources.json`.
+- Existing debug-key signing fallback retained for sideloading. No physical-device installation or remote publication. Source validation remains the 313 backend / 379 Flutter tests and clean analysis recorded below.
+
+
 ## Automatic planning and workspace tools (verified 2026-12-15)
 
 - ShiftSync now preserves completed/partial routine and fitness blocks, including matching completed workout sessions; overtime moves shift-end routine anchors and is included in fitness planning. Manual cab timestamps and existing locks remain authoritative. Completed activity reminders are suppressed during the existing cancellation/replan flow.

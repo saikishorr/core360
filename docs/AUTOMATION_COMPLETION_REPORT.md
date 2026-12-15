@@ -51,3 +51,8 @@ Verification was run on December 14 and results finalized December 15. No remote
 - ReleaseGuard summarizes recorded evidence; it does not execute tests/scanners or certify production readiness. Evidence should be reviewed for the intended release.
 - ProjectRelay/WorkLens generate local text from stored records; they do not send it to an external AI or colleague.
 - Full and Lite use the same changed Dart paths. Physical-device notification delivery, reboot/battery behavior and APK installation require device acceptance; no APK or remote publication is part of this change.
+
+
+## APK delivery (2026-12-15)
+
+User-requested packaging completed after source verification. All six Full/Lite universal/ARM64/ARM32 APKs are available in `dist/` as `Core360-0.13.0-<flavor>-<abi>.apk`, with `Core360-0.13.0-SHA256SUMS.txt`. Built from source commit `812a504`; version `0.13.0+21`. Signature, version, manifest, ZIP integrity, notification icon and ARM binary consistency checks passed. All 143 Dart source fingerprints match each compilation cache using the installed Flutter fingerprint algorithm. Signing uses the existing debug certificate for sideloading. Device acceptance and remote publication remain pending/not requested.
