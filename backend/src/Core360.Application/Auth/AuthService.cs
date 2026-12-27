@@ -195,11 +195,21 @@ public sealed class AuthService(
 
         var response = await IssueAsync(user, token.FamilyId, token.DeviceName, ct);
         var replacement = db.RefreshTokens.Local.Single(t => t.TokenHash == Hash(response.RefreshToken));
-        token.RevokedAtUtc = now;
-        token.RevokedReason = "rotated";
-        token.ReplacedByTokenId = replacement.Id;
+
+        // Claim the old token with a conditional update: of two simultaneous requests only one can rotate it.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var claimed = await db.RefreshTokens.Where(t => t.Id == token.Id && t.RevokedAtUtc == null).ExecuteUpdateAsync(
+            s => s.SetProperty(t => t.RevokedAtUtc, now).SetProperty(t => t.RevokedReason, "rotated").SetProperty(t => t.ReplacedByTokenId, replacement.Id), ct);
+        if (claimed == 0)
+        {
+            db.ChangeTracker.Clear(); // drops the unsaved replacement
+            await RevokeFamilyAsync(token.FamilyId, "reuse_detected", now, ct);
+            audit.Record("auth.refresh.reuse_detected", token.UserId);
+        }
+
         await db.SaveChangesAsync(ct);
-        return response;
+        await transaction.CommitAsync(ct);
+        return claimed == 0 ? throw new UnauthorizedAppException("Invalid refresh token.") : response;
     }
 
     public async Task LogoutAsync(RefreshRequest request, Guid userId, CancellationToken ct)
@@ -215,7 +225,8 @@ public sealed class AuthService(
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct)
+    /// <summary>Ends every session of the account (access and refresh tokens) and returns a new one for the calling device.</summary>
+    public async Task<AuthResponse> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct)
     {
         var user = await db.Users.FirstAsync(u => u.Id == userId, ct);
         if (hasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword ?? string.Empty) == PasswordVerificationResult.Failed)
@@ -236,8 +247,14 @@ public sealed class AuthService(
         await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAtUtc == null)
             .ForEachAsync(t => { t.RevokedAtUtc = now; t.RevokedReason = "password_changed"; }, ct);
         audit.Record("auth.password_changed", userId);
+        var response = await IssueAsync(user, Guid.NewGuid(), null, ct);
         await db.SaveChangesAsync(ct);
+        return response;
     }
+
+    /// <summary>False once the account is deleted or its credentials changed after the access token was issued.</summary>
+    public async Task<bool> IsSessionValidAsync(Guid userId, string securityStamp, CancellationToken ct) =>
+        await db.Users.AnyAsync(u => u.Id == userId && u.SecurityStamp == securityStamp, ct);
 
     public async Task<UserDto> GetUserAsync(Guid userId, CancellationToken ct) =>
         ToDto(await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct) ?? throw new NotFoundException());

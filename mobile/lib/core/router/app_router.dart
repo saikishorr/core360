@@ -37,7 +37,7 @@ import '../security/app_lock.dart';
 class _RouterRefresh extends ChangeNotifier {
   _RouterRefresh(Ref ref) {
     ref.listen(sessionProvider, (_, _) => notifyListeners());
-    ref.listen(appLockProvider.select((s) => s.locked), (_, _) => notifyListeners());
+    ref.listen(appLockProvider.select((s) => (s.ready, s.locked)), (_, _) => notifyListeners());
   }
 }
 
@@ -50,11 +50,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
-      final locked = ref.read(appLockProvider).locked;
+      final lock = ref.read(appLockProvider);
       final loc = state.matchedLocation;
       if (session.mode == SessionMode.unknown) return loc == '/splash' ? null : '/splash';
       if (session.mode == SessionMode.signedOut) return loc.startsWith('/welcome') ? null : '/welcome';
-      if (locked) return loc == '/lock' ? null : '/lock';
+      if (!lock.ready) return loc == '/splash' ? null : '/splash';
+      if (lock.locked) return loc == '/lock' ? null : '/lock';
       if (loc == '/splash' || loc == '/lock' || (loc.startsWith('/welcome') && session.mode == SessionMode.signedIn)) return '/home';
       if (loc == '/welcome') return '/home';
       return null;

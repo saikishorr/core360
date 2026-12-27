@@ -55,6 +55,13 @@ public class MonitorTests
     [InlineData("fd00::1", false)]
     [InlineData("::ffff:10.0.0.1", false)]
     [InlineData("2606:4700:4700::1111", true)]
+    [InlineData("::10.0.0.1", false)]
+    [InlineData("64:ff9b::a9fe:a9fe", false)] // NAT64 form of 169.254.169.254
+    [InlineData("64:ff9b::808:808", true)]
+    [InlineData("64:ff9b:1::808:808", false)]
+    [InlineData("2002:7f00:1::", false)] // 6to4 form of 127.0.0.1
+    [InlineData("2002:808:808::", true)]
+    [InlineData("2001:0:808:808::", false)] // Teredo
     public void Network_guard_blocks_non_public_addresses(string ip, bool isPublic) => Assert.Equal(isPublic, NetworkGuard.IsPublic(IPAddress.Parse(ip)));
 
     [Theory]

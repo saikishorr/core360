@@ -59,7 +59,7 @@ public sealed class EntityQueryService(IAppDbContext db)
         q = ApplySort(q, query.SortBy, query.Descending);
 
         var total = await q.CountAsync(ct);
-        var items = await q.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var items = await q.Skip((int)Math.Min((page - 1L) * pageSize, int.MaxValue)).Take(pageSize).ToListAsync(ct);
         return new PagedResult<object>(items.Cast<object>().ToList(), page, pageSize, total);
     }
 

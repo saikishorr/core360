@@ -1,6 +1,15 @@
 # Core360 – Development Progress
 
-Last updated: 2026-12-27. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-12-28. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+
+## Security assessment and hardening (verified 2026-12-28)
+
+- 15 weaknesses fixed across the API, the app and the test dependencies, each with a regression test or re-scan. Findings, fixes and open risks: [assessment](docs/audits/SECURITY_ASSESSMENT_2026-12-28.md).
+- Contract change: `POST /auth/change-password` returns `AuthResponse` instead of `true`. Older app versions still work, but are signed out after a password change.
+- Server upgrades: the example `JWT_SIGNING_KEY` is refused; a reverse proxy on a public address must be listed in `ForwardedHeaders:KnownNetworks`.
+- No migration, no Android change, version unchanged (`0.14.0+22`); APKs were not rebuilt.
+- Verification: **412 Flutter tests**, clean analysis, **241 backend unit + 104 integration tests**, no vulnerable NuGet packages. Not verified on a device or against PostgreSQL.
 
 
 ## Personalised weight-gain plan (verified 2026-12-27)

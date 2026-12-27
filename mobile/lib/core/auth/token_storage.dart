@@ -66,6 +66,23 @@ class PinStore {
     final salt = base64Encode(List.generate(16, (_) => rnd.nextInt(256)));
     await _store.write('pin_salt', salt);
     await _store.write('pin_hash', hashPin(pin, salt));
+    await saveFailures(0, null);
+  }
+
+  /// Failed attempts and the end of the cool-down. Persisted, so restarting the app does not grant new guesses.
+  Future<(int, DateTime?)> failures() async {
+    final until = int.tryParse(await _store.read('pin_cooldown_until') ?? '');
+    return (int.tryParse(await _store.read('pin_failures') ?? '') ?? 0, until == null ? null : DateTime.fromMillisecondsSinceEpoch(until));
+  }
+
+  Future<void> saveFailures(int count, DateTime? cooldownUntil) async {
+    if (count == 0) {
+      await _store.delete('pin_failures');
+      await _store.delete('pin_cooldown_until');
+      return;
+    }
+    await _store.write('pin_failures', '$count');
+    if (cooldownUntil != null) await _store.write('pin_cooldown_until', '${cooldownUntil.millisecondsSinceEpoch}');
   }
 
   Future<bool> verify(String pin) async {
@@ -78,6 +95,7 @@ class PinStore {
   Future<void> clear() async {
     await _store.delete('pin_salt');
     await _store.delete('pin_hash');
+    await saveFailures(0, null);
   }
 
   static String hashPin(String pin, String salt) {

@@ -309,7 +309,7 @@ class SettingsScreen extends ConsumerWidget {
     );
     if (ok != true) return;
     try {
-      await ref.read(apiClientProvider)!.post('/api/v1/auth/change-password', {'currentPassword': current.text, 'newPassword': next.text});
+      await ref.read(sessionProvider.notifier).changePassword(current.text, next.text);
       if (context.mounted) showSnack(context, 'Password changed. Other devices will need to sign in again.');
     } on ApiException catch (e) {
       if (context.mounted) showSnack(context, e.fieldError('currentPassword') ?? e.fieldError('newPassword') ?? e.message, error: true);

@@ -174,7 +174,6 @@ public sealed class DocumentContentController(DocumentService documents) : ApiCo
     public async Task<IActionResult> Download(Guid id, CancellationToken ct)
     {
         var content = await documents.DownloadAsync(id, ct);
-        Response.Headers.XContentTypeOptions = "nosniff";
         return File(content.Stream, content.ContentType, content.FileName);
     }
 }

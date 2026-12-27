@@ -60,6 +60,25 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
     }
 }
 
+/// <summary>Hardening headers for every response, including errors. The API serves personal data only, so nothing may be cached or framed.</summary>
+public sealed class SecurityHeadersMiddleware(RequestDelegate next)
+{
+    public Task InvokeAsync(HttpContext context)
+    {
+        var headers = context.Response.Headers;
+        headers.XContentTypeOptions = "nosniff";
+        headers.XFrameOptions = "DENY";
+        headers["Referrer-Policy"] = "no-referrer";
+        headers.CacheControl = "no-store";
+        if (!context.Request.Path.StartsWithSegments("/swagger")) // Swagger UI needs its own scripts and styles
+        {
+            headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+        }
+
+        return next(context);
+    }
+}
+
 [ApiController]
 [Produces("application/json")]
 public abstract class ApiControllerBase : ControllerBase

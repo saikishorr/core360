@@ -2,6 +2,16 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [Unreleased] - 2026-12-28 - Security hardening
+
+- Password changes and account deletion end every session immediately; the device that changed the password stays signed in.
+- Signing in to a different account asks before erasing the previous account's data; it is never mixed or uploaded.
+- The PIN cool-down survives app restarts, and nothing is shown until the lock state is known.
+- Fix: a dropped connection or busy server no longer signs you out.
+- **Before upgrading a server:** the example `JWT_SIGNING_KEY` is refused, and `X-Forwarded-*` is accepted only from private networks unless `ForwardedHeaders:KnownNetworks` is set.
+- Details: [security assessment](docs/audits/SECURITY_ASSESSMENT_2026-12-28.md).
+
+
 ## [0.14.0] - 2026-12-27 - Weight-gain plan
 
 - Add a Weight-gain plan page with target-weight progress, charts, estimated dates, weekly summary and recommendations.

@@ -75,7 +75,7 @@ public sealed class EntityWriteService(IAppDbContext db, ICurrentUser currentUse
         catch (JsonException ex)
         {
             ResetTracker();
-            return new WriteResult(WriteStatus.Rejected, command.EntityId, null, null, $"Invalid payload: {ex.Message}");
+            return new WriteResult(WriteStatus.Rejected, command.EntityId, null, null, $"Invalid value for '{ex.Path?.TrimStart('$', '.')}'."); // the exception text names internal types
         }
     }
 

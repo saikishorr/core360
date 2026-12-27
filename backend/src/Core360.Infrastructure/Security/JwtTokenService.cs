@@ -29,6 +29,12 @@ public sealed class JwtOptions
         {
             throw new InvalidOperationException("Jwt:SigningKey must be configured with at least 32 bytes (set the Jwt__SigningKey environment variable).");
         }
+
+        // The example value is public, so anyone could forge tokens with it.
+        if (SigningKey.StartsWith("change-me", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Jwt:SigningKey still has the example value. Generate a random one, e.g. with: openssl rand -base64 48");
+        }
     }
 
     public SymmetricSecurityKey Key() => new(Encoding.UTF8.GetBytes(SigningKey));

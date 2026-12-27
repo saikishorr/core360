@@ -33,6 +33,11 @@ class WelcomeScreen extends ConsumerWidget {
                     Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Pill(m.label, color: context.accentOf(m), icon: m.icon)),
                 ]),
                 const SizedBox(height: Spacing.xxl),
+                if (ref.watch(sessionProvider).expired)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: Spacing.lg),
+                    child: AppCard(child: Text('Your session has ended. Sign in again to keep syncing – your data is still on this device.')),
+                  ),
                 FilledButton(onPressed: () => _localOnly(context, ref), child: const Text('Start using Core360')),
                 const SizedBox(height: Spacing.sm),
                 Text('No account needed. Everything is stored encrypted on this phone and works offline.', style: text.bodySmall, textAlign: TextAlign.center),
@@ -125,12 +130,28 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
       await ref.read(serverUrlProvider.notifier).set(_server.text);
       final api = ref.read(apiClientProvider);
       if (api == null) throw ApiException('Enter the server address.');
-      final fromLocal = ref.read(sessionProvider).mode == SessionMode.localOnly;
+      final session = ref.read(sessionProvider.notifier);
+      final owner = await session.dataOwner();
+      // A new account never owns existing account data; for a sign-in this is known only after the server replied.
+      var erase = false;
+      if (widget.register && owner != null) {
+        if (!await _confirmErase()) return;
+        erase = true;
+      }
+      final fromLocal = !erase && ref.read(sessionProvider).mode == SessionMode.localOnly;
       final body = widget.register
           ? {'email': _email.text.trim(), 'password': _password.text, 'displayName': _name.text.trim(), 'timeZone': AppConfig.defaultTimeZone, 'deviceName': 'Android', 'seedDefaults': !fromLocal}
           : {'email': _email.text.trim(), 'password': _password.text, 'deviceName': 'Android'};
       final auth = await api.post(widget.register ? '/api/v1/auth/register' : '/api/v1/auth/login', body, auth: false) as Map;
-      await ref.read(sessionProvider.notifier).signIn(auth.cast<String, dynamic>());
+      if (!erase && owner != null && owner != (auth['user'] as Map)['id']) {
+        if (!await _confirmErase()) return;
+        erase = true;
+      }
+      if (erase) {
+        await session.eraseDevice();
+        await ref.read(serverUrlProvider.notifier).set(_server.text);
+      }
+      await session.signIn(auth.cast<String, dynamic>());
       await ref.read(syncEngineProvider).resetCursor();
       ref.read(syncEngineProvider).schedule(Duration.zero);
     } on ApiException catch (e) {
@@ -139,6 +160,16 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<bool> _confirmErase() async =>
+      mounted &&
+      await confirmDestructive(
+        context,
+        title: 'Erase data of the other account?',
+        message: 'This device still holds data of a different account, including changes that may not have synced. '
+            'It must be erased before you can continue with this account.',
+        confirm: 'Erase and continue',
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -213,14 +244,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
             controller: _server,
             keyboardType: TextInputType.url,
             decoration: const InputDecoration(labelText: 'Server address', hintText: 'https://api.yourdomain.com'),
-            validator: (v) {
-              final uri = Uri.tryParse((v ?? '').trim());
-              if (uri == null || !uri.hasScheme || uri.host.isEmpty) return 'Enter the full server URL';
-              if (uri.scheme != 'https' && !const {'localhost', '10.0.2.2', '127.0.0.1'}.contains(uri.host) && !uri.host.startsWith('192.168.')) {
-                return 'Use https:// to protect your data';
-              }
-              return null;
-            },
+            validator: serverUrlError,
           ),
           const SizedBox(height: Spacing.xl),
           FilledButton(

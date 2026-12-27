@@ -53,6 +53,14 @@ public static class NetworkGuard
         if (address.AddressFamily == AddressFamily.InterNetworkV6)
         {
             var b = address.GetAddressBytes();
+
+            // Transition formats carry an IPv4 address that a gateway on the way may deliver to.
+            if (b.AsSpan(0, 12).SequenceEqual(new byte[] { 0, 0x64, 0xFF, 0x9B, 0, 0, 0, 0, 0, 0, 0, 0 })) return IsPublic(new IPAddress(b.AsSpan(12, 4))); // NAT64
+            if (b[0] == 0x20 && b[1] == 0x02) return IsPublic(new IPAddress(b.AsSpan(2, 4))); // 6to4
+            if (b.AsSpan(0, 12).IndexOfAnyExcept((byte)0) < 0 // IPv4-compatible
+                || (b[0] == 0 && b[1] == 0x64 && b[2] == 0xFF && b[3] == 0x9B) // local-use NAT64
+                || (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0 && b[3] == 0)) return false; // Teredo
+
             return !(address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6Multicast || (b[0] & 0xFE) == 0xFC);
         }
 

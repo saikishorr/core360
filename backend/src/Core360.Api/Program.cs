@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Core360.Api;
 using Core360.Api.Infrastructure;
 using Core360.Application;
+using Core360.Application.Auth;
 using Core360.Application.Common;
 using Core360.Infrastructure;
 using Core360.Infrastructure.Persistence;
@@ -25,7 +26,11 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration, configureDatabase: !builder.Environment.IsEnvironment("Testing"));
 
 builder.Services.AddControllers()
-    .AddJsonOptions(o => JsonDefaults.Configure(o.JsonSerializerOptions))
+    .AddJsonOptions(o =>
+    {
+        JsonDefaults.Configure(o.JsonSerializerOptions);
+        o.AllowInputFormatterExceptionMessages = false; // they contain internal type names
+    })
     .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = InvalidModelStateResponse.Create);
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -43,6 +48,20 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         ValidateLifetime = true,
         ClockSkew = TimeSpan.FromSeconds(30),
         NameClaimType = "sub",
+    };
+    o.Events = new JwtBearerEvents
+    {
+        // A valid signature is not enough: password changes and account deletion end the session at once.
+        OnTokenValidated = async ctx =>
+        {
+            var auth = ctx.HttpContext.RequestServices.GetRequiredService<AuthService>();
+            if (!Guid.TryParse(ctx.Principal?.FindFirstValue("sub"), out var userId)
+                || ctx.Principal?.FindFirstValue("sstamp") is not { } stamp
+                || !await auth.IsSessionValidAsync(userId, stamp, ctx.HttpContext.RequestAborted))
+            {
+                ctx.Fail("The session is no longer valid.");
+            }
+        },
     };
 });
 builder.Services.AddAuthorization();
@@ -68,8 +87,17 @@ builder.Services.AddHealthChecks();
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+    // Only a proxy on this host or a private network may state the client address, otherwise callers could spoof it to
+    // evade the per-IP limits. Add public proxy ranges with ForwardedHeaders:KnownNetworks (comma-separated CIDRs).
     o.KnownNetworks.Clear();
     o.KnownProxies.Clear();
+    var extra = builder.Configuration["ForwardedHeaders:KnownNetworks"]?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];
+    foreach (var cidr in extra.Concat(["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "::1/128", "fc00::/7"]))
+    {
+        var network = System.Net.IPNetwork.Parse(cidr);
+        o.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(network.BaseAddress, network.PrefixLength));
+    }
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -117,6 +145,7 @@ if (!builder.Environment.IsEnvironment("Testing") && builder.Configuration.GetVa
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))

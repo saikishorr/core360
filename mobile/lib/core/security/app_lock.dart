@@ -10,14 +10,17 @@ import '../theme/tokens.dart';
 import '../widgets/widgets.dart';
 
 final class LockState {
-  const LockState({this.pinEnabled = false, this.biometricEnabled = false, this.locked = false, this.autoLockMinutes = AppConfig.defaultAutoLockMinutes});
+  const LockState({this.ready = false, this.pinEnabled = false, this.biometricEnabled = false, this.locked = false, this.autoLockMinutes = AppConfig.defaultAutoLockMinutes});
 
+  /// False until it is known whether a PIN is set; nothing personal may be shown before that.
+  final bool ready;
   final bool pinEnabled;
   final bool biometricEnabled;
   final bool locked;
   final int autoLockMinutes;
 
   LockState copyWith({bool? pinEnabled, bool? biometricEnabled, bool? locked, int? autoLockMinutes}) => LockState(
+        ready: ready,
         pinEnabled: pinEnabled ?? this.pinEnabled,
         biometricEnabled: biometricEnabled ?? this.biometricEnabled,
         locked: locked ?? this.locked,
@@ -35,6 +38,10 @@ class AppLockNotifier extends Notifier<LockState> {
 
   @override
   LockState build() {
+    // Erasing the device removes the PIN; reload so the lock never asks for one that no longer exists.
+    ref.listen(sessionProvider.select((s) => s.mode), (_, mode) {
+      if (mode == SessionMode.signedOut) unawaited(_load());
+    });
     unawaited(_load());
     return const LockState();
   }
@@ -42,7 +49,13 @@ class AppLockNotifier extends Notifier<LockState> {
   Future<void> _load() async {
     final db = ref.read(databaseProvider);
     final hasPin = await ref.read(pinStoreProvider).hasPin();
+    final (failed, until) = await ref.read(pinStoreProvider).failures();
+    _failedAttempts = failed;
+    // Never longer than the cool-down itself, should the device clock have been set back.
+    final latest = DateTime.now().add(_cooldownFor(failed));
+    _cooldownUntil = until != null && until.isAfter(latest) ? latest : until;
     state = LockState(
+      ready: true,
       pinEnabled: hasPin,
       biometricEnabled: hasPin && await db.getValue(_bioKey) == 'true',
       autoLockMinutes: int.tryParse(await db.getValue(_autoKey) ?? '') ?? AppConfig.defaultAutoLockMinutes,
@@ -70,16 +83,21 @@ class AppLockNotifier extends Notifier<LockState> {
     return until.difference(DateTime.now());
   }
 
+  static Duration _cooldownFor(int failed) => Duration(seconds: failed < 5 ? 0 : 30 * (failed - 4));
+
   /// Verifies the PIN; repeated failures impose an increasing cool-down.
   Future<bool> unlockWithPin(String pin) async {
     if (cooldown != null) return false;
     final ok = await ref.read(pinStoreProvider).verify(pin);
     if (ok) {
       _failedAttempts = 0;
+      _cooldownUntil = null;
+      await ref.read(pinStoreProvider).saveFailures(0, null);
       state = state.copyWith(locked: false);
     } else {
       _failedAttempts++;
-      if (_failedAttempts >= 5) _cooldownUntil = DateTime.now().add(Duration(seconds: 30 * (_failedAttempts - 4)));
+      if (_failedAttempts >= 5) _cooldownUntil = DateTime.now().add(_cooldownFor(_failedAttempts));
+      await ref.read(pinStoreProvider).saveFailures(_failedAttempts, _cooldownUntil);
     }
     return ok;
   }
@@ -97,6 +115,8 @@ class AppLockNotifier extends Notifier<LockState> {
 
   Future<void> setPin(String pin) async {
     await ref.read(pinStoreProvider).setPin(pin);
+    _failedAttempts = 0;
+    _cooldownUntil = null;
     state = state.copyWith(pinEnabled: true, locked: false);
   }
 

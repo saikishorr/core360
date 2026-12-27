@@ -57,10 +57,13 @@ final serverUrlProvider = NotifierProvider<ServerUrlNotifier, String>(ServerUrlN
 enum SessionMode { unknown, signedOut, localOnly, signedIn }
 
 final class Session {
-  const Session({this.mode = SessionMode.unknown, this.user = const {}});
+  const Session({this.mode = SessionMode.unknown, this.user = const {}, this.expired = false});
 
   final SessionMode mode;
   final Json user;
+
+  /// Signed out by the server (password changed elsewhere, account deleted, token expired); local data is still here.
+  final bool expired;
 
   bool get isReady => mode == SessionMode.localOnly || mode == SessionMode.signedIn;
 
@@ -73,6 +76,9 @@ class SessionNotifier extends Notifier<Session> {
   static const _modeKey = 'session.mode';
   static const _userKey = 'session.user';
 
+  /// Account the records on this device came from. Outlives an expired session, so they never reach another account.
+  static const _ownerKey = 'session.dataOwner';
+
   @override
   Session build() {
     unawaited(_restore());
@@ -84,18 +90,40 @@ class SessionNotifier extends Notifier<Session> {
     final mode = SessionMode.values.asNameMap()[await db.getValue(_modeKey)] ?? SessionMode.signedOut;
     final userJson = await db.getValue(_userKey);
     final user = userJson == null ? <String, dynamic>{} : Map<String, dynamic>.from(jsonDecodeSafe(userJson));
+    if (user['id'] is String && await db.getValue(_ownerKey) == null) await db.setValue(_ownerKey, user['id'] as String);
     if (mode == SessionMode.signedIn && await ref.read(tokenStorageProvider).refreshToken() == null) {
       await db.setValue(_modeKey, 'signedOut');
-      state = const Session(mode: SessionMode.signedOut);
+      state = const Session(mode: SessionMode.signedOut, expired: true);
       return;
     }
     AppTime.setZone(user['timeZone'] as String? ?? AppConfig.defaultTimeZone);
     state = Session(mode: mode, user: user);
   }
 
+  /// Account that owns the data on this device; null for data created without an account.
+  Future<String?> dataOwner() => ref.read(databaseProvider).getValue(_ownerKey);
+
   Future<void> signIn(Json auth) async {
+    final user = (auth['user'] as Map).cast<String, dynamic>();
+    final owner = await dataOwner();
+    if (owner != null && owner != user['id']) throw StateError('The data on this device belongs to another account.');
     await ref.read(tokenStorageProvider).save(auth['accessToken'] as String, auth['refreshToken'] as String);
-    await _persist(SessionMode.signedIn, (auth['user'] as Map).cast<String, dynamic>());
+    await ref.read(databaseProvider).setValue(_ownerKey, user['id'] as String);
+    await _persist(SessionMode.signedIn, user);
+  }
+
+  /// The server refused this session. Local data stays for the same account to sign in again.
+  Future<void> expire() async {
+    await ref.read(tokenStorageProvider).clear();
+    if (state.mode != SessionMode.signedIn) return;
+    await ref.read(databaseProvider).setValue(_modeKey, SessionMode.signedOut.name);
+    state = const Session(mode: SessionMode.signedOut, expired: true);
+  }
+
+  /// Changing the password ends every session, this one included, so the reply carries new tokens for this device.
+  Future<void> changePassword(String current, String next) async {
+    final auth = await ref.read(apiClientProvider)!.post('/api/v1/auth/change-password', {'currentPassword': current, 'newPassword': next});
+    if (auth is Map) await ref.read(tokenStorageProvider).save(auth['accessToken'] as String, auth['refreshToken'] as String);
   }
 
   Future<void> continueLocally(String displayName) async {
@@ -107,7 +135,6 @@ class SessionNotifier extends Notifier<Session> {
 
   /// Signs out and wipes all local data and credentials from the device.
   Future<void> signOut({bool revoke = true}) async {
-    await ref.read(musicHandlerProvider)?.stop();
     final tokens = ref.read(tokenStorageProvider);
     final api = ref.read(apiClientProvider);
     final refresh = await tokens.refreshToken();
@@ -118,7 +145,13 @@ class SessionNotifier extends Notifier<Session> {
         // Best effort – local sign-out proceeds regardless.
       }
     }
-    await tokens.clear();
+    await eraseDevice();
+  }
+
+  /// Removes all local data, files, the PIN and credentials.
+  Future<void> eraseDevice() async {
+    await ref.read(musicHandlerProvider)?.stop();
+    await ref.read(tokenStorageProvider).clear();
     await ref.read(pinStoreProvider).clear();
     await ref.read(databaseProvider).wipe();
     await deleteLocalDocumentFiles();
@@ -142,14 +175,7 @@ final apiClientProvider = Provider<ApiClient?>((ref) {
   return ApiClient(
     baseUrl: url,
     tokens: ref.watch(tokenStorageProvider),
-    onSessionExpired: () async {
-      // Keep local data; the user signs in again to resume syncing.
-      await ref.read(tokenStorageProvider).clear();
-      final session = ref.read(sessionProvider);
-      if (session.mode == SessionMode.signedIn) {
-        await ref.read(databaseProvider).setValue('session.expired', 'true');
-      }
-    },
+    onSessionExpired: () => ref.read(sessionProvider.notifier).expire(),
   );
 });
 

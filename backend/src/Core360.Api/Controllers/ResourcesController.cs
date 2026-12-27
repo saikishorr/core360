@@ -47,7 +47,18 @@ public sealed class ResourcesController(EntityQueryService queries, EntityWriteS
     [HttpPost("{resource}")]
     public async Task<ActionResult<ApiResponse<object>>> Create(string resource, [FromBody] JsonElement body, [FromHeader(Name = "Idempotency-Key")] Guid? idempotencyKey, CancellationToken ct)
     {
-        var id = body.TryGetProperty("id", out var idProp) && idProp.TryGetGuid(out var given) ? given : Guid.NewGuid();
+        RequireObject(body);
+        var id = Guid.NewGuid();
+        if (body.TryGetProperty("id", out var idProp) && idProp.ValueKind != JsonValueKind.Null)
+        {
+            if (idProp.ValueKind != JsonValueKind.String)
+            {
+                throw ValidationAppException.Single("id", "The id must be a GUID.");
+            }
+
+            id = idProp.TryGetGuid(out var given) ? given : id;
+        }
+
         var result = await writer.ExecuteAsync(new WriteCommand(Resolve(resource), id, body, false, null, idempotencyKey), ct);
         return Map(result, StatusCodes.Status201Created);
     }
@@ -56,7 +67,8 @@ public sealed class ResourcesController(EntityQueryService queries, EntityWriteS
     [HttpPut("{resource}/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> Update(string resource, Guid id, [FromBody] JsonElement body, [FromHeader(Name = "Idempotency-Key")] Guid? idempotencyKey, CancellationToken ct)
     {
-        if (!body.TryGetProperty("version", out var v) || !v.TryGetInt64(out var version))
+        RequireObject(body);
+        if (!body.TryGetProperty("version", out var v) || v.ValueKind != JsonValueKind.Number || !v.TryGetInt64(out var version))
         {
             throw ValidationAppException.Single("version", "The current record version is required.");
         }
@@ -71,6 +83,14 @@ public sealed class ResourcesController(EntityQueryService queries, EntityWriteS
     {
         var result = await writer.ExecuteAsync(new WriteCommand(Resolve(resource), id, null, true, version, null), ct);
         return Map(result, StatusCodes.Status200OK);
+    }
+
+    private static void RequireObject(JsonElement body)
+    {
+        if (body.ValueKind != JsonValueKind.Object)
+        {
+            throw ValidationAppException.Single("request", "A JSON object is required.");
+        }
     }
 
     private static EntityDescriptor Resolve(string resource) =>

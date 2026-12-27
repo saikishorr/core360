@@ -298,7 +298,7 @@ cp deploy/.env.example deploy/.env      # set POSTGRES_PASSWORD and JWT_SIGNING_
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
-- The API listens only on `127.0.0.1:8080`. Put Caddy or Nginx with TLS in front of it (for example `api.yourdomain.com`). Outside Development the API enables HSTS and HTTPS redirection and honours `X-Forwarded-*` headers.
+- The API listens only on `127.0.0.1:8080`. Put Caddy or Nginx with TLS in front of it (for example `api.yourdomain.com`). Outside Development the API enables HSTS and HTTPS redirection and honours `X-Forwarded-*` headers from loopback and private networks (add public proxy ranges with `ForwardedHeaders__KnownNetworks`, comma-separated CIDRs).
 - Liveness check: `GET /health`. Probe it from the reverse proxy or an uptime monitor, because the runtime image ships without curl or wget.
 - PostgreSQL data and uploaded files live in the `db-data` and `blobs` Docker volumes.
 - Schedule backups with cron, for example `15 2 * * * /opt/core360/deploy/backup.sh >> /var/log/core360-backup.log 2>&1`. Test restores regularly. The restore command is in the script header.

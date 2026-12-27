@@ -19,7 +19,7 @@ public sealed class User : Entity
 
     public string Currency { get; set; } = Money.DefaultCurrency;
 
-    /// <summary>Rotated whenever credentials change; invalidates outstanding refresh tokens.</summary>
+    /// <summary>Rotated whenever credentials change; invalidates outstanding access tokens ("sstamp" claim) and refresh tokens.</summary>
     public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
 
     public int FailedLoginCount { get; set; }

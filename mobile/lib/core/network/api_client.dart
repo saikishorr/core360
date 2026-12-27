@@ -36,6 +36,7 @@ class ApiException implements Exception {
         }
         return ApiException('${e['message'] ?? 'Request failed'}', code: e['code'] as String?, status: status, details: details);
       }
+      if (status == 401) return ApiException('Your session has ended. Please sign in again.', status: status);
       if (status == 429) return ApiException('Too many requests. Please wait a moment.', status: status);
       if (status != null) return ApiException('Server error ($status).', status: status);
       return ApiException('Cannot reach the server. You can keep working offline.');
@@ -65,7 +66,8 @@ class ApiClient {
       onError: (error, handler) async {
         final request = error.requestOptions;
         if (error.response?.statusCode == 401 && request.extra['auth'] != false && request.extra['retried'] != true) {
-          if (await _refresh()) {
+          final outcome = await _refresh(request.headers['Authorization'] as String?);
+          if (outcome.renewed) {
             request.extra['retried'] = true;
             final token = await tokens.accessToken();
             request.headers['Authorization'] = 'Bearer $token';
@@ -75,6 +77,8 @@ class ApiClient {
               return handler.next(e);
             }
           }
+          // Offline, rate limited or a server fault says nothing about the session: keep it and report that error instead.
+          if (outcome.failure != null) return handler.next(outcome.failure!);
           await onSessionExpired();
         }
         handler.next(error);
@@ -85,7 +89,7 @@ class ApiClient {
   final Dio dio;
   final TokenStorage tokens;
   final Future<void> Function() onSessionExpired;
-  Completer<bool>? _refreshing;
+  Completer<_RefreshOutcome>? _refreshing;
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) => _send(() => dio.get(path, queryParameters: query));
 
@@ -104,25 +108,42 @@ class ApiClient {
     }
   }
 
-  Future<bool> _refresh() async {
+  /// Replaces the tokens after a request that was sent with [rejected] got a 401.
+  Future<_RefreshOutcome> _refresh(String? rejected) async {
     final inFlight = _refreshing;
     if (inFlight != null) return inFlight.future;
-    final completer = _refreshing = Completer<bool>();
+    final completer = _refreshing = Completer<_RefreshOutcome>();
     try {
-      final refresh = await tokens.refreshToken();
-      if (refresh == null) {
-        completer.complete(false);
-      } else {
-        final response = await dio.post('/api/v1/auth/refresh', data: {'refreshToken': refresh}, options: Options(extra: {'auth': false}));
-        final data = (response.data as Map)['data'] as Map;
-        await tokens.save(data['accessToken'] as String, data['refreshToken'] as String);
-        completer.complete(true);
-      }
-    } catch (_) {
-      completer.complete(false);
+      completer.complete(await _renew(rejected));
+    } catch (e) {
+      // Unreadable reply or storage fault: not proof that the session ended.
+      completer.complete((renewed: false, failure: DioException(requestOptions: RequestOptions(path: _refreshPath), error: e)));
     } finally {
       _refreshing = null;
     }
     return completer.future;
   }
+
+  Future<_RefreshOutcome> _renew(String? rejected) async {
+    final access = await tokens.accessToken();
+    if (access != null && rejected != 'Bearer $access') return (renewed: true, failure: null); // replaced meanwhile
+    final refresh = await tokens.refreshToken();
+    if (refresh == null) return (renewed: false, failure: null);
+    try {
+      final response = await dio.post(_refreshPath, data: {'refreshToken': refresh}, options: Options(extra: {'auth': false}));
+      final data = (response.data as Map)['data'] as Map;
+      await tokens.save(data['accessToken'] as String, data['refreshToken'] as String);
+      return (renewed: true, failure: null);
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 401) return (renewed: false, failure: e);
+      // Refused – unless a password change stored new tokens while this request was under way.
+      final current = await tokens.refreshToken();
+      return (renewed: current != null && current != refresh, failure: null);
+    }
+  }
+
+  static const _refreshPath = '/api/v1/auth/refresh';
 }
+
+/// [failure] is set when the server could not be asked; neither set means the server refused the session.
+typedef _RefreshOutcome = ({bool renewed, DioException? failure});

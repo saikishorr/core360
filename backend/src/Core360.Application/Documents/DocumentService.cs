@@ -108,6 +108,9 @@ public sealed class DocumentService(IAppDbContext db, ICurrentUser currentUser, 
         }
 
         var stream = await blobs.OpenReadAsync(userId, doc.StorageKey, ct) ?? throw new NotFoundException("The stored file is missing.");
-        return new DocumentContent(stream, string.IsNullOrWhiteSpace(doc.FileName) ? $"{doc.Id}" : doc.FileName, doc.ContentType);
+
+        // The record is client-editable, so its type is checked again here.
+        var type = options.AllowedContentTypes.Contains(doc.ContentType) ? doc.ContentType : "application/octet-stream";
+        return new DocumentContent(stream, string.IsNullOrWhiteSpace(doc.FileName) ? $"{doc.Id}" : doc.FileName, type);
     }
 }

@@ -35,13 +35,11 @@ public sealed class AuthController(AuthService auth, ICurrentUser currentUser) :
         return Ok(true);
     }
 
+    /// <summary>Signs out every device; the response holds new tokens for the calling one.</summary>
     [HttpPost("change-password")]
     [Authorize]
-    public async Task<ActionResult<ApiResponse<bool>>> ChangePassword(ChangePasswordRequest request, CancellationToken ct)
-    {
-        await auth.ChangePasswordAsync(currentUser.RequireUserId(), request, ct);
-        return Ok(true);
-    }
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> ChangePassword(ChangePasswordRequest request, CancellationToken ct) =>
+        Ok(await auth.ChangePasswordAsync(currentUser.RequireUserId(), request, ct));
 
     /// <summary>Email verification and password recovery need an email provider; they are disabled until one is configured.</summary>
     [HttpPost("forgot-password")]

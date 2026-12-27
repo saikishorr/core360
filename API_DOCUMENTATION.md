@@ -23,7 +23,7 @@ Base path `/api/v1`. Interactive OpenAPI/Swagger UI at `/swagger` when `Swagger_
 | POST | `/login` | `{ email, password, deviceName? }` | Generic error on failure; 5 failures → 15 min lockout. |
 | POST | `/refresh` | `{ refreshToken }` | Rotates. Re-using a rotated token revokes the whole token family. |
 | POST | `/logout` 🔒 | `{ refreshToken }` | Revokes the token family. |
-| POST | `/change-password` 🔒 | `{ currentPassword, newPassword }` | Revokes all refresh tokens. |
+| POST | `/change-password` 🔒 | `{ currentPassword, newPassword }` | Ends every session of the account at once. Returns `AuthResponse` with new tokens for the calling device. |
 | GET | `/me` 🔒 | – | Current user. |
 | POST | `/forgot-password` | – | Returns 501 until an email provider is configured. |
 
