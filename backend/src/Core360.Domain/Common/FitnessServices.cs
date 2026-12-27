@@ -481,43 +481,156 @@ public static class FitnessPlanner
         return rem == 0 ? utc : new DateTime(utc.Ticks - rem + ticks, DateTimeKind.Utc);
     }
 
-    /// <summary>Workout and meal blocks for one day. <paramref name="mealSlots"/> are the active plan's slots for the weekday.</summary>
-    public static IReadOnlyList<FitnessBlock> PlanDay(DateOnly date, IEnumerable<ScheduledWorkout> workouts, IEnumerable<PlannedMealSlot> mealSlots, IReadOnlyCollection<TimeSpanUtc> shifts, IReadOnlyCollection<TimeSpanUtc> sleepBlocks, TimeZoneInfo zone)
+    private static bool Free(DateTime start, int minutes, IEnumerable<TimeSpanUtc> busy)
     {
+        var end = start.AddMinutes(minutes);
+        return !busy.Any(b => start < b.EndUtc && end > b.StartUtc);
+    }
+
+    public const int MealMaxMoveMinutes = 90;
+
+    /// <summary>
+    /// Keeps a meal at its anchored time unless something is in the way. It then moves in 5-minute steps (nearest first, ties earlier,
+    /// at most 90 min, inside the waking day) clear of <paramref name="hard"/> (cab, travel, sleep, workout) and <paramref name="soft"/>
+    /// (the shift, other meals). When only the shift cannot be avoided the meal is eaten at work; otherwise the anchored time is kept.
+    /// </summary>
+    public static DateTime PlaceMeal(DateTime start, int minutes, DateTime wakeUtc, DateTime sleepStartUtc, IReadOnlyCollection<TimeSpanUtc> hard, IReadOnlyCollection<TimeSpanUtc> soft)
+    {
+        var all = hard.Concat(soft).ToList();
+        foreach (var busy in new[] { all, hard })
+        {
+            if (Free(start, minutes, busy))
+            {
+                return start;
+            }
+
+            for (var d = 5; d <= MealMaxMoveMinutes; d += 5)
+            {
+                foreach (var c in new[] { start.AddMinutes(-d), start.AddMinutes(d) })
+                {
+                    if (c >= wakeUtc && c.AddMinutes(minutes) <= sleepStartUtc && Free(c, minutes, busy))
+                    {
+                        return c;
+                    }
+                }
+            }
+        }
+
+        return start;
+    }
+
+    public const int WindDownMinutes = 60;
+
+    /// <summary>
+    /// Adds an estimated sleep window for late, night and early shifts that have no planned sleep block. Late/night: from an hour after
+    /// getting home. Early start (leaving before 08:00): ending 30 min before preparation.
+    /// </summary>
+    public static List<TimeSpanUtc> WithShiftSleep(IReadOnlyCollection<TimeSpanUtc> sleepBlocks, IEnumerable<(DateTime Start, DateTime First, DateTime Home)> shifts, int sleepMinutes, TimeZoneInfo zone)
+    {
+        var list = sleepBlocks.ToList();
+        foreach (var (start, first, home) in shifts)
+        {
+            var local = TimeZoneHelper.UtcToLocal(start, zone);
+            var dayStart = TimeZoneHelper.LocalToUtc(DateOnly.FromDateTime(local), TimeOnly.MinValue, zone);
+            if (home >= dayStart.AddHours(22) || local.Hour < 4)
+            {
+                if (sleepBlocks.Any(b => b.StartUtc >= home.AddHours(-1) && b.StartUtc < home.AddHours(8)))
+                {
+                    continue;
+                }
+
+                var s = home.AddMinutes(WindDownMinutes);
+                list.Add(new TimeSpanUtc(s, s.AddMinutes(sleepMinutes)));
+            }
+            else if (TimeZoneHelper.UtcToLocal(first, zone).Hour < 8)
+            {
+                if (sleepBlocks.Any(b => b.EndUtc > first.AddHours(-6) && b.EndUtc <= first.AddHours(1)))
+                {
+                    continue;
+                }
+
+                var e = first.AddMinutes(-30);
+                list.Add(new TimeSpanUtc(e.AddMinutes(-sleepMinutes), e));
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// Workout and meal blocks for one day. <paramref name="mealSlots"/> are the active plan's slots for the weekday.
+    /// <paramref name="travel"/>: cab preparation and travel. <paramref name="pinned"/>: blocks the user moved, kept and planned around.
+    /// <paramref name="movedAway"/>: blocks moved to another date. <paramref name="otherWorkouts"/>: workouts moved onto this date.
+    /// </summary>
+    public static IReadOnlyList<FitnessBlock> PlanDay(DateOnly date, IEnumerable<ScheduledWorkout> workouts, IEnumerable<PlannedMealSlot> mealSlots, IReadOnlyCollection<TimeSpanUtc> shifts, IReadOnlyCollection<TimeSpanUtc> sleepBlocks, TimeZoneInfo zone,
+        IReadOnlyCollection<TimeSpanUtc>? travel = null, IReadOnlyDictionary<Guid, TimeSpanUtc>? pinned = null, IReadOnlySet<Guid>? movedAway = null, IReadOnlyList<TimeSpanUtc>? otherWorkouts = null)
+    {
+        otherWorkouts ??= [];
+        TimeSpanUtc? Pinned(Guid id) => pinned?.GetValueOrDefault(id);
         var (wake, sleep) = DayFrame(date, sleepBlocks, zone);
         var day = DietRules.WeekdayOf(date);
         var list = new List<FitnessBlock>();
-        var taken = new List<TimeSpanUtc>();
-        foreach (var w in workouts.Where(w => w.Day == day && TrainingWeek.Applies(w.WeekParity, date)).OrderBy(w => w.SortOrder).ThenBy(w => w.SlotId.ToString(), StringComparer.Ordinal))
+        var taken = new List<TimeSpanUtc>([.. otherWorkouts, .. travel ?? []]);
+        var todays = workouts.Where(w => w.Day == day && TrainingWeek.Applies(w.WeekParity, date)).OrderBy(w => w.SortOrder).ThenBy(w => w.SlotId.ToString(), StringComparer.Ordinal).ToList();
+        taken.AddRange(todays.Select(w => Pinned(WorkoutBlockId(date, w.SlotId))).OfType<TimeSpanUtc>());
+        foreach (var w in todays)
         {
-            if (PlaceWorkout(w.Minutes, wake, sleep, shifts, sleepBlocks, taken) is not { } start)
+            var id = WorkoutBlockId(date, w.SlotId);
+            if (movedAway?.Contains(id) == true)
             {
                 continue;
             }
 
-            var end = start.AddMinutes(w.Minutes);
-            taken.Add(new TimeSpanUtc(start, end));
-            list.Add(new FitnessBlock(WorkoutBlockId(date, w.SlotId), w.SlotId, WorkoutSource, w.RoutineId, RoutineItemKind.Workout, w.Title, start, end, WorkoutReminderMinutes));
+            var fixedTime = Pinned(id);
+            if ((fixedTime?.StartUtc ?? PlaceWorkout(w.Minutes, wake, sleep, shifts, sleepBlocks, taken)) is not { } start)
+            {
+                continue;
+            }
+
+            var end = fixedTime?.EndUtc ?? start.AddMinutes(w.Minutes);
+            if (fixedTime is null)
+            {
+                taken.Add(new TimeSpanUtc(start, end));
+            }
+
+            list.Add(new FitnessBlock(id, w.SlotId, WorkoutSource, w.RoutineId, RoutineItemKind.Workout, w.Title, start, end, WorkoutReminderMinutes));
         }
 
         var workout = list.FirstOrDefault(b => b.Kind == RoutineItemKind.Workout && b.RoutineId is not null) ?? list.FirstOrDefault();
         var dayStart = TimeZoneHelper.LocalToUtc(date, TimeOnly.MinValue, zone);
         var shift = shifts.Where(s => s.StartUtc >= dayStart && s.StartUtc < dayStart.AddDays(1)).OrderBy(s => s.StartUtc).FirstOrDefault();
-        foreach (var m in mealSlots.OrderBy(m => m.SortOrder).ThenBy(m => m.SlotId.ToString(), StringComparer.Ordinal))
+        var meals = mealSlots.OrderBy(m => m.SortOrder).ThenBy(m => m.SlotId.ToString(), StringComparer.Ordinal).ToList();
+        var hard = taken.Concat(sleepBlocks).ToList();
+        var soft = shifts.Concat(meals.Select(m => Pinned(MealBlockId(date, m.SlotId))).OfType<TimeSpanUtc>()).ToList();
+        var moved = otherWorkouts.Count > 0 ? otherWorkouts[0] : null;
+        foreach (var m in meals)
         {
-            var workoutStart = workout?.StartUtc ?? wake.AddHours(9);
+            var id = MealBlockId(date, m.SlotId);
+            if (movedAway?.Contains(id) == true)
+            {
+                continue;
+            }
+
+            var workoutStart = workout?.StartUtc ?? moved?.StartUtc ?? wake.AddHours(9);
             var anchor = m.Anchor switch
             {
                 MealAnchor.Wake => wake,
                 MealAnchor.SleepStart => sleep,
                 MealAnchor.WorkoutStart => workoutStart,
-                MealAnchor.WorkoutEnd => workout?.EndUtc ?? workoutStart.AddMinutes(45),
+                MealAnchor.WorkoutEnd => workout?.EndUtc ?? moved?.EndUtc ?? workoutStart.AddMinutes(45),
                 MealAnchor.ShiftStart => shift?.StartUtc ?? wake.AddHours(4),
                 MealAnchor.ShiftEnd => shift?.EndUtc ?? wake.AddHours(13),
                 _ => dayStart,
             };
-            var start = anchor.AddMinutes(m.OffsetMinutes);
-            list.Add(new FitnessBlock(MealBlockId(date, m.SlotId), m.SlotId, MealSource, null, RoutineItemKind.Meal, m.Name, start, start.AddMinutes(m.DurationMinutes), m.ReminderEnabled ? 0 : null));
+            var fixedTime = Pinned(id);
+            var start = fixedTime?.StartUtc ?? PlaceMeal(anchor.AddMinutes(m.OffsetMinutes), m.DurationMinutes, wake, sleep, hard, soft);
+            var end = fixedTime?.EndUtc ?? start.AddMinutes(m.DurationMinutes);
+            if (fixedTime is null)
+            {
+                soft.Add(new TimeSpanUtc(start, end));
+            }
+
+            list.Add(new FitnessBlock(id, m.SlotId, MealSource, null, RoutineItemKind.Meal, m.Name, start, end, m.ReminderEnabled ? 0 : null));
         }
 
         return list;
@@ -527,15 +640,81 @@ public static class FitnessPlanner
 /// <summary>Goal-aware feedback with inclusive product-vector boundaries; approval is required.</summary>
 public static class FitnessFeedback
 {
-    public static int Adjustment(FitnessGoal goal, decimal rate) => goal == FitnessGoal.Lose
+    /// <summary>The user's weekly gain range replaces the 0.18 / 0.60 defaults when given; rates inside the range change nothing.</summary>
+    public static int Adjustment(FitnessGoal goal, decimal rate, decimal? minKg = null, decimal? maxKg = null) => goal != FitnessGoal.Lose && minKg is { } min && maxKg is { } max
+        ? (rate < min ? 150 : rate > max ? -100 : 0)
+        : goal == FitnessGoal.Lose
         ? (-rate >= 1m ? 150 : -rate <= 0.25m ? -100 : 0)
         : (rate <= 0.18m ? 150 : rate >= 0.6m ? -100 : 0);
 
-    public static GainCheck Evaluate(IReadOnlyCollection<(DateOnly Date, decimal Kg)> readings, DateOnly today, FitnessGoal goal)
+    public static GainCheck Evaluate(IReadOnlyCollection<(DateOnly Date, decimal Kg)> readings, DateOnly today, FitnessGoal goal, decimal? minKg = null, decimal? maxKg = null)
     {
         var check = GainFeedback.Evaluate(readings, today);
         if (check.Advice == GainAdvice.WeighIn) return check;
-        var change = Adjustment(goal, check.RatePerWeek!.Value);
+        var change = Adjustment(goal, check.RatePerWeek!.Value, minKg, maxKg);
         return check with { KcalChange = change, Advice = change > 0 ? GainAdvice.IncreaseKcal : change < 0 ? GainAdvice.DecreaseKcal : GainAdvice.None };
     }
+}
+
+/// <param name="ExpectedKgPerWeek">Estimate from the calorie surplus.</param>
+public sealed record GainTimeline(decimal ExpectedKgPerWeek, int? ExpectedWeeks, int? FastestWeeks, int? SlowestWeeks);
+
+public sealed record IntakeCheck(int Days, int AvgKcal, int AvgProteinG, bool LowKcal, bool LowProtein);
+
+/// <summary>Target-weight timeline, progress and adherence checks (estimates). Mirrors the device's GainPlanMath – same test vectors.</summary>
+public static class GainPlanMath
+{
+    /// <summary>Conventional energy equivalent of 1 kg of body weight; actual weigh-ins replace it as soon as they exist.</summary>
+    public const int KcalPerKg = 7700;
+
+    public const int MinLoggedDays = 3;
+
+    public const int IntakePercent = 90;
+
+    public const int ConsistencyPercent = 75;
+
+    public const int MinPlannedSessions = 4;
+
+    public static decimal ExpectedKgPerWeek(int surplusKcal) => FitRound.Div(surplusKcal * 7L * 100, KcalPerKg) / 100m;
+
+    public static int? WeeksTo(decimal remainingKg, decimal kgPerWeek)
+    {
+        var remaining = Grams(remainingKg);
+        var rate = Grams(kgPerWeek);
+        return remaining <= 0 ? 0 : rate <= 0 ? null : (int)((remaining + rate - 1) / rate);
+    }
+
+    public static GainTimeline Timeline(decimal currentKg, decimal targetKg, int surplusKcal, int minGramsPerWeek, int maxGramsPerWeek)
+    {
+        var left = targetKg - currentKg;
+        var expected = ExpectedKgPerWeek(surplusKcal);
+        return new GainTimeline(expected, WeeksTo(left, expected), WeeksTo(left, maxGramsPerWeek / 1000m), WeeksTo(left, minGramsPerWeek / 1000m));
+    }
+
+    public static DateOnly? ProjectedDate(decimal currentKg, decimal targetKg, decimal kgPerWeek, DateOnly today)
+    {
+        var remaining = Grams(targetKg - currentKg);
+        var rate = Grams(kgPerWeek);
+        return remaining <= 0 ? today : rate <= 0 ? null : today.AddDays((int)((remaining * 7 + rate - 1) / rate));
+    }
+
+    public static decimal Progress(decimal startKg, decimal currentKg, decimal targetKg) =>
+        targetKg <= startKg ? (currentKg >= targetKg ? 1m : 0m) : Math.Clamp((currentKg - startKg) / (targetKg - startKg), 0m, 1m);
+
+    /// <summary>Finished days with at least one logged meal; null with fewer than 3.</summary>
+    public static IntakeCheck? Intake(IReadOnlyCollection<(decimal Kcal, decimal ProteinG)> days, int targetKcal, int targetProteinG)
+    {
+        if (days.Count < MinLoggedDays)
+        {
+            return null;
+        }
+
+        var kcal = (int)decimal.Round(days.Average(d => d.Kcal), 0, MidpointRounding.AwayFromZero);
+        var protein = (int)decimal.Round(days.Average(d => d.ProteinG), 0, MidpointRounding.AwayFromZero);
+        return new IntakeCheck(days.Count, kcal, protein, kcal * 100 < targetKcal * IntakePercent, protein * 100 < targetProteinG * IntakePercent);
+    }
+
+    public static bool IsInconsistent(int planned, int done) => planned >= MinPlannedSessions && done * 100 < planned * ConsistencyPercent;
+
+    private static long Grams(decimal kg) => (long)decimal.Round(kg * 1000m, 0, MidpointRounding.AwayFromZero);
 }

@@ -198,4 +198,67 @@ public sealed class FitnessApiTests(ApiFactory factory)
         var workoutLogs = (await (await c.GetAsync("/api/v1/health-records?pageSize=100")).ReadDataAsync()).EnumerateArray().Count(r => r.GetProperty("metric").GetString() == "workout");
         Assert.Equal(2, workoutLogs);
     }
+
+    [Fact]
+    public async Task Make_up_workout_moved_by_the_device_survives_replanning_and_avoids_the_cab()
+    {
+        var (c, _) = await factory.RegisterAsync();
+        var jacks = await Create(c, "exercise-definitions", new { name = "Jumping Jacks", kind = "timed", defaultDurationSeconds = 30, met = 8.0 });
+        var routine = await Create(c, "workout-routines", new { name = "Upper Body A", goal = "hypertrophy" });
+        await Create(c, "routine-steps", new { workoutRoutineId = routine, exerciseId = jacks, sortOrder = 1, sets = 3, durationSeconds = 600 });
+        await Create(c, "workout-schedule-slots", new { dayOfWeek = "monday", kind = "strength", workoutRoutineId = routine });
+        object Shift(string date, string start, string end, string? pickup = null, long version = 0) => new { shiftDate = date, shiftType = "regular", status = "scheduled", startUtc = start, endUtc = end, cabPickupUtc = pickup, preparationMinutes = 45, travelMinutes = 60, version };
+        // Monday 14:00-22:00 IST with a 12:45 cab: the workout ends before preparation at 12:00 IST.
+        var created = await c.PostJsonAsync("/api/v1/shifts", Shift("2030-12-02", "2030-12-02T08:30:00Z", "2030-12-02T16:30:00Z", "2030-12-02T07:15:00Z"));
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var workout = (await Events(c)).EnumerateArray().Single(e => e.GetProperty("routineKind").GetString() == "workout" && e.GetProperty("routineDate").GetString()!.StartsWith("2030", StringComparison.Ordinal));
+        Assert.True(workout.GetProperty("endUtc").GetDateTime().ToUniversalTime() <= new DateTime(2030, 12, 2, 6, 30, 0, DateTimeKind.Utc));
+
+        // The device moves the missed session to Wednesday and pushes it.
+        var id = workout.GetProperty("id").GetGuid();
+        var payload = System.Text.Json.Nodes.JsonNode.Parse(workout.GetRawText())!.AsObject();
+        payload["startUtc"] = "2030-12-04T08:30:00Z";
+        payload["endUtc"] = "2030-12-04T09:05:00Z";
+        payload["routineDate"] = "2030-12-04";
+        payload["isUserEdited"] = true;
+        var push = await (await c.PostJsonAsync("/api/v1/sync/push", new
+        {
+            deviceId = "test-device",
+            mutations = new[] { new { mutationId = Guid.NewGuid(), entityType = "CalendarEvent", entityId = id, operation = "upsert", baseVersion = workout.GetProperty("version").GetInt64(), payload } },
+        })).ReadDataAsync();
+        Assert.Equal("applied", push.GetProperty("results")[0].GetProperty("status").GetString());
+
+        // Editing Monday's shift re-plans Monday without re-creating or duplicating the moved session.
+        var shift = await created.ReadDataAsync();
+        var edit = await c.PutJsonAsync($"/api/v1/shifts/{shift.GetProperty("id").GetGuid()}", Shift("2030-12-02", "2030-12-02T03:30:00Z", "2030-12-02T11:30:00Z", version: shift.GetProperty("version").GetInt64()));
+        Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+        var kept = (await Events(c)).EnumerateArray().Single(e => e.GetProperty("routineKind").GetString() == "workout" && e.GetProperty("routineDate").GetString()!.StartsWith("2030", StringComparison.Ordinal));
+        Assert.Equal(id, kept.GetProperty("id").GetGuid());
+        Assert.Equal("2030-12-04", kept.GetProperty("routineDate").GetString());
+    }
+
+    [Fact]
+    public async Task Low_intake_and_irregular_training_create_insights()
+    {
+        var (c, _) = await factory.RegisterAsync();
+        await Create(c, "planning-profiles", new { fitnessGoal = "gain", sleepTargetMinutes = 480, sex = "male", birthYear = 2001, heightCm = 165, activityLevel = "sedentary", calorieSurplusKcal = 400, proteinPerKg = 1.8, fatPercent = 25, gainRateMinGramsPerWeek = 250, gainRateMaxGramsPerWeek = 500 });
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5));
+        await Create(c, "health-records", new { date = today.AddDays(-1), metric = "weight", value = 52, unit = "kg", source = "manual" });
+        for (var i = 1; i <= 4; i++)
+        {
+            await Create(c, "health-records", new { date = today.AddDays(-i), metric = "meal", value = 1500, unit = "kcal", source = "manual", notes = "Lunch · 50.0 g protein (estimate)" });
+            await Create(c, "events", new { title = "Workout: Upper Body A", eventType = "timeBlock", startUtc = $"{today.AddDays(-i):yyyy-MM-dd}T09:00:00Z", endUtc = $"{today.AddDays(-i):yyyy-MM-dd}T09:45:00Z", routineKind = "workout", routineDate = today.AddDays(-i), linkedEntityType = "WorkoutRoutine", linkedEntityId = Guid.NewGuid() });
+        }
+
+        var titles = await InsightTitles(c);
+        Assert.Contains(titles, t => t.StartsWith("Eating about ", StringComparison.Ordinal));
+        Assert.Contains(titles, t => t.StartsWith("Protein is about 44 g", StringComparison.Ordinal));
+        Assert.Contains("Workouts are irregular: 0 of 4 done", titles);
+    }
+
+    private static async Task<List<string>> InsightTitles(HttpClient c)
+    {
+        var insights = await (await c.PostAsync("/api/v1/insights/refresh", null)).ReadDataAsync();
+        return [.. (insights.ValueKind == JsonValueKind.Array ? insights : insights.GetProperty("items")).EnumerateArray().Select(i => i.GetProperty("title").GetString()!)];
+    }
 }

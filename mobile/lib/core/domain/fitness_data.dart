@@ -1,9 +1,12 @@
 import 'dart:convert';
 
+import 'package:uuid/uuid.dart';
+
 import '../db/local_store.dart';
 import '../entities/entity_types.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
+import 'calculators.dart';
 import 'fitness.dart';
 import 'routine.dart';
 import 'snapshot.dart';
@@ -18,6 +21,13 @@ String loadLabel(int? count, int? grams) {
   if (count == null || grams == null) return 'Body weight';
   final kg = grams / 1000;
   return '$count × ${kg == kg.roundToDouble() ? kg.toStringAsFixed(0) : kg.toStringAsFixed(1)} kg';
+}
+
+/// The weekly gain range from the diet setup in kg, or null when it was never set.
+(double, double)? gainRangeKg(Json? profile) {
+  final lo = profile?.intOrNull('gainRateMinGramsPerWeek');
+  final hi = profile?.intOrNull('gainRateMaxGramsPerWeek');
+  return lo == null || hi == null || lo >= hi ? null : (lo / 1000, hi / 1000);
 }
 
 String secondsLabel(int seconds) => '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -52,6 +62,20 @@ abstract final class FitnessData {
   static int setsDelta(Json? profile, DateTime today) {
     final until = profile?.date('deloadUntil');
     return until != null && !today.isAfter(until) ? -1 : 0;
+  }
+
+  /// Why today should be a lighter session (one set fewer per exercise), or null. Same thresholds as ShiftSync planning.
+  static String? lowReadiness(DataSnapshot s, DateTime nowUtc) {
+    final now = AppTime.local(nowUtc);
+    final iso = AppTime.isoDate(now);
+    final checks = s[EntityType.energyCheckIn].where((e) => e.utc('atUtc') != null && !e.utc('atUtc')!.isAfter(nowUtc) && AppTime.sameDay(AppTime.local(e.utc('atUtc')!), now)).toList()
+      ..sort((a, b) => b.str('atUtc').compareTo(a.str('atUtc')));
+    final sleeps = s[EntityType.healthRecord].where((r) => r['metric'] == 'sleep' && r['date'] == iso).toList();
+    final slept = sleeps.isEmpty ? null : sleeps.fold(0, (a, r) => a + r.integer('value'));
+    final energy = checks.firstOrNull?.intOrNull('level');
+    final target = profile(s)?.integer('sleepTargetMinutes', 480) ?? 480;
+    if (ShiftSyncCalc.planningEnergy(energy, slept, target, 0) > 2) return null;
+    return [if (slept != null && slept < target - 120) 'you slept ${DateFmt.duration(slept)}', if (energy != null && energy <= 2) 'your energy is $energy/5'].join(' and ');
   }
 
   static bool isSetUp(DataSnapshot s) => s[EntityType.workoutRoutine].isNotEmpty;
@@ -187,26 +211,69 @@ Future<void> reconcileFitnessDays(LocalStore store, Iterable<DateTime> dates) as
   });
   final days = plan == null ? const <Json>[] : await store.all(EntityType.mealPlanDay, parentId: plan.id);
   final mealSlots = <Json>[for (final d in days) ...await store.all(EntityType.mealSlot, parentId: d.id)];
-  final shifts = await store.all(EntityType.workShift);
-  final sleep = <TimeSpanUtc>[
+  final shifts = (await store.all(EntityType.workShift)).where((s) => RoutinePlanner.isActiveShift(s) && s.utc('startUtc') != null && s.utc('endUtc') != null).toList();
+  final planned = <TimeSpanUtc>[
     for (final e in events)
       if (e['routineKind'] == 'sleep' && e.utc('startUtc') != null && e.utc('endUtc') != null) (e.utc('startUtc')!, e.utc('endUtc')!),
   ];
   final shiftSpans = <TimeSpanUtc>[
-    for (final s in shifts)
-      if (RoutinePlanner.isActiveShift(s) && s.utc('startUtc') != null && s.utc('endUtc') != null) (s.utc('startUtc')!, s.utc('endUtc')!.add(Duration(minutes: s.integer('overtimeMinutes')))),
+    for (final s in shifts) (s.utc('startUtc')!, s.utc('endUtc')!.add(Duration(minutes: s.integer('overtimeMinutes')))),
   ];
+
+  final sleepTarget = (await store.all(EntityType.planningProfile)).firstOrNull?.integer('sleepTargetMinutes', 480) ?? 480;
+  final (travel, sleep) = shiftRecovery(shifts, planned, sleepTarget);
 
   for (final iso in isoDates) {
     final date = DateTime.parse(iso);
+    final pinned = {
+      for (final e in events)
+        if (isFitness(e) && e['routineDate'] == iso && e.flag('isUserEdited') && e.utc('startUtc') != null && e.utc('endUtc') != null) e.id: (e.utc('startUtc')!, e.utc('endUtc')!),
+    };
+    final ownIds = {for (final w in workouts) FitnessPlanner.workoutBlockId(date, w.slotId)};
+    final otherWorkouts = [
+      for (final e in events)
+        if (e['routineKind'] == 'workout' && pinned.containsKey(e.id) && !ownIds.contains(e.id)) pinned[e.id]!,
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
     final dayRow = days.where((d) => d['dayOfWeek'] == weekdayOf(date)).firstOrNull;
     final meals = [
       for (final m in mealSlots.where((m) => dayRow != null && m['mealPlanDayId'] == dayRow.id))
         PlannedMealSlot(m.id, m.str('name'), m.str('anchor', 'wake'), m.integer('offsetMinutes'), m.integer('durationMinutes', 20), m.flag('reminderEnabled'), m.dbl('sortOrder')),
     ];
-    final desired = FitnessPlanner.planDay(date, workouts, meals, shiftSpans, sleep);
+    final desired = FitnessPlanner.planDay(
+      date,
+      workouts,
+      meals,
+      shiftSpans,
+      sleep,
+      travel: travel,
+      pinned: pinned,
+      movedAway: {
+        for (final e in events)
+          if (isFitness(e) && e['routineDate'] != iso) e.id,
+      },
+      otherWorkouts: otherWorkouts,
+    );
     await _applyFitness(store, events.where((e) => isFitness(e) && e['routineDate'] == iso).toList(), desired, iso);
   }
+}
+
+/// Cab preparation/travel spans of active [shifts], and [sleep] plus an estimated window for shifts without a planned sleep block.
+(List<TimeSpanUtc>, List<TimeSpanUtc>) shiftRecovery(Iterable<Json> shifts, List<TimeSpanUtc> sleep, int sleepMinutes) {
+  final travel = <TimeSpanUtc>[];
+  final frames = <(DateTime, DateTime, DateTime)>[];
+  for (final s in shifts) {
+    final blocks = ShiftSyncCalc.protected(s);
+    if (blocks.isEmpty) continue;
+    var first = blocks.first.startUtc;
+    var home = blocks.first.endUtc;
+    for (final b in blocks) {
+      if (b.id != 'shift') travel.add((b.startUtc, b.endUtc));
+      if (b.startUtc.isBefore(first)) first = b.startUtc;
+      if (b.endUtc.isAfter(home)) home = b.endUtc;
+    }
+    frames.add((s.utc('startUtc')!, first, home));
+  }
+  return (travel, FitnessPlanner.withShiftSleep(sleep, frames, sleepMinutes));
 }
 
 /// Re-plans today and the next [days] − 1 days (start-up, template and meal-plan edits).
@@ -272,6 +339,8 @@ final class PlateItem {
 
   double get kcal => food.dbl('kcal') * servings;
   double get protein => food.dbl('proteinG') * servings;
+  double get carbs => food.dbl('carbsG') * servings;
+  double get fat => food.dbl('fatG') * servings;
 }
 
 final class PlateSlot {
@@ -284,6 +353,9 @@ final class PlateSlot {
   final Json? block;
 
   double get kcal => items.fold(0, (a, i) => a + i.kcal);
+  double get protein => items.fold(0, (a, i) => a + i.protein);
+  double get carbs => items.fold(0, (a, i) => a + i.carbs);
+  double get fat => items.fold(0, (a, i) => a + i.fat);
 }
 
 /// The day's diet: target with every input, plate scaled to the target, and what was already logged.
@@ -331,9 +403,9 @@ final class DayPlate {
         age: age,
         activity: profile.strOrNull('activityLevel'),
         fitnessGoal: profile.str('fitnessGoal', 'gain'),
-        surplusKcal: 400,
+        surplusKcal: profile.integer('calorieSurplusKcal', 400),
         adjustmentKcal: profile.integer('calorieAdjustmentKcal'),
-        proteinPerKg: profile['fitnessGoal'] == 'lose' ? 2.0 : 1.8,
+        proteinPerKg: profile.dbl('proteinPerKg', 1.8),
         fatPercent: profile.integer('fatPercent', 25),
         conditioningKcal: conditioning,
       );
@@ -396,10 +468,18 @@ final class DayPlate {
   static String _fmt(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
   /// Protein is kept in the meal log's notes as "… · 12 g protein".
-  static double _protein(Json r) => double.tryParse(RegExp(r'([\d.]+) g protein').firstMatch(r.str('notes'))?.group(1) ?? '') ?? 0;
+  static double _protein(Json r) => loggedProteinG(r);
 
   double get plateKcal => slots.fold(0, (a, s) => a + s.kcal);
+  double get plateProtein => slots.fold(0, (a, s) => a + s.protein);
 }
+
+/// Meal-log id for ticking a plan item on a date: ticking twice never logs twice; unticking removes the log.
+String plateLogId(DateTime date, String mealSlotItemId) =>
+    const Uuid().v5(Namespace.url.value, 'core360:fitness:meal-log:${AppTime.isoDate(date)}:$mealSlotItemId');
+
+/// Protein grams a meal log carries in its notes (0 when it has none).
+double loggedProteinG(Json r) => double.tryParse(RegExp(r'([\d.]+) g protein').firstMatch(r.str('notes'))?.group(1) ?? '') ?? 0;
 
 /// Meal-log record for eating [servings] of [food] (kcal value, protein in the notes so the plate rings can sum it).
 Json mealLog(Json food, double servings, DateTime date, {String? slotName, String? mealSlotItemId}) {
@@ -534,7 +614,7 @@ final class FitnessReview {
     final byDay = <String, (double, double)>{};
     for (final m in meals) {
       final prev = byDay[m.str('date')] ?? (0, 0);
-      byDay[m.str('date')] = (prev.$1 + m.dbl('value'), prev.$2 + (double.tryParse(RegExp(r'([\d.]+) g protein').firstMatch(m.str('notes'))?.group(1) ?? '') ?? 0));
+      byDay[m.str('date')] = (prev.$1 + m.dbl('value'), prev.$2 + loggedProteinG(m));
     }
     final target = DayPlate.of(s, today).target;
     return FitnessReview._(

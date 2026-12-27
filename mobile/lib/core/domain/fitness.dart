@@ -532,7 +532,16 @@ abstract final class FitnessPlanner {
   }
 
   /// Start nearest to wake + 7 h (ties: earlier) in [wake + 2 h, sleep − 60 min − length] avoiding shifts ± 30 min, sleep ± 60 min and [taken].
-  static DateTime? placeWorkout(int minutes, DateTime wakeUtc, DateTime sleepStartUtc, List<TimeSpanUtc> shifts, List<TimeSpanUtc> sleepBlocks, List<TimeSpanUtc> taken) {
+  /// [notBefore] (device only, for make-up sessions) rules out times that have already passed.
+  static DateTime? placeWorkout(
+    int minutes,
+    DateTime wakeUtc,
+    DateTime sleepStartUtc,
+    List<TimeSpanUtc> shifts,
+    List<TimeSpanUtc> sleepBlocks,
+    List<TimeSpanUtc> taken, {
+    DateTime? notBefore,
+  }) {
     final busy = <TimeSpanUtc>[
       for (final s in shifts) (s.$1.subtract(const Duration(minutes: shiftBufferMinutes)), s.$2.add(const Duration(minutes: shiftBufferMinutes))),
       for (final s in sleepBlocks) (s.$1.subtract(const Duration(minutes: sleepBufferMinutes)), s.$2.add(const Duration(minutes: sleepBufferMinutes))),
@@ -543,34 +552,95 @@ abstract final class FitnessPlanner {
     DateTime? best;
     for (var c = _align(wakeUtc.add(const Duration(minutes: earliestAfterWakeMinutes))); !c.isAfter(latest); c = c.add(const Duration(minutes: 15))) {
       final end = c.add(Duration(minutes: minutes));
+      if (notBefore != null && c.isBefore(notBefore)) continue;
       if (busy.any((b) => c.isBefore(b.$2) && end.isAfter(b.$1))) continue;
       if (best == null || c.difference(preferred).abs() < best.difference(preferred).abs()) best = c;
     }
     return best;
   }
 
+  static bool _free(DateTime start, int minutes, Iterable<TimeSpanUtc> busy) {
+    final end = start.add(Duration(minutes: minutes));
+    return !busy.any((b) => start.isBefore(b.$2) && end.isAfter(b.$1));
+  }
+
+  static const mealMaxMoveMinutes = 90;
+
+  /// Keeps a meal at its anchored time unless something is in the way. It then moves in 5-minute steps (nearest first, ties earlier,
+  /// at most 90 min, inside the waking day) clear of [hard] (cab, travel, sleep, workout) and [soft] (the shift, other meals). When only
+  /// the shift cannot be avoided the meal is eaten at work; with no free time at all the anchored time is kept.
+  static DateTime placeMeal(DateTime start, int minutes, DateTime wakeUtc, DateTime sleepStartUtc, List<TimeSpanUtc> hard, List<TimeSpanUtc> soft) {
+    final all = [...hard, ...soft];
+    if (_free(start, minutes, all)) return start;
+    for (final busy in [all, hard]) {
+      if (_free(start, minutes, busy)) return start;
+      for (var d = 5; d <= mealMaxMoveMinutes; d += 5) {
+        for (final c in [start.subtract(Duration(minutes: d)), start.add(Duration(minutes: d))]) {
+          if (c.isBefore(wakeUtc) || c.add(Duration(minutes: minutes)).isAfter(sleepStartUtc)) continue;
+          if (_free(c, minutes, busy)) return c;
+        }
+      }
+    }
+    return start;
+  }
+
+  static const windDownMinutes = 60;
+
+  /// Adds an estimated sleep window for late, night and early shifts that have no planned sleep block, so meals and workouts keep
+  /// clear of recovery time even without a shift routine. Late/night: [sleepMinutes] from an hour after getting home. Early start
+  /// (leaving before 08:00): [sleepMinutes] ending 30 min before preparation. [shifts] = (start, first protected start, home).
+  static List<TimeSpanUtc> withShiftSleep(List<TimeSpanUtc> sleepBlocks, Iterable<(DateTime, DateTime, DateTime)> shifts, int sleepMinutes) {
+    final out = [...sleepBlocks];
+    for (final (start, first, home) in shifts) {
+      final local = AppTime.local(start);
+      final dayStart = AppTime.startOfDayUtc(local);
+      if (!home.isBefore(dayStart.add(const Duration(hours: 22))) || local.hour < 4) {
+        if (sleepBlocks.any((b) => !b.$1.isBefore(home.subtract(const Duration(hours: 1))) && b.$1.isBefore(home.add(const Duration(hours: 8))))) continue;
+        final s = home.add(const Duration(minutes: windDownMinutes));
+        out.add((s, s.add(Duration(minutes: sleepMinutes))));
+      } else if (AppTime.local(first).hour < 8) {
+        if (sleepBlocks.any((b) => b.$2.isAfter(first.subtract(const Duration(hours: 6))) && !b.$2.isAfter(first.add(const Duration(hours: 1))))) continue;
+        final e = first.subtract(const Duration(minutes: 30));
+        out.add((e.subtract(Duration(minutes: sleepMinutes)), e));
+      }
+    }
+    return out;
+  }
+
+  /// [travel]: cab preparation and travel (never overlapped). [pinned]: blocks the user moved (id → time), kept where they are and
+  /// planned around. [movedAway]: ids of blocks moved to another date. [otherWorkouts]: workouts moved onto this date.
   static List<FitnessBlock> planDay(
     DateTime date,
     Iterable<ScheduledWorkout> workouts,
     Iterable<PlannedMealSlot> mealSlots,
     List<TimeSpanUtc> shifts,
-    List<TimeSpanUtc> sleepBlocks,
-  ) {
+    List<TimeSpanUtc> sleepBlocks, {
+    List<TimeSpanUtc> travel = const [],
+    Map<String, TimeSpanUtc> pinned = const {},
+    Set<String> movedAway = const {},
+    List<TimeSpanUtc> otherWorkouts = const [],
+  }) {
     final (wake, sleep) = dayFrame(date, sleepBlocks);
     final day = weekdayOf(date);
     final list = <FitnessBlock>[];
-    final taken = <TimeSpanUtc>[];
+    final taken = <TimeSpanUtc>[...otherWorkouts, ...travel];
     final todays = workouts.where((w) => w.day == day && TrainingWeek.applies(w.weekParity, date)).toList()
       ..sort((a, b) {
         final c = a.sortOrder.compareTo(b.sortOrder);
         return c != 0 ? c : a.slotId.compareTo(b.slotId);
       });
     for (final w in todays) {
-      final start = placeWorkout(w.minutes, wake, sleep, shifts, sleepBlocks, taken);
+      if (pinned[workoutBlockId(date, w.slotId)] case final p?) taken.add(p);
+    }
+    for (final w in todays) {
+      final id = workoutBlockId(date, w.slotId);
+      if (movedAway.contains(id)) continue;
+      final fixed = pinned[id];
+      final start = fixed?.$1 ?? placeWorkout(w.minutes, wake, sleep, shifts, sleepBlocks, taken);
       if (start == null) continue;
-      final end = start.add(Duration(minutes: w.minutes));
-      taken.add((start, end));
-      list.add(FitnessBlock(workoutBlockId(date, w.slotId), w.slotId, workoutSource, w.routineId, 'workout', w.title, start, end, workoutReminderMinutes));
+      final end = fixed?.$2 ?? start.add(Duration(minutes: w.minutes));
+      if (fixed == null) taken.add((start, end));
+      list.add(FitnessBlock(id, w.slotId, workoutSource, w.routineId, 'workout', w.title, start, end, workoutReminderMinutes));
     }
     final workout = list.where((b) => b.routineId != null).firstOrNull ?? list.firstOrNull;
     final dayStart = AppTime.startOfDayUtc(date);
@@ -581,21 +651,30 @@ abstract final class FitnessPlanner {
         final c = a.sortOrder.compareTo(b.sortOrder);
         return c != 0 ? c : a.slotId.compareTo(b.slotId);
       });
+    final hard = [...taken, ...sleepBlocks];
+    final soft = [
+      ...shifts,
+      for (final m in meals) ?pinned[mealBlockId(date, m.slotId)],
+    ];
+    final moved = otherWorkouts.firstOrNull;
     for (final m in meals) {
-      final workoutStart = workout?.startUtc ?? wake.add(const Duration(hours: 9));
+      final id = mealBlockId(date, m.slotId);
+      if (movedAway.contains(id)) continue;
+      final workoutStart = workout?.startUtc ?? moved?.$1 ?? wake.add(const Duration(hours: 9));
       final anchor = switch (m.anchor) {
         'wake' => wake,
         'sleepStart' => sleep,
         'workoutStart' => workoutStart,
-        'workoutEnd' => workout?.endUtc ?? workoutStart.add(const Duration(minutes: 45)),
+        'workoutEnd' => workout?.endUtc ?? moved?.$2 ?? workoutStart.add(const Duration(minutes: 45)),
         'shiftStart' => shift?.$1 ?? wake.add(const Duration(hours: 4)),
         'shiftEnd' => shift?.$2 ?? wake.add(const Duration(hours: 13)),
         _ => dayStart,
       };
-      final start = anchor.add(Duration(minutes: m.offsetMinutes));
-      list.add(
-        FitnessBlock(mealBlockId(date, m.slotId), m.slotId, mealSource, null, 'meal', m.name, start, start.add(Duration(minutes: m.durationMinutes)), m.reminderEnabled ? 0 : null),
-      );
+      final fixed = pinned[id];
+      final start = fixed?.$1 ?? placeMeal(anchor.add(Duration(minutes: m.offsetMinutes)), m.durationMinutes, wake, sleep, hard, soft);
+      final end = fixed?.$2 ?? start.add(Duration(minutes: m.durationMinutes));
+      if (fixed == null) soft.add((start, end));
+      list.add(FitnessBlock(id, m.slotId, mealSource, null, 'meal', m.name, start, end, m.reminderEnabled ? 0 : null));
     }
     return list;
   }
@@ -603,7 +682,14 @@ abstract final class FitnessPlanner {
 
 /// Goal-aware feedback. Boundary values are inclusive, matching the product test vectors.
 abstract final class FitnessFeedback {
-  static int adjustment(String goal, double rate) => goal == 'lose'
+  /// The user's weekly gain range (kg) replaces the 0.18 / 0.60 defaults when given; rates inside the range change nothing.
+  static int adjustment(String goal, double rate, {double? minKg, double? maxKg}) => goal != 'lose' && minKg != null && maxKg != null
+      ? (rate < minKg
+            ? 150
+            : rate > maxKg
+            ? -100
+            : 0)
+      : goal == 'lose'
       ? (-rate >= 1.0
             ? 150
             : -rate <= 0.25
@@ -615,10 +701,10 @@ abstract final class FitnessFeedback {
             ? -100
             : 0);
 
-  static GainCheck evaluate(List<(DateTime, double)> readings, DateTime today, String goal) {
+  static GainCheck evaluate(List<(DateTime, double)> readings, DateTime today, String goal, {double? minKg, double? maxKg}) {
     final check = GainFeedback.evaluate(readings, today);
     if (check.advice == GainAdvice.weighIn) return check;
-    final change = adjustment(goal, check.ratePerWeek!);
+    final change = adjustment(goal, check.ratePerWeek!, minKg: minKg, maxKg: maxKg);
     return GainCheck(
       check.movingAverage,
       check.ratePerWeek,
@@ -632,4 +718,72 @@ abstract final class FitnessFeedback {
       change,
     );
   }
+}
+
+/// Estimated time to a target weight. Weeks are whole weeks, rounded up; null when the rate does not lead there.
+final class GainTimeline {
+  const GainTimeline(this.expectedKgPerWeek, this.expectedWeeks, this.fastestWeeks, this.slowestWeeks);
+
+  final double expectedKgPerWeek;
+  final int? expectedWeeks;
+  final int? fastestWeeks;
+  final int? slowestWeeks;
+}
+
+final class IntakeCheck {
+  const IntakeCheck(this.days, this.avgKcal, this.avgProteinG, this.lowKcal, this.lowProtein);
+
+  final int days;
+  final int avgKcal;
+  final int avgProteinG;
+  final bool lowKcal;
+  final bool lowProtein;
+}
+
+/// Target-weight timeline, progress and adherence checks. Everything here is an estimate. Mirrors the server's GainPlanMath.
+abstract final class GainPlanMath {
+  /// Conventional energy equivalent of 1 kg of body weight; real responses vary, so actual weigh-ins replace it as soon as they exist.
+  static const kcalPerKg = 7700;
+  static const minLoggedDays = 3;
+  static const intakePercent = 90;
+  static const consistencyPercent = 75;
+  static const minPlannedSessions = 4;
+
+  static double expectedKgPerWeek(int surplusKcal) => _div(surplusKcal * 7 * 100, kcalPerKg) / 100;
+
+  static int? weeksTo(double remainingKg, double kgPerWeek) {
+    final remaining = (remainingKg * 1000).round();
+    final rate = (kgPerWeek * 1000).round();
+    if (remaining <= 0) return 0;
+    return rate <= 0 ? null : (remaining + rate - 1) ~/ rate;
+  }
+
+  static GainTimeline timeline(double currentKg, double targetKg, int surplusKcal, int minGramsPerWeek, int maxGramsPerWeek) {
+    final left = targetKg - currentKg;
+    final expected = expectedKgPerWeek(surplusKcal);
+    return GainTimeline(expected, weeksTo(left, expected), weeksTo(left, maxGramsPerWeek / 1000), weeksTo(left, minGramsPerWeek / 1000));
+  }
+
+  /// Date the target is reached at an observed weekly rate; null when the rate does not lead there.
+  static DateTime? projectedDate(double currentKg, double targetKg, double kgPerWeek, DateTime today) {
+    final remaining = ((targetKg - currentKg) * 1000).round();
+    final rate = (kgPerWeek * 1000).round();
+    if (remaining <= 0) return AppTime.dateOnly(today);
+    if (rate <= 0) return null;
+    final days = (remaining * 7 + rate - 1) ~/ rate;
+    return DateTime(today.year, today.month, today.day + days);
+  }
+
+  static double progress(double startKg, double currentKg, double targetKg) =>
+      targetKg <= startKg ? (currentKg >= targetKg ? 1 : 0) : ((currentKg - startKg) / (targetKg - startKg)).clamp(0, 1).toDouble();
+
+  /// [days] = (kcal, protein g) of finished days with at least one logged meal; null with fewer than 3.
+  static IntakeCheck? intake(List<(double, double)> days, int targetKcal, int targetProteinG) {
+    if (days.length < minLoggedDays) return null;
+    final kcal = (days.fold(0.0, (a, d) => a + d.$1) / days.length + 1e-9).round();
+    final protein = (days.fold(0.0, (a, d) => a + d.$2) / days.length + 1e-9).round();
+    return IntakeCheck(days.length, kcal, protein, kcal * 100 < targetKcal * intakePercent, protein * 100 < targetProteinG * intakePercent);
+  }
+
+  static bool isInconsistent(int planned, int done) => planned >= minPlannedSessions && done * 100 < planned * consistencyPercent;
 }

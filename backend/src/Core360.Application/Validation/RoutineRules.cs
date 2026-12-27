@@ -130,7 +130,8 @@ public sealed class RoutineShiftHook : IEntityWriteHook<WorkShift>
         var protectedIds = (await ctx.Db.Set<RoutineLog>().AsNoTracking()
             .Where(l => !l.IsDeleted && l.CalendarEventId != null && l.Status != RoutineLogStatus.Skipped)
             .Select(l => l.CalendarEventId!.Value).ToListAsync(ct)).ToHashSet();
-        var fitnessDates = new[] { shift.ShiftDate, previous?.ShiftDate ?? shift.ShiftDate }.Distinct().ToList();
+        // The next day too: its waking time follows a late or night shift.
+        var fitnessDates = new[] { shift.ShiftDate, previous?.ShiftDate ?? shift.ShiftDate }.SelectMany(d => new[] { d, d.AddDays(1) }).Distinct().ToList();
         if (templates.Count == 0 && existing.Count == 0)
         {
             // No shift routine: workouts and meals still move with the shift.

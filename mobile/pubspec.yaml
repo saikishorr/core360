@@ -1,7 +1,7 @@
 name: core360
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.13.0+21
+version: 0.14.0+22
 
 environment:
   sdk: ^3.14.0

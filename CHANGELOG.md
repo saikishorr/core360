@@ -2,6 +2,15 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.14.0] - 2026-12-27 - Weight-gain plan
+
+- Add a Weight-gain plan page with target-weight progress, charts, estimated dates, weekly summary and recommendations.
+- Add an optional upper/lower dumbbell program and six-meal Indian budget plan (vegetarian Saturday); reversible from setup.
+- Today's plate shows calories, protein, carbs and fat per meal, preparation tips, affordable swaps, "Ate all" and missed-meal options.
+- Meals and workouts avoid cab, preparation and commute time; missed workouts move to a free slot.
+- Fix: saved calorie surplus, protein and weekly gain range are now used on the device.
+
+
 ## [Unreleased] - 2026-12-16 - Windows APK builder
 
 - Add `apk-builder.cmd` to open a local HTML page with APK build controls, live status/logs, retry and downloads.

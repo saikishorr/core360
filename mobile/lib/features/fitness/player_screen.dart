@@ -92,7 +92,10 @@ List<Json> sessionStepResults(RoutineSummary r, Map<int, SetResult> results) {
 
 /// Full-screen timed player: Get ready → Exercise → Rest → … → Done. Works offline; timing is wall-clock based.
 class WorkoutPlayerScreen extends ConsumerStatefulWidget {
-  const WorkoutPlayerScreen({super.key, this.routineId});
+  const WorkoutPlayerScreen({super.key, this.routineId, this.light = false});
+
+  /// One set fewer per exercise (a low-recovery day).
+  final bool light;
 
   /// Null = resume the saved session.
   final String? routineId;
@@ -103,6 +106,7 @@ class WorkoutPlayerScreen extends ConsumerStatefulWidget {
 
 class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with WidgetsBindingObserver {
   RoutineSummary? _r;
+  int _setsDelta = 0;
   PlayerState? _state;
   DateTime? _startedAt;
   final Map<int, SetResult> _results = {};
@@ -172,7 +176,8 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
       return;
     }
     final resume = saved != null && saved['routineId'] == routine.id;
-    final setsDelta = resume ? saved.integer('setsDelta') : FitnessData.setsDelta(FitnessData.profile(s), AppTime.today());
+    final setsDelta = resume ? saved.integer('setsDelta') : (widget.light ? -1 : FitnessData.setsDelta(FitnessData.profile(s), AppTime.today()));
+    _setsDelta = setsDelta;
     final r = RoutineSummary(
       routine,
       FitnessData.stepsOf(s[EntityType.routineStep], routine.id),
@@ -214,7 +219,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
       'routineId': _r!.routine.id,
       'routineName': _r!.routine.str('name'),
       'startedAtUtc': AppTime.isoUtc(_startedAt!),
-      'setsDelta': FitnessData.setsDelta(FitnessData.profile(_snapshot!), AppTime.today()),
+      'setsDelta': _setsDelta,
       'state': s.toJson(),
       'results': {for (final e in _results.entries) '${e.key}': e.value.toJson()},
       'pausedMsInSegment': _pausedMsInSegment,

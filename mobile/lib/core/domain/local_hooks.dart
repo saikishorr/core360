@@ -76,9 +76,10 @@ Future<void> runLocalHooks(LocalStore store, EntityType type, Json? previous, Js
       await reconcileCab(store, saved);
       await reconcileRoutineForShift(store, saved, previous);
       // Workouts and meals follow the new sleep blocks and the shift (server: FitnessPlanSync from RoutineShiftHook).
+      // The next day too: its waking time follows a late or night shift.
       await reconcileFitnessDays(store, {
-        if (saved.date('shiftDate') != null) saved.date('shiftDate')!,
-        if (previous?.date('shiftDate') != null) previous!.date('shiftDate')!,
+        for (final d in [saved.date('shiftDate'), previous?.date('shiftDate')])
+          if (d != null) ...[d, DateTime(d.year, d.month, d.day + 1)],
       });
     case EntityType.workoutScheduleSlot || EntityType.mealSlot || EntityType.mealPlan || EntityType.mealPlanDay || EntityType.workoutRoutine || EntityType.routineStep:
       // Template, plan or routine-length changes re-plan the coming week (server: WorkoutSlotPlanHook / MealSlotPlanHook).

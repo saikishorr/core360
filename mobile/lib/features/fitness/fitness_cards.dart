@@ -58,7 +58,7 @@ class WeightTrendCard extends StatelessWidget {
     if (readings.length < 2) return const SizedBox.shrink();
     final today = AppTime.today();
     final profile = FitnessData.profile(snapshot);
-    final check = FitnessFeedback.evaluate(readings, today, profile?.str('fitnessGoal', 'gain') ?? 'gain');
+    final check = FitnessFeedback.evaluate(readings, today, profile?.str('fitnessGoal', 'gain') ?? 'gain', minKg: gainRangeKg(profile)?.$1, maxKg: gainRangeKg(profile)?.$2);
     final goal = WeightTrend.activeGoal(snapshot);
     final trend = WeightTrend.compute(readings, today, (goal?['targetValue'] as num?)?.toDouble());
     final t = Theme.of(context).textTheme;
@@ -77,7 +77,7 @@ class WeightTrendCard extends StatelessWidget {
         Text(
           switch (check.advice) {
             GainAdvice.weighIn => '${check.weighIns14} weigh-in(s) in 14 days – weigh in at least 4 times to check the rate.',
-            GainAdvice.increaseKcal => 'Below your target gain two weeks running – see Recommendations.',
+            GainAdvice.increaseKcal => 'Below your target rate over the last two weeks – see Recommendations.',
             GainAdvice.decreaseKcal => 'Faster than your target gain – see Recommendations.',
             GainAdvice.none => 'Rate compares this week’s average with two weeks ago.',
           },

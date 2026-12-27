@@ -415,3 +415,9 @@ class RefreshableList extends ConsumerWidget {
     return onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list);
   }
 }
+
+/// Standard page padding that keeps content at a readable width on tablets and desktop windows.
+EdgeInsets pagePadding(BuildContext context, {double maxWidth = 840}) {
+  final side = (MediaQuery.sizeOf(context).width - maxWidth) / 2;
+  return EdgeInsets.symmetric(horizontal: side > 16 ? side : 16, vertical: 12);
+}

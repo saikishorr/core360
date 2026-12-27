@@ -1,6 +1,17 @@
 # Core360 – Development Progress
 
-Last updated: 2026-12-16. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-12-27. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+
+## Personalised weight-gain plan (verified 2026-12-27)
+
+- New **Weight-gain plan** page (`/life/fitness/gain`, Home fitness → Weight-gain plan): progress to the target weight, planned and actual-pace dates, daily/weekly/monthly weight chart, calculated targets, today's tracking, 7-day calories/protein, exercise progress, missed sessions and recommendations. Two columns from 900 px.
+- Optional reversible program `GainProgram`: Upper/Lower A/B on Mon/Tue/Thu/Sat, recovery walks Wed/Fri, Sunday rest, six Indian budget meals a day with a vegetarian Saturday. Turning it off restores the earlier plan and schedule; nothing logged is deleted. Loads are fitted to the equipment list.
+- Setup now edits target weight, surplus, protein, fat and weekly gain range. **Fixed:** the device plate previously ignored the saved surplus and protein, and feedback ignored the saved gain range.
+- ShiftSync: meals and workouts avoid preparation, cab and commute time; sleep is estimated around late/night/early shifts when no sleep block exists; blocks the user moved are kept. App upkeep moves a missed session once to a free slot within two days; missed meals can be moved or skipped.
+- New insights on both sides: low calories, low protein, irregular training, stalled gain. Shared Dart/C# vectors in `gain_program_test.dart` / `GainPlanTests.cs`.
+- No migration, new table, package or Android change. The program, page and missed-session handling run on the device; the server re-plans shifts and computes insights.
+- Verification: **400 Flutter tests**, clean analysis, **234 backend unit + 86 integration tests**; version `0.14.0+22`. Not verified on a physical device. There is no Windows or web target: wide layouts were checked at 1280 px in widget tests.
 
 
 ## Windows Command Prompt and HTML APK builder (verified 2026-12-16)

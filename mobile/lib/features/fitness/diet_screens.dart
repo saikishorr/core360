@@ -10,6 +10,8 @@ import 'package:uuid/uuid.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/fitness.dart';
 import '../../core/domain/fitness_data.dart';
+import '../../core/domain/fitness_reschedule.dart';
+import '../../core/domain/gain_program.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
@@ -20,6 +22,8 @@ import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
 import 'fitness_forms.dart';
 
+export '../../core/domain/fitness_data.dart' show plateLogId;
+
 final dietRoutes = <RouteBase>[
   GoRoute(path: '/life/diet', builder: (_, _) => const TodayPlateScreen()),
   GoRoute(path: '/life/diet/plan', builder: (_, _) => const MealPlanScreen()),
@@ -27,9 +31,6 @@ final dietRoutes = <RouteBase>[
   GoRoute(path: '/life/diet/foods', builder: (_, _) => const FoodsScreen()),
   GoRoute(path: '/life/diet/log', builder: (_, _) => const LogFoodScreen()),
 ];
-
-/// Meal-log id for ticking a plan item on a date: ticking twice never logs twice; unticking removes the log.
-String plateLogId(DateTime date, String mealSlotItemId) => const Uuid().v5(Namespace.url.value, 'core360:fitness:meal-log:${AppTime.isoDate(date)}:$mealSlotItemId');
 
 /// Is [food] forbidden on [date] by an active diet rule?
 bool forbiddenOn(DataSnapshot s, Json food, DateTime date) => DietRules.isForbiddenOn(food.str('dietClass'), weekdayOf(date), s[EntityType.dietRule]);
@@ -111,6 +112,12 @@ class _TodayPlateScreenState extends ConsumerState<TodayPlateScreen> {
       if (!ok) return;
     }
     await store.save(EntityType.healthRecord, {'id': id, ...mealLog(food, item.servings, _day, slotName: slot.slot.str('name'), mealSlotItemId: item.item.id)});
+  }
+
+  Future<void> _tickAll(DataSnapshot s, PlateSlot slot, Set<String> logged) async {
+    for (final item in slot.items) {
+      if (!logged.contains(plateLogId(_day, item.item.id))) await _tick(s, slot, item, true);
+    }
   }
 
   Future<void> _swap(DataSnapshot s, PlateSlot slot, PlateItem item) async {
@@ -203,8 +210,9 @@ class _TodayPlateScreenState extends ConsumerState<TodayPlateScreen> {
               onAction: () => context.push('/life/fitness/setup'),
             );
           }
+          final weekday = weekdayOf(_day);
           return ListView(
-            padding: Spacing.page,
+            padding: pagePadding(context),
             children: [
               Pill(FitnessData.profile(s)?['fitnessGoal'] == 'lose' ? 'Losing' : 'Gaining'),
               if (rules.isNotEmpty)
@@ -289,11 +297,22 @@ class _TodayPlateScreenState extends ConsumerState<TodayPlateScreen> {
                     ),
                   ),
                 ),
+              for (final m in missedMeals(s, plate, AppTime.nowUtc())) MissedMealCard(meal: m, plate: plate),
               for (final slot in plate.slots) ...[
                 SectionHeader(
                   '${slot.slot.str('name')}${slot.block == null ? '' : ' · ${DateFmt.time(AppTime.local(slot.block!.utc('startUtc')!))}'}',
                   icon: Icons.restaurant_outlined,
+                  action: slot.items.any((i) => !logged.contains(plateLogId(_day, i.item.id))) ? 'Ate all' : null,
+                  onAction: () => _tickAll(s, slot, logged),
                 ),
+                if (slot.items.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
+                    child: Text(
+                      '≈ ${slot.kcal.round()} kcal · protein ${slot.protein.round()} g · carbs ${slot.carbs.round()} g · fat ${slot.fat.round()} g',
+                      style: t.bodySmall,
+                    ),
+                  ),
                 for (final item in slot.items)
                   CheckboxListTile(
                     value: logged.contains(plateLogId(_day, item.item.id)),
@@ -302,15 +321,101 @@ class _TodayPlateScreenState extends ConsumerState<TodayPlateScreen> {
                       '${item.food.str('name')} × ${item.servings == item.servings.roundToDouble() ? item.servings.toStringAsFixed(0) : item.servings.toStringAsFixed(1)}',
                     ),
                     subtitle: Text(
-                      '${item.food.str('servingDescription')} · ≈ ${item.kcal.round()} kcal · ${item.protein.toStringAsFixed(1)} g protein${item.scaled ? ' · scaled' : ''}',
+                      '${item.food.str('servingDescription')} · ≈ ${item.kcal.round()} kcal · P ${item.protein.toStringAsFixed(1)} · C ${item.carbs.toStringAsFixed(0)} · F ${item.fat.toStringAsFixed(1)} g${item.scaled ? ' · scaled' : ''}',
                     ),
                     secondary: IconButton(tooltip: 'Swap ${item.food.str('name')}', icon: const Icon(Icons.swap_horiz), onPressed: () => _swap(s, slot, item)),
                   ),
+                if (slot.items.isNotEmpty) MealTips(snapshot: s, slot: slot, weekday: weekday),
               ],
               const SizedBox(height: 96),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Collapsed preparation tips and cheaper swaps for one meal.
+class MealTips extends StatelessWidget {
+  const MealTips({super.key, required this.snapshot, required this.slot, required this.weekday});
+
+  final DataSnapshot snapshot;
+  final PlateSlot slot;
+  final String weekday;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    String servings(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+    final lines = <Widget>[];
+    for (final i in slot.items) {
+      final tip = MealGuidance.tip(i.food, i.item);
+      final swaps = MealGuidance.alternatives(snapshot, i.food, i.servings, weekday);
+      if (tip == null && swaps.isEmpty) continue;
+      lines.addAll([
+        Text(i.food.str('name'), style: t.titleSmall),
+        if (tip != null) Text(tip),
+        if (swaps.isNotEmpty)
+          Text('Affordable swap, about the same calories: ${swaps.map((x) => '${x.$1.str('name')} × ${servings(x.$2)} (${x.$1.str('servingDescription')})').join(' or ')}', style: t.bodySmall),
+        const SizedBox(height: Spacing.sm),
+      ]);
+    }
+    if (lines.isEmpty) return const SizedBox.shrink();
+    return ExpansionTile(
+      title: Text('Preparation and swaps', style: t.bodyMedium),
+      tilePadding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
+      childrenPadding: const EdgeInsets.fromLTRB(Spacing.lg, 0, Spacing.lg, Spacing.sm),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      children: lines,
+    );
+  }
+}
+
+/// A meal whose time has passed with nothing ticked: move it, or spread its calories over the meals that are left.
+class MissedMealCard extends ConsumerWidget {
+  const MissedMealCard({super.key, required this.meal, required this.plate});
+
+  final MissedMeal meal;
+  final DayPlate plate;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = meal.slot.slot.str('name');
+    final at = meal.moveTo;
+    final kcal = meal.slot.kcal.round();
+    final next = meal.next?.slot.str('name');
+    Future<void> run(Future<void> Function() action) async {
+      try {
+        await action();
+      } catch (_) {
+        if (context.mounted) showSnack(context, 'Could not update the meal. Please try again.', error: true);
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: Spacing.sm),
+      child: AppCard(
+        accent: AppColors.warning,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$name was not logged', style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              at != null
+                  ? 'If you missed it, there is time for it at ${DateFmt.time(AppTime.local(at))}. If you ate it, tick it below.'
+                  : 'If you missed it, add its ≈ $kcal kcal to ${next == null ? 'tomorrow by eating as planned – there is no need to catch up' : '$next and later meals (extra roti, rice, milk or peanuts)'}. If you ate it, tick it below.',
+            ),
+            Wrap(
+              spacing: Spacing.sm,
+              children: [
+                if (at != null)
+                  FilledButton.tonal(onPressed: () => run(() => moveMeal(ref.read(localStoreProvider), meal.slot.block!, at)), child: Text('Move to ${DateFmt.time(AppTime.local(at))}')),
+                TextButton(onPressed: () => run(() => skipBlock(ref.read(localStoreProvider), meal.slot.block!)), child: const Text('Skip')),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -336,7 +441,7 @@ class MealPlanScreen extends ConsumerWidget {
           final days = s[EntityType.mealPlanDay].where((d) => d['mealPlanId'] == plan.id).toList()
             ..sort((a, b) => weekdays.indexOf(a.str('dayOfWeek')).compareTo(weekdays.indexOf(b.str('dayOfWeek'))));
           return ListView(
-            padding: Spacing.page,
+            padding: pagePadding(context),
             children: [
               Pill(FitnessData.profile(s)?['fitnessGoal'] == 'lose' ? 'Losing' : 'Gaining'),
               RecordTile(
@@ -474,7 +579,7 @@ class GroceryScreen extends ConsumerWidget {
             (byCat[l.category] ??= []).add(l);
           }
           return ListView(
-            padding: Spacing.page,
+            padding: pagePadding(context),
             children: [
               Pill(FitnessData.profile(s)?['fitnessGoal'] == 'lose' ? 'Losing' : 'Gaining'),
               const Text('Quantities for 7 days of the active plan, portions scaled to today’s target. Approximate.'),

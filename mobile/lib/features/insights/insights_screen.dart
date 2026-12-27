@@ -50,7 +50,7 @@ class InsightsScreen extends ConsumerWidget {
           return ListView(padding: Spacing.page, children: [
             Text('Rule-based recommendations. Each one explains why it appears; nothing changes unless you approve it.', style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: Spacing.md),
-            for (final i in insights) Padding(padding: const EdgeInsets.only(bottom: Spacing.sm), child: _InsightCard(insight: i)),
+            for (final i in insights) Padding(padding: const EdgeInsets.only(bottom: Spacing.sm), child: InsightCard(insight: i)),
           ]);
         },
       ),
@@ -58,8 +58,8 @@ class InsightsScreen extends ConsumerWidget {
   }
 }
 
-class _InsightCard extends ConsumerWidget {
-  const _InsightCard({required this.insight});
+class InsightCard extends ConsumerWidget {
+  const InsightCard({super.key, required this.insight});
 
   final LocalInsight insight;
 

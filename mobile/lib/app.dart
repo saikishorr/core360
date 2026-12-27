@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/domain/fitness_data.dart';
+import 'core/domain/fitness_reschedule.dart';
 import 'core/domain/snapshot.dart';
 import 'core/domain/routine.dart';
 import 'core/notifications/notification_service.dart';
@@ -94,6 +95,7 @@ class _Core360AppState extends ConsumerState<Core360App>
       () async {
         await refreshUpcomingRoutine(ref.read(localStoreProvider));
         await refreshUpcomingFitness(ref.read(localStoreProvider));
+        await autoRescheduleWorkouts(ref.read(localStoreProvider));
         await autoShiftPlan(ref.read(localStoreProvider), EntityType.workShift);
         // Opt-in passive signals: read once when the app opens (no-op while every signal is off).
         await ref.read(signalsProvider.notifier).refreshAndImport();

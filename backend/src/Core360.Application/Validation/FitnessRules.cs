@@ -341,7 +341,17 @@ public static class FitnessPlanSync
         var sleep = (await ctx.Db.Set<CalendarEvent>().Where(e => e.RoutineKind == RoutineItemKind.Sleep && e.StartUtc < windowEnd && e.EndUtc > windowStart).ToListAsync(ct))
             .Concat(ctx.SideEffects.OfType<CalendarEvent>().Where(e => e.RoutineKind == RoutineItemKind.Sleep))
             .Where(e => !e.IsDeleted).DistinctBy(e => e.Id).Select(e => new TimeSpanUtc(e.StartUtc, e.EndUtc)).ToList();
-        var shiftSpans = shifts.Where(RoutinePlanner.IsActiveShift).Select(s => new TimeSpanUtc(s.StartUtc, s.EndUtc.AddMinutes(s.OvertimeMinutes))).ToList();
+        var active = shifts.Where(RoutinePlanner.IsActiveShift).Select(s => (Shift: s, Blocks: ShiftSyncCalculator.Protected(s))).ToList();
+        var shiftSpans = active.Select(a => new TimeSpanUtc(a.Shift.StartUtc, a.Shift.EndUtc.AddMinutes(a.Shift.OvertimeMinutes))).ToList();
+        // Cab preparation and travel are never overlapped; shifts without a planned sleep block get an estimated recovery window.
+        var travel = active.SelectMany(a => a.Blocks).Where(b => b.Id != "shift").Select(b => new TimeSpanUtc(b.StartUtc, b.EndUtc)).ToList();
+        var sleepTarget = await ctx.Db.Set<PlanningProfile>().AsNoTracking().Where(p => !p.IsDeleted).Select(p => (int?)p.SleepTargetMinutes).FirstOrDefaultAsync(ct) ?? 480;
+        sleep = FitnessPlanner.WithShiftSleep(sleep, active.Select(a => (a.Shift.StartUtc, a.Blocks.Min(b => b.StartUtc), a.Blocks.Max(b => b.EndUtc))), sleepTarget, zone);
+
+        // Blocks the user (or a make-up session) moved: kept in place, and never re-created on their original date.
+        var candidateIds = dates.SelectMany(d => slots.Select(s => FitnessPlanner.WorkoutBlockId(d, s.Id)).Concat(mealSlots.Select(m => FitnessPlanner.MealBlockId(d, m.Id)))).ToHashSet();
+        var elsewhere = (await ctx.Db.Set<CalendarEvent>().IgnoreQueryFilters().AsNoTracking()
+            .Where(e => e.UserId == ctx.UserId && candidateIds.Contains(e.Id) && (e.RoutineDate == null || !dates.Contains(e.RoutineDate.Value))).Select(e => e.Id).ToListAsync(ct)).ToHashSet();
 
         var protectedIds = (await ctx.Db.Set<RoutineLog>().AsNoTracking()
             .Where(l => !l.IsDeleted && l.CalendarEventId != null && l.Status != RoutineLogStatus.Skipped)
@@ -357,7 +367,12 @@ public static class FitnessPlanSync
             var dayRow = days.FirstOrDefault(d => d.DayOfWeek == DietRules.WeekdayOf(date));
             var meals = dayRow is null ? [] : mealSlots.Where(s => s.MealPlanDayId == dayRow.Id)
                 .Select(s => new PlannedMealSlot(s.Id, s.Name, s.Anchor, s.OffsetMinutes, s.DurationMinutes, s.ReminderEnabled, s.SortOrder)).ToList();
-            var desired = FitnessPlanner.PlanDay(date, workouts, meals, shiftSpans, sleep, zone);
+            var pinned = existing.Where(e => e.RoutineDate == date && e.IsUserEdited && !e.IsDeleted).ToDictionary(e => e.Id, e => new TimeSpanUtc(e.StartUtc, e.EndUtc));
+            var ownIds = workouts.Select(w => FitnessPlanner.WorkoutBlockId(date, w.SlotId)).ToHashSet();
+            var otherWorkouts = existing.Where(e => pinned.ContainsKey(e.Id) && e.RoutineKind == RoutineItemKind.Workout && !ownIds.Contains(e.Id))
+                .OrderBy(e => e.StartUtc).Select(e => new TimeSpanUtc(e.StartUtc, e.EndUtc)).ToList();
+            var movedAway = existing.Where(e => e.RoutineDate != date).Select(e => e.Id).Concat(elsewhere).ToHashSet();
+            var desired = FitnessPlanner.PlanDay(date, workouts, meals, shiftSpans, sleep, zone, travel, pinned, movedAway, otherWorkouts);
             Apply(existing.Where(e => e.RoutineDate == date).ToList(), desired, date, ctx, protectedIds);
         }
     }

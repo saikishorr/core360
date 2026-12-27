@@ -7,6 +7,7 @@ import '../utils/formatters.dart';
 import '../utils/json.dart';
 import 'fitness.dart';
 import 'fitness_data.dart';
+import 'gain_program.dart';
 import 'insights.dart';
 import 'snapshot.dart';
 import 'wellbeing.dart';
@@ -131,7 +132,7 @@ List<LocalInsight> fitnessInsights(DataSnapshot s, DateTime nowUtc) {
   if (profile != null && profile['sex'] != null && profile['heightCm'] != null) {
     final readings = WeightTrend.readings(s[EntityType.healthRecord]);
     final goal = profile.str('fitnessGoal', 'gain');
-    final check = FitnessFeedback.evaluate(readings, today, goal);
+    final check = FitnessFeedback.evaluate(readings, today, goal, minKg: gainRangeKg(profile)?.$1, maxKg: gainRangeKg(profile)?.$2);
     final change = check.kcalChange;
     final adjustment = profile.integer('calorieAdjustmentKcal');
     if (check.advice == GainAdvice.weighIn) {
@@ -151,15 +152,104 @@ List<LocalInsight> fitnessInsights(DataSnapshot s, DateTime nowUtc) {
           key: 'fitness-$goal-$week-$change',
           module: AppModule.life,
           level: InsightLevel.suggestion,
-          title: '${goal == 'lose' ? 'Loss' : 'Gain'} trend: ${change > 0 ? '+' : ''}$change kcal',
+          title: '${goal == 'lose' ? 'Loss' : change > 0 && check.ratePerWeek! < 0.05 ? 'Weight gain has stalled' : 'Gain'}${goal != 'lose' && change > 0 && check.ratePerWeek! < 0.05 ? '' : ' trend'}: ${change > 0 ? '+' : ''}$change kcal',
           explanation:
               '7-day averages give ${check.ratePerWeek!.toStringAsFixed(2)} kg/week. '
-              '${goal == 'lose' ? 'Target loss: 0.25-1 kg/week. Targets never fall below BMR.' : 'Target gain: 0.18-0.60 kg/week.'} Changes need your approval.',
+              '${goal == 'lose' ? 'Target loss: 0.25-1 kg/week. Targets never fall below BMR.' : 'Target gain: ${_range(gainRangeKg(profile))} kg/week.'} Changes need your approval.',
           route: '/life/diet',
           action: proposed < -500 || proposed > 500 ? null : SuggestedAction('Adjust by $change kcal', EntityType.planningProfile, {...profile, 'calorieAdjustmentKcal': proposed}),
         ),
       );
     }
+  }
+  if (profile != null && profile.str('fitnessGoal', 'gain') == 'gain') out.addAll(_adherence(s, today, week));
+  return out;
+}
+
+String _range((double, double)? r) => r == null ? '0.18-0.60' : '${r.$1.toStringAsFixed(2)}-${r.$2.toStringAsFixed(2)}';
+
+/// Meals logged on each of the last 7 finished days (days without a log are unknown, not zero).
+List<(double, double)> loggedDays(DataSnapshot s, DateTime today) {
+  final from = AppTime.isoDate(DateTime(today.year, today.month, today.day - 7));
+  final to = AppTime.isoDate(today);
+  final byDay = <String, (double, double)>{};
+  for (final r in s[EntityType.healthRecord].where((r) => r['metric'] == 'meal')) {
+    final d = r.str('date');
+    if (d.compareTo(from) < 0 || d.compareTo(to) >= 0) continue;
+    final p = byDay[d] ?? (0, 0);
+    byDay[d] = (p.$1 + r.dbl('value'), p.$2 + loggedProteinG(r));
+  }
+  return byDay.values.toList();
+}
+
+/// (planned, done) strength sessions on the last 14 finished days; optional sessions are not counted.
+(int, int) recentSessions(DataSnapshot s, DateTime today) {
+  final from = AppTime.isoDate(DateTime(today.year, today.month, today.day - 14));
+  final to = AppTime.isoDate(today);
+  bool inside(String d) => d.compareTo(from) >= 0 && d.compareTo(to) < 0;
+  final planned = s[EntityType.calendarEvent]
+      .where((e) => e['routineKind'] == 'workout' && e['linkedEntityType'] == 'WorkoutRoutine' && inside(e.str('routineDate')) && !e.str('title').endsWith('(optional)'))
+      .length;
+  final routines = s.index(EntityType.workoutRoutine);
+  final done = s[EntityType.workoutSession]
+      .where((w) => w['status'] != 'abandoned' && inside(w.str('date')) && routines[w['workoutRoutineId']]?['goal'] != 'conditioning')
+      .length;
+  return (planned, done);
+}
+
+/// Low intake, low protein and irregular training (gain goal). Mirrors the server's GainIntakeRule and TrainingConsistencyRule.
+List<LocalInsight> _adherence(DataSnapshot s, DateTime today, String week) {
+  final out = <LocalInsight>[];
+  final target = DayPlate.of(s, today).target;
+  final day = weekdayOf(today);
+  if (target != null) {
+    // Conditioning calories of today do not belong in a weekly comparison.
+    final kcalTarget = target.targetKcal - target.conditioningKcal;
+    final check = GainPlanMath.intake(loggedDays(s, today), kcalTarget, target.proteinG);
+    if (check != null && check.lowKcal) {
+      final foods = MealGuidance.calorieDense(s, day);
+      out.add(
+        LocalInsight(
+          key: 'intake-kcal-$week',
+          module: AppModule.life,
+          level: InsightLevel.warning,
+          title: 'Eating about ${kcalTarget - check.avgKcal} kcal a day below target',
+          explanation:
+              'Average ≈ ${check.avgKcal} of $kcalTarget kcal over ${check.days} logged days (estimates).'
+              '${foods.isEmpty ? '' : ' Affordable additions: ${foods.map((f) => '${f.str('name')} (≈ ${f.dbl('kcal').round()} kcal)').join(', ')}.'}'
+              ' If meals were eaten but not logged, log them first.',
+          route: '/life/diet',
+        ),
+      );
+    }
+    if (check != null && check.lowProtein) {
+      final foods = MealGuidance.proteinRich(s, day);
+      out.add(
+        LocalInsight(
+          key: 'intake-protein-$week',
+          module: AppModule.life,
+          level: InsightLevel.suggestion,
+          title: 'Protein is about ${target.proteinG - check.avgProteinG} g a day short',
+          explanation:
+              'Average ≈ ${check.avgProteinG} of ${target.proteinG} g over ${check.days} logged days (estimates).'
+              '${foods.isEmpty ? '' : ' Budget options: ${foods.map((f) => '${f.str('name')} (${f.dbl('proteinG').toStringAsFixed(0)} g)').join(', ')}.'}',
+          route: '/life/diet',
+        ),
+      );
+    }
+  }
+  final (planned, done) = recentSessions(s, today);
+  if (GainPlanMath.isInconsistent(planned, done)) {
+    out.add(
+      LocalInsight(
+        key: 'training-consistency-$week',
+        module: AppModule.life,
+        level: InsightLevel.suggestion,
+        title: 'Workouts are irregular: $done of $planned done',
+        explanation: 'In the last 14 days. Muscle gain depends on regular training – move sessions to days that suit your shifts, or plan fewer and complete them.',
+        route: '/life/fitness/schedule',
+      ),
+    );
   }
   return out;
 }

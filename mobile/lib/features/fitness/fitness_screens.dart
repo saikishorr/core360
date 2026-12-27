@@ -9,7 +9,9 @@ import '../../core/db/local_store.dart';
 import '../../core/domain/fitness.dart';
 import '../../core/domain/fitness_data.dart';
 import '../../core/domain/fitness_seed.dart';
+import '../../core/domain/gain_program.dart';
 import '../../core/domain/snapshot.dart';
+import '../../core/domain/wellbeing.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
@@ -19,12 +21,14 @@ import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
 import 'diet_screens.dart';
 import 'fitness_forms.dart';
+import 'gain_plan_screen.dart';
 import 'player_screen.dart';
 import 'illustrations/exercise_illustration.dart';
 export 'illustrations/exercise_illustration.dart';
 
 final fitnessRoutes = <RouteBase>[
   GoRoute(path: '/life/fitness', builder: (_, _) => const FitnessHubScreen()),
+  GoRoute(path: '/life/fitness/gain', builder: (_, _) => const GainPlanScreen()),
   GoRoute(path: '/life/fitness/setup', builder: (_, _) => const FitnessSetupScreen()),
   GoRoute(path: '/life/fitness/schedule', builder: (_, _) => const TrainingScheduleScreen()),
   GoRoute(path: '/life/fitness/equipment', builder: (_, _) => const EquipmentScreen()),
@@ -40,7 +44,7 @@ final fitnessRoutes = <RouteBase>[
   ),
   GoRoute(
     path: '/life/fitness/play/:id',
-    builder: (_, s) => WorkoutPlayerScreen(routineId: s.pathParameters['id']!),
+    builder: (_, s) => WorkoutPlayerScreen(routineId: s.pathParameters['id']!, light: s.uri.queryParameters['light'] == '1'),
   ),
   GoRoute(path: '/life/fitness/player', builder: (_, _) => const WorkoutPlayerScreen()),
   ...dietRoutes,
@@ -99,7 +103,7 @@ class FitnessHubScreen extends ConsumerWidget {
           final equipment = s[EntityType.equipmentItem];
           final today = todaysWorkout(s, AppTime.nowUtc());
           return ListView(
-            padding: Spacing.page,
+            padding: pagePadding(context),
             children: [
               const ModuleHeader(module: AppModule.life, title: 'Train at home', subtitle: 'Goal-aware workouts and home-food diet'),
               const SizedBox(height: Spacing.md),
@@ -116,11 +120,13 @@ class FitnessHubScreen extends ConsumerWidget {
                 if (today != null) TodayWorkoutCard(snapshot: s),
                 StatGrid(
                   children: [
+                    if (FitnessData.profile(s)?['fitnessGoal'] != 'lose')
+                      HubTile(icon: Icons.trending_up, label: 'Weight-gain plan', caption: 'Progress & targets', color: c, onTap: () => context.push('/life/fitness/gain')),
                     HubTile(icon: Icons.restaurant_menu, label: 'Today’s plate', caption: 'Diet & hydration', color: c, onTap: () => context.push('/life/diet')),
                     HubTile(
                       icon: Icons.calendar_view_week,
                       label: 'Weekly plan',
-                      caption: '${s[EntityType.workoutScheduleSlot].length} training days',
+                      caption: '${s[EntityType.workoutScheduleSlot].where((x) => x['isActive'] != false).length} training days',
                       color: c,
                       onTap: () => context.push('/life/fitness/schedule'),
                     ),
@@ -258,11 +264,13 @@ class TodayWorkoutCard extends StatelessWidget {
     final iso = block.str('routineDate');
     final done = snapshot[EntityType.workoutSession].any((x) => x['date'] == iso && x['workoutRoutineId'] == routine?.id && x['status'] == 'completed');
     final start = AppTime.local(block.utc('startUtc')!);
+    final tired = done || routine == null ? null : FitnessData.lowReadiness(snapshot, AppTime.nowUtc());
     return Padding(
       padding: const EdgeInsets.only(bottom: Spacing.md),
       child: AppCard(
         accent: context.accentOf(AppModule.life),
-        child: Row(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(
           children: [
             const Icon(Icons.fitness_center),
             const SizedBox(width: Spacing.md),
@@ -291,6 +299,12 @@ class TodayWorkoutCard extends StatelessWidget {
               ),
           ],
         ),
+          if (tired != null) ...[
+            const SizedBox(height: Spacing.sm),
+            Text('Recovery looks low today: $tired.'),
+            TextButton(onPressed: () => context.push('/life/fitness/play/${routine!.id}?light=1'), child: const Text('Start a lighter session (1 set fewer)')),
+          ],
+        ]),
       ),
     );
   }
@@ -311,6 +325,11 @@ class _FitnessSetupScreenState extends ConsumerState<FitnessSetupScreen> {
   final _birthYear = TextEditingController();
   final _height = TextEditingController();
   final _weight = TextEditingController();
+  final _target = TextEditingController();
+  final _surplus = TextEditingController();
+  final _protein = TextEditingController();
+  final _fat = TextEditingController();
+  bool _program = false;
   String _activity = 'moderate';
   int _gainMin = 250;
   int _gainMax = 500;
@@ -324,6 +343,9 @@ class _FitnessSetupScreenState extends ConsumerState<FitnessSetupScreen> {
     _birthYear.dispose();
     _height.dispose();
     _weight.dispose();
+    for (final c in [_target, _surplus, _protein, _fat]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -339,6 +361,13 @@ class _FitnessSetupScreenState extends ConsumerState<FitnessSetupScreen> {
     _activity = p?.strOrNull('activityLevel') ?? 'moderate';
     _gainMin = p?.integer('gainRateMinGramsPerWeek', 250) ?? 250;
     _gainMax = p?.integer('gainRateMaxGramsPerWeek', 500) ?? 500;
+    final target = (WeightTrend.activeGoal(s)?['targetValue'] as num?)?.toDouble();
+    _target.text = target == null ? '' : target.toStringAsFixed(target == target.roundToDouble() ? 0 : 1);
+    _surplus.text = '${p?.integer('calorieSurplusKcal', 400) ?? 400}';
+    _protein.text = '${_goal == 'lose' ? 1.8 : p?.dbl('proteinPerKg', 1.8) ?? 1.8}';
+    _fat.text = '${p?.integer('fatPercent', 25) ?? 25}';
+    // New setups start on the program; an existing schedule is only replaced when the user asks for it.
+    _program = _goal == null || GainProgram.isActive(s);
     _acknowledged = p?['fitnessSafetyAcknowledgedAtUtc'] != null;
     final rule = s[EntityType.dietRule].where((r) => r['dayOfWeek'] == 'saturday').firstOrNull;
     _eggsNonVeg = rule == null || rule['treatEggAsNonVeg'] != false;
@@ -356,6 +385,20 @@ class _FitnessSetupScreenState extends ConsumerState<FitnessSetupScreen> {
     if (height == null || height < 120 || height > 230) error ??= 'Height must be between 120 and 230 cm';
     if (weight == null || weight < 20 || weight > 400) error ??= 'Enter your current weight in kg';
     if (_gainMin >= _gainMax) error ??= 'The weekly gain range must be low to high';
+    final gaining = _goal == 'gain';
+    double? number(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.'));
+    final target = number(_target);
+    final surplus = int.tryParse(_surplus.text.trim());
+    final protein = number(_protein);
+    final fat = int.tryParse(_fat.text.trim());
+    if (gaining) {
+      if (_target.text.trim().isNotEmpty && target == null) error ??= 'Enter the target weight in kg';
+      if (target != null && weight != null && target <= weight) error ??= 'The target weight must be above your current weight';
+      if (target != null && height != null && target * 10000 / (height * height) > 30) error ??= 'That target is above a healthy range for your height';
+      if (surplus == null || surplus < 250 || surplus > 500) error ??= 'The surplus must be between 250 and 500 kcal';
+      if (protein == null || protein < 1.6 || protein > 2.2) error ??= 'Protein must be between 1.6 and 2.2 g per kg';
+      if (fat == null || fat < 25 || fat > 30) error ??= 'Fat must be 25–30 % of calories';
+    }
     if (error != null) {
       showSnack(context, error, error: true);
       return;
@@ -390,14 +433,28 @@ class _FitnessSetupScreenState extends ConsumerState<FitnessSetupScreen> {
           'birthYear': year,
           'heightCm': height,
           'activityLevel': _activity,
-          'calorieSurplusKcal': profile?.integer('calorieSurplusKcal', 400) ?? 400,
-          'proteinPerKg': _goal == 'lose' ? 2.0 : 1.8,
-          'fatPercent': profile?.integer('fatPercent', 25) ?? 25,
+          'calorieSurplusKcal': gaining ? surplus : profile?.integer('calorieSurplusKcal', 400) ?? 400,
+          'proteinPerKg': gaining ? protein : 2.0,
+          'fatPercent': gaining ? fat : profile?.integer('fatPercent', 25) ?? 25,
           'gainRateMinGramsPerWeek': _gainMin,
           'gainRateMaxGramsPerWeek': _gainMax,
           'fitnessSafetyAcknowledgedAtUtc': profile?['fitnessSafetyAcknowledgedAtUtc'] ?? AppTime.isoUtc(AppTime.nowUtc()),
         });
-        await FitnessSeed.selectGoal(store, ns, _goal!);
+        final wanted = gaining && _program;
+        var restored = true;
+        if (GainProgram.isActive(s) && !wanted) restored = await GainProgram.remove(store, ns);
+        // Re-saving the same goal keeps the plan and training days the user has now.
+        if (previousGoal != _goal || !restored || activeMealPlan(await store.all(EntityType.mealPlan)) == null) await FitnessSeed.selectGoal(store, ns, _goal!);
+        if (wanted) await GainProgram.apply(store, ns);
+        if (gaining && target != null) {
+          final goal = WeightTrend.activeGoal(s);
+          if ((goal?['targetValue'] as num?)?.toDouble() != target) {
+            await store.save(EntityType.goal, {
+              if (goal != null) ...goal else ...{'title': 'Reach target weight', 'horizon': 'longTerm', 'area': 'health', 'status': 'inProgress', 'targetMetric': 'weight'},
+              'targetValue': target,
+            });
+          }
+        }
         final latest = FitnessData.latestWeightKg(s[EntityType.healthRecord]);
         if (latest == null || (latest - weight!).abs() >= 0.05) {
           await store.save(EntityType.healthRecord, {
@@ -434,7 +491,7 @@ class _FitnessSetupScreenState extends ConsumerState<FitnessSetupScreen> {
           _load(s);
           final t = Theme.of(context).textTheme;
           return ListView(
-            padding: Spacing.page,
+            padding: pagePadding(context),
             children: [
               AppCard(
                 accent: AppColors.warning,
@@ -476,7 +533,7 @@ class _FitnessSetupScreenState extends ConsumerState<FitnessSetupScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(goal == 'gain' ? 'Increase weight' : 'Decrease weight', style: t.titleLarge),
-                                Text(goal == 'gain' ? 'Lean muscle - Full Body A/B' : 'Fat loss - Bodyweight circuit'),
+                                Text(goal == 'gain' ? 'Lean muscle - dumbbell strength training' : 'Fat loss - Bodyweight circuit'),
                               ],
                             ),
                           ),
@@ -519,8 +576,56 @@ class _FitnessSetupScreenState extends ConsumerState<FitnessSetupScreen> {
                 items: [for (final a in DietMath.activityLevels) DropdownMenuItem(value: a, child: Text(DietMath.activityLabels[a]!))],
                 onChanged: (v) => setState(() => _activity = v ?? 'moderate'),
               ),
-              SectionHeader(_goal == 'lose' ? 'Target loss' : 'Target gain'),
-              Text(_goal == 'lose' ? '0.25-1 kg per week. Calories never fall below BMR.' : '0.18-0.60 kg per week (lean gain).'),
+              if (_goal == 'lose') ...[
+                const SectionHeader('Target loss'),
+                const Text('0.25-1 kg per week. Calories never fall below BMR.'),
+              ] else ...[
+                const SectionHeader('Target gain'),
+                TextField(
+                  controller: _target,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Target weight', suffixText: 'kg', helperText: 'Saved as your weight goal'),
+                ),
+                const SizedBox(height: Spacing.sm),
+                Text('Gain per week: ${(_gainMin / 1000).toStringAsFixed(2)}–${(_gainMax / 1000).toStringAsFixed(2)} kg'),
+                RangeSlider(
+                  values: RangeValues(_gainMin.clamp(100, 700).toDouble(), _gainMax.clamp(100, 700).toDouble()),
+                  min: 100,
+                  max: 700,
+                  divisions: 12,
+                  labels: RangeLabels('$_gainMin g', '$_gainMax g'),
+                  semanticFormatterCallback: (v) => '${v.round()} grams per week',
+                  onChanged: (v) => setState(() {
+                    _gainMin = v.start.round();
+                    _gainMax = v.end.round();
+                  }),
+                ),
+                TextField(
+                  controller: _surplus,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Calorie surplus', suffixText: 'kcal', helperText: '250–500 above maintenance; less surplus means less fat gain'),
+                ),
+                const SizedBox(height: Spacing.md),
+                TextField(
+                  controller: _protein,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Protein', suffixText: 'g per kg', helperText: '1.6–2.2'),
+                ),
+                const SizedBox(height: Spacing.md),
+                TextField(
+                  controller: _fat,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Fat', suffixText: '% of calories', helperText: '25–30; carbohydrates are the rest'),
+                ),
+                const SectionHeader('Program'),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _program,
+                  onChanged: (v) => setState(() => _program = v),
+                  title: const Text('4-day upper/lower split and budget meal plan'),
+                  subtitle: const Text('Mon and Thu upper body, Tue and Sat lower body, six Indian meals a day. Replaces your current training days and meal plan until you turn it off.'),
+                ),
+              ],
               const SectionHeader('Saturday'),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -634,7 +739,7 @@ class RoutineDetailScreen extends ConsumerWidget {
                   label: const Text('Start'),
                 ),
           body: ListView(
-            padding: Spacing.page,
+            padding: pagePadding(context),
             children: [
               AppCard(
                 child: Column(
@@ -796,7 +901,7 @@ class RoutineBuilderScreen extends ConsumerWidget {
           body: Column(
             children: [
               Padding(
-                padding: Spacing.page,
+                padding: pagePadding(context),
                 child: AppCard(
                   accent: missing.isEmpty ? null : AppColors.warning,
                   child: Text(
@@ -922,7 +1027,7 @@ class TrainingScheduleScreen extends ConsumerWidget {
       type: EntityType.workoutScheduleSlot,
       title: 'Weekly training plan',
       emptyIcon: Icons.calendar_view_week,
-      emptyMessage: 'Run the fitness setup to add Mon/Wed/Fri strength days and optional conditioning.',
+      emptyMessage: 'Run the fitness setup to add strength days and optional conditioning.',
       header: (context, _) => Padding(
         padding: const EdgeInsets.only(bottom: Spacing.sm),
         child: Column(
@@ -930,7 +1035,7 @@ class TrainingScheduleScreen extends ConsumerWidget {
           children: [
             Text(
               'This week is week ${TrainingWeek.parity(AppTime.today()) == 1 ? 'A' : 'B'}. Strength follows your selected goal; "Burn 100 Calories" stays optional and at most twice a week. '
-              'Workouts are placed in shift-free time, never inside a shift or within an hour of your sleep block.',
+              'Workouts are placed in shift-free time, never during cab travel, inside a shift or within an hour of your sleep block.',
             ),
             Align(
               alignment: Alignment.centerLeft,
