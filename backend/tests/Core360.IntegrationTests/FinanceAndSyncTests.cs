@@ -137,6 +137,31 @@ public sealed class SyncTests(ApiFactory factory)
         Assert.Equal("Offline task", change.GetProperty("record").GetProperty("title").GetString());
     }
 
+    /// <summary>The rules the app's push order relies on: parents first, and one change per record on the version returned before it.</summary>
+    [Fact]
+    public async Task Push_needs_parents_first_and_a_delete_on_the_version_the_edit_returned()
+    {
+        var (client, _) = await factory.RegisterAsync();
+        Guid goal = Guid.NewGuid(), task = Guid.NewGuid();
+        async Task<List<System.Text.Json.JsonElement>> Push(params (string Type, Guid Id, string Operation, long? Base, object? Payload)[] changes)
+        {
+            var body = new { mutations = changes.Select(c => new { mutationId = Guid.NewGuid(), entityType = c.Type, entityId = c.Id, operation = c.Operation, baseVersion = c.Base, payload = c.Payload }) };
+            return [.. (await (await client.PostJsonAsync("/api/v1/sync/push", body)).ReadDataAsync()).GetProperty("results").EnumerateArray()];
+        }
+
+        string? Status(System.Text.Json.JsonElement r) => r.GetProperty("status").GetString();
+        (string, Guid, string, long?, object?) newTask = ("TaskItem", task, "upsert", null, new { title = "Task", goalId = goal });
+        (string, Guid, string, long?, object?) newGoal = ("Goal", goal, "upsert", null, new { title = "Goal" });
+
+        Assert.Equal("rejected", Status((await Push(newTask))[0]));
+        Assert.All(await Push(newGoal, newTask), r => Assert.Equal("applied", Status(r)));
+
+        var edited = (await Push(("TaskItem", task, "upsert", 1, new { title = "Edited", goalId = goal })))[0];
+        Assert.Equal("applied", Status(edited));
+        Assert.Equal("conflict", Status((await Push(("TaskItem", task, "delete", 1, null)))[0]));
+        Assert.Equal("applied", Status((await Push(("TaskItem", task, "delete", edited.GetProperty("version").GetInt64(), null)))[0]));
+    }
+
     [Fact]
     public async Task Stale_offline_edit_produces_conflict_with_server_copy()
     {

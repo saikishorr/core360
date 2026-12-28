@@ -3,6 +3,15 @@
 Last updated: 2026-12-28. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
 
+## Sync fixes: linked records and edit-then-delete (verified 2026-12-28)
+
+- `SyncEngine` now builds each push batch so that a queued record goes before the records that reference it. Id fields without a foreign key are listed in `SyncEngine.looseLinks` and ignored; a test compares that list with `docs/sql/initial_schema.sql`, so update it when adding such a field.
+- One change per record per request; later queued changes move to the version the server returned. Editing then deleting no longer conflicts with itself; real conflicts still ask the user.
+- Settings → Sync offers **Try again** for rejected changes, which also recovers changes rejected by the old order.
+- Known, not fixed: a new record deleted while its first upload is in flight comes back with the next pull.
+- No server, schema or Android change; version unchanged, APKs not rebuilt. Verification: **426 Flutter tests**, clean analysis, **241 backend unit + 105 integration tests**. Not verified on a device or against PostgreSQL.
+
+
 ## Security assessment and hardening (verified 2026-12-28)
 
 - 15 weaknesses fixed across the API, the app and the test dependencies, each with a regression test or re-scan. Findings, fixes and open risks: [assessment](docs/audits/SECURITY_ASSESSMENT_2026-12-28.md).

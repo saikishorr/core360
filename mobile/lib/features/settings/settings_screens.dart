@@ -437,8 +437,10 @@ class _ConflictCard extends StatelessWidget {
             if (conflict) ...[
               OutlinedButton(onPressed: () => engine.keepServer(item), child: const Text('Keep server')),
               FilledButton(onPressed: () => engine.keepMine(item), child: const Text('Keep mine')),
-            ] else
+            ] else ...[
               OutlinedButton(onPressed: () => engine.discard(item), child: const Text('Discard change')),
+              FilledButton(onPressed: () => engine.retry(item), child: const Text('Try again')),
+            ],
           ]),
         ]),
       ),

@@ -35,7 +35,7 @@ final class SyncStatus {
 }
 
 /// Offline-first synchronisation:
-///  1. push the outbox in order (idempotent via mutation ids),
+///  1. push the outbox in order, records before those that reference them (idempotent via mutation ids),
 ///  2. pull server changes after the stored cursor,
 ///  3. keep conflicts for explicit user resolution – nothing is silently overwritten.
 /// Failures back off exponentially; local work is never blocked by the network.
@@ -53,6 +53,10 @@ class SyncEngine {
   static const _cursorKey = 'sync.cursor';
   static const _lastSyncKey = 'sync.lastAt';
   static const pushBatch = 100;
+
+  /// Id fields the server does not enforce as foreign keys. They must not affect the push order: a payment names its
+  /// transaction by foreign key while that transaction names the payment as its source.
+  static const looseLinks = {'calendarEventId', 'healthRecordId', 'linkedEntityId', 'routineItemId', 'routineShiftId', 'sourceId', 'workShiftId'};
 
   SyncStatus _status = const SyncStatus();
   Future<void>? _running;
@@ -116,12 +120,7 @@ class SyncEngine {
 
   Future<void> _push() async {
     while (true) {
-      final batch =
-          await (db.select(db.outbox)
-                ..where((o) => o.status.equalsValue(OutboxStatus.pending))
-                ..orderBy([(o) => OrderingTerm.asc(o.seq)])
-                ..limit(pushBatch))
-              .get();
+      final batch = await _nextBatch();
       if (batch.isEmpty) return;
 
       final response = await api!.post('/api/v1/sync/push', {
@@ -143,8 +142,53 @@ class SyncEngine {
       for (var i = 0; i < results.length; i++) {
         await _applyResult(batch[i], results[i]);
       }
-      if (batch.length < pushBatch) return;
+      if (results.length < batch.length) return;
     }
+  }
+
+  /// The next pending changes in the order they were made, except that a queued record is sent before any record that
+  /// references it: an edit keeps its place in the queue, so it can link to something created later.
+  /// A second change to the same record waits for the next batch, because it builds on the version the first one returns.
+  Future<List<OutboxData>> _nextBatch() async {
+    final o = db.outbox;
+    final pending = await (db.selectOnly(o)
+          ..addColumns([o.seq, o.entityId, o.operation])
+          ..where(o.status.equalsValue(OutboxStatus.pending))
+          ..orderBy([OrderingTerm.asc(o.seq)]))
+        .get();
+    if (pending.isEmpty) return const [];
+    final seqs = [for (final p in pending) p.read(o.seq)!];
+    final saves = <String, int>{};
+    for (final p in pending) {
+      if (p.read(o.operation) == 'upsert') saves.putIfAbsent(p.read(o.entityId)!, () => p.read(o.seq)!);
+    }
+    final loaded = {for (final row in await (db.select(o)..where((r) => r.seq.isIn(seqs.take(pushBatch)))).get()) row.seq: row};
+
+    final batch = <OutboxData>[];
+    final visited = <int>{};
+    final records = <(String, String)>{};
+
+    /// Adds the change after the ones it depends on. False when its record already has a change in this batch.
+    Future<bool> add(int seq) async {
+      if (!visited.add(seq)) return true;
+      final row = loaded[seq] ?? await (db.select(o)..where((r) => r.seq.equals(seq))).getSingleOrNull();
+      if (row == null) return true;
+      if (records.contains((row.entityType, row.entityId))) return false;
+      final data = row.payload == null ? const <String, dynamic>{} : jsonDecode(row.payload!) as Map;
+      for (final MapEntry(:key, :value) in data.entries) {
+        if (key == 'id' || value is! String || looseLinks.contains(key)) continue;
+        final parent = saves[value];
+        if (parent != null && !await add(parent)) return false;
+      }
+      records.add((row.entityType, row.entityId));
+      batch.add(row);
+      return true;
+    }
+
+    for (final seq in seqs) {
+      if (batch.length >= pushBatch || !await add(seq)) break;
+    }
+    return batch;
   }
 
   Future<void> _applyResult(OutboxData sent, Map result) async {
@@ -153,17 +197,25 @@ class SyncEngine {
     final version = (result['version'] as num?)?.toInt();
     final current = await (db.select(db.outbox)..where((o) => o.seq.equals(sent.seq))).getSingleOrNull();
     final editedDuringFlight = current != null && current.mutationId != sent.mutationId;
+    final queued = db.select(db.outbox)
+      ..where((o) => o.entityType.equals(sent.entityType) & o.entityId.equals(sent.entityId) & o.status.equalsValue(OutboxStatus.pending) & o.seq.isBiggerThanValue(sent.seq));
+
+    if (status != 'applied' && status != 'duplicate' && (await queued.get()).isNotEmpty) {
+      // A later change to the same record (such as deleting it) replaces this one and gets its own answer from the server.
+      await (db.delete(db.outbox)..where((o) => o.seq.equals(sent.seq))).go();
+      return;
+    }
 
     switch (status) {
       case 'applied' || 'duplicate':
-        if (editedDuringFlight) {
-          // The user changed the record while the push was in flight: keep the newer edit queued on top of the new version.
-          await (db.update(db.outbox)..where((o) => o.seq.equals(sent.seq))).write(OutboxCompanion(baseVersion: Value(version)));
-        } else {
-          await (db.delete(db.outbox)..where((o) => o.seq.equals(sent.seq))).go();
-        }
+        if (!editedDuringFlight) await (db.delete(db.outbox)..where((o) => o.seq.equals(sent.seq))).go();
         if (type != null && version != null) {
           final more = await (db.select(db.outbox)..where((o) => o.entityType.equals(sent.entityType) & o.entityId.equals(sent.entityId))).get();
+          final waiting = [for (final o in more) if (o.status == OutboxStatus.pending) o.seq];
+          if (waiting.isNotEmpty) {
+            // Changes still queued for this record (edited or deleted since) build on the version the server just confirmed.
+            await (db.update(db.outbox)..where((o) => o.seq.isIn(waiting))).write(OutboxCompanion(baseVersion: Value(version)));
+          }
           await store.markSynced(type, sent.entityId, version, stillDirty: more.isNotEmpty);
         }
       case 'conflict':
@@ -232,6 +284,35 @@ class SyncEngine {
         serverPayload: const Value(null),
       ),
     );
+    await refreshCounts();
+    schedule(Duration.zero);
+  }
+
+  /// Sends a rejected change again, e.g. after the record it links to was fixed. Uses the record as it is now.
+  Future<void> retry(OutboxData item) async {
+    await db.transaction(() async {
+      final newer = await (db.select(db.outbox)..where(
+            (o) => o.entityType.equals(item.entityType) & o.entityId.equals(item.entityId) & o.status.equalsValue(OutboxStatus.pending),
+          ))
+          .get();
+      final record = await (db.select(db.records)..where((r) => r.entityType.equals(item.entityType) & r.id.equals(item.entityId))).getSingleOrNull();
+      if (newer.isNotEmpty || record == null) {
+        // Nothing to resend: a newer change already carries the current record, or the record is gone from this device.
+        await (db.delete(db.outbox)..where((o) => o.seq.equals(item.seq))).go();
+        return;
+      }
+      await (db.update(db.outbox)..where((o) => o.seq.equals(item.seq))).write(
+        OutboxCompanion(
+          status: const Value(OutboxStatus.pending),
+          operation: Value(record.isDeleted ? 'delete' : 'upsert'),
+          payload: Value(record.isDeleted ? null : record.data),
+          baseVersion: Value(record.version == 0 ? null : record.version),
+          mutationId: Value(newId()),
+          lastError: const Value(null),
+        ),
+      );
+      await (db.update(db.records)..where((r) => r.entityType.equals(item.entityType) & r.id.equals(item.entityId))).write(const RecordsCompanion(dirty: Value(true)));
+    });
     await refreshCounts();
     schedule(Duration.zero);
   }

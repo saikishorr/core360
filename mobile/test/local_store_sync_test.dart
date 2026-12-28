@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:core360/core/auth/token_storage.dart';
 import 'package:core360/core/db/app_database.dart';
@@ -21,6 +22,13 @@ class FakeServer extends ApiClient {
   bool offline = false;
   int pushCalls = 0;
 
+  /// When set, references in these fields must point to a live record, as EntityWriteService.ValidateCommonAsync requires.
+  Set<String> checkedLinks = const {};
+  final deleted = <String>{};
+
+  /// Runs after the changes are applied but before the reply reaches the device.
+  Future<void> Function()? beforeReply;
+
   @override
   Future<dynamic> post(String path, Object? body, {bool auth = true}) async {
     if (offline) throw ApiException('offline');
@@ -42,12 +50,31 @@ class FakeServer extends ApiClient {
         results.add({'status': 'rejected', 'errors': {'title': ['Bad title']}});
         continue;
       }
+      if (m['operation'] == 'delete') {
+        versions[key] = current! + 1;
+        deleted.add(key);
+        changes.add((changes.length + 1, m['entityType'] as String, m['entityId'] as String));
+        results.add({'status': 'applied', 'version': versions[key]});
+        continue;
+      }
+      final missing = checkedLinks.where((f) {
+        final ref = (m['payload'] as Map)[f];
+        return ref != null && !versions.keys.any((k) => k.endsWith('/$ref') && !deleted.contains(k));
+      });
+      if (missing.isNotEmpty) {
+        results.add({'status': 'rejected', 'errors': {for (final f in missing) f: ['Referenced record does not exist.']}});
+        continue;
+      }
+      deleted.remove(key);
       final v = (current ?? 0) + 1;
       versions[key] = v;
       records[key] = {...?(m['payload'] as Map?)?.cast<String, dynamic>(), 'id': m['entityId'], 'version': v};
       changes.add((changes.length + 1, m['entityType'] as String, m['entityId'] as String));
       results.add({'status': 'applied', 'version': v});
     }
+    final hook = beforeReply;
+    beforeReply = null;
+    await hook?.call();
     return {'results': results, 'cursor': changes.length};
   }
 
@@ -57,7 +84,7 @@ class FakeServer extends ApiClient {
     final cursor = query!['cursor'] as int;
     final out = changes.where((c) => c.$1 > cursor).map((c) {
       final key = '${c.$2}/${c.$3}';
-      return {'entityType': c.$2, 'entityId': c.$3, 'version': versions[key], 'isDeleted': false, 'record': records[key]};
+      return {'entityType': c.$2, 'entityId': c.$3, 'version': versions[key], 'isDeleted': deleted.contains(key), 'record': records[key]};
     }).toList();
     return {'changes': out, 'nextCursor': changes.length, 'hasMore': false};
   }
@@ -180,6 +207,194 @@ void main() {
     final calls = server.pushCalls;
     await engine.sync(force: true);
     expect(server.pushCalls, calls, reason: 'rejected items are not re-sent automatically');
+  });
+
+  group('push order', () {
+    late FakeServer server;
+    late SyncEngine engine;
+
+    setUp(() {
+      server = FakeServer()..checkedLinks = {'goalId', 'parentTaskId', 'transactionId'};
+      engine = SyncEngine(db: db, store: store, api: server, onStatus: (_) {});
+      addTearDown(engine.dispose);
+    });
+
+    Future<Map<String, dynamic>> edit(EntityType type, Map<String, dynamic> r, Map<String, dynamic> patch) async =>
+        store.save(type, {...(await store.get(type, r['id'] as String))!, ...patch}, runHooks: false);
+
+    test('a record linked to one created later is pushed after it', () async {
+      final parent = await store.save(EntityType.taskItem, {'title': 'Parent'});
+      final child = await store.save(EntityType.taskItem, {'title': 'Child', 'parentTaskId': parent['id']});
+      final goal = await store.save(EntityType.goal, {'title': 'Goal'});
+      await edit(EntityType.taskItem, parent, {'goalId': goal['id']});
+
+      await engine.sync(force: true);
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect(server.changes.map((c) => c.$3), [goal['id'], parent['id'], child['id']]);
+      expect(server.pushCalls, 1);
+    });
+
+    test('a parent far behind in a large first upload is still sent first', () async {
+      final task = await store.save(EntityType.taskItem, {'title': 'First'});
+      for (var i = 0; i < SyncEngine.pushBatch + 20; i++) {
+        await store.save(EntityType.note, {'title': 'Note $i', 'entryDate': '2026-01-01'});
+      }
+      final goal = await store.save(EntityType.goal, {'title': 'Last'});
+      await edit(EntityType.taskItem, task, {'goalId': goal['id']});
+
+      await engine.sync(force: true);
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect(server.changes, hasLength(SyncEngine.pushBatch + 22));
+      expect(server.changes.map((c) => c.$3).toSet(), hasLength(SyncEngine.pushBatch + 22), reason: 'nothing is sent twice');
+      expect(server.pushCalls, 2);
+    });
+
+    test('a payment and its transaction point at each other: the foreign key decides', () async {
+      final tx = await store.save(EntityType.transaction, {'amountMinor': 100, 'transactionType': 'expense'}, runHooks: false);
+      final payment = await store.save(EntityType.loanPayment, {'amountMinor': 100, 'transactionId': tx['id']}, runHooks: false);
+      await edit(EntityType.transaction, tx, {'sourceType': 'LoanPayment', 'sourceId': payment['id']});
+
+      await engine.sync(force: true);
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect(server.changes.map((c) => c.$3), [tx['id'], payment['id']]);
+    });
+
+    test('records that reference each other do not block the queue', () async {
+      final a = await store.save(EntityType.taskItem, {'title': 'A'});
+      final b = await store.save(EntityType.taskItem, {'title': 'B', 'parentTaskId': a['id']});
+      await edit(EntityType.taskItem, a, {'parentTaskId': b['id']});
+      await store.save(EntityType.note, {'title': 'Other', 'entryDate': '2026-01-01'});
+
+      await engine.sync(force: true);
+      expect(server.records.values.map((r) => r['title']), contains('Other'));
+      expect((await db.select(db.outbox).get()).where((o) => o.status == OutboxStatus.pending), isEmpty);
+    });
+
+    test('every link without a foreign key is left out of the ordering', () {
+      final schema = File('../docs/sql/initial_schema.sql').readAsStringSync();
+      final foreignKeys = RegExp(r'FOREIGN KEY \("(\w+)"\)').allMatches(schema).map((m) => m[1]!).toSet();
+      const serverOnly = {'UserId', 'EntityId', 'ClientMutationId', 'FamilyId', 'ReplacedByTokenId'};
+      final loose = RegExp(r'"(\w+Id)" uuid').allMatches(schema).map((m) => m[1]!).toSet().difference(foreignKeys).difference(serverOnly);
+      expect(SyncEngine.looseLinks, loose.map((c) => c[0].toLowerCase() + c.substring(1)).toSet());
+    });
+  });
+
+  group('edit then delete', () {
+    late FakeServer server;
+    late SyncEngine engine;
+    late String id;
+
+    setUp(() async {
+      server = FakeServer();
+      engine = SyncEngine(db: db, store: store, api: server, onStatus: (_) {});
+      addTearDown(engine.dispose);
+      id = (await store.save(EntityType.note, {'title': 'v1', 'entryDate': '2026-01-01'}))['id'] as String;
+      await engine.sync(force: true);
+    });
+
+    Future<void> edit(String title) async => store.save(EntityType.note, {...(await store.get(EntityType.note, id))!, 'title': title});
+    Future<void> expectDeletedEverywhere() async {
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect(server.deleted, {'Note/$id'});
+      expect(await store.get(EntityType.note, id), isNull);
+      expect((await db.select(db.records).get()).single.dirty, isFalse);
+    }
+
+    test('offline edit followed by a delete does not conflict with itself', () async {
+      await edit('v2');
+      await store.remove(EntityType.note, id);
+      await engine.sync(force: true);
+      await expectDeletedEverywhere();
+    });
+
+    test('deleting while the edit is being sent does not conflict', () async {
+      await edit('v2');
+      server.beforeReply = () => store.remove(EntityType.note, id);
+      await engine.sync(force: true);
+      await expectDeletedEverywhere();
+    });
+
+    test('deleting after the reply to the edit was lost does not conflict', () async {
+      await edit('v2');
+      server.beforeReply = () async => throw ApiException('connection reset');
+      await engine.sync(force: true);
+      await store.remove(EntityType.note, id);
+      await engine.sync(force: true);
+      await expectDeletedEverywhere();
+    });
+
+    test('an edit the server rejects does not outlive the delete', () async {
+      await edit('INVALID');
+      await store.remove(EntityType.note, id);
+      await engine.sync(force: true);
+      await expectDeletedEverywhere();
+    });
+
+    test('undoing the delete keeps the edit', () async {
+      await edit('v2');
+      await store.remove(EntityType.note, id);
+      final (data, _) = (await store.getWithDeleted(EntityType.note, id))!;
+      await store.save(EntityType.note, data);
+      await engine.sync(force: true);
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect(server.deleted, isEmpty);
+      expect(server.records['Note/$id']!['title'], 'v2');
+    });
+
+    test('a change made on another device is still a conflict, shown once', () async {
+      server.editElsewhere('Note', id, {'title': 'laptop'});
+      await edit('v2');
+      await store.remove(EntityType.note, id);
+      await engine.sync(force: true);
+      final item = (await db.select(db.outbox).get()).single;
+      expect((item.operation, item.status), ('delete', OutboxStatus.conflict));
+      expect(server.deleted, isEmpty, reason: 'the other device\'s edit is not lost silently');
+
+      await engine.keepMine(item);
+      await engine.sync(force: true);
+      await expectDeletedEverywhere();
+    });
+  });
+
+  group('trying a rejected change again', () {
+    late FakeServer server;
+    late SyncEngine engine;
+
+    setUp(() {
+      server = FakeServer()..checkedLinks = {'goalId'};
+      engine = SyncEngine(db: db, store: store, api: server, onStatus: (_) {});
+      addTearDown(engine.dispose);
+    });
+
+    test('sends it once the missing record exists', () async {
+      final goal = await store.save(EntityType.goal, {'title': 'INVALID'});
+      final task = await store.save(EntityType.taskItem, {'title': 'Task', 'goalId': goal['id']});
+      await engine.sync(force: true);
+      final rejected = await db.select(db.outbox).get();
+      expect(rejected.map((o) => o.status), everyElement(OutboxStatus.rejected));
+
+      await store.save(EntityType.goal, {...goal, 'title': 'Fixed'});
+      for (final o in rejected) {
+        await engine.retry(o);
+      }
+      await engine.sync(force: true);
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect(server.records['Goal/${goal['id']}']!['title'], 'Fixed');
+      expect(server.records['TaskItem/${task['id']}']!['goalId'], goal['id']);
+    });
+
+    test('sends the current record, not the old rejected copy', () async {
+      final task = await store.save(EntityType.taskItem, {'title': 'INVALID'});
+      await engine.sync(force: true);
+      final rejected = (await db.select(db.outbox).get()).single;
+      await store.save(EntityType.taskItem, {...task, 'title': 'Good'});
+      await engine.sync(force: true);
+
+      await engine.retry(rejected);
+      await engine.sync(force: true);
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect(server.records['TaskItem/${task['id']}']!['title'], 'Good');
+    });
   });
 
   test('network failure keeps local work and backs off', () async {
