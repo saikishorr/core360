@@ -67,7 +67,7 @@ public sealed class EntityWriteService(IAppDbContext db, ICurrentUser currentUse
             ResetTracker();
             return new WriteResult(WriteStatus.Conflict, command.EntityId, null, null, "The record was modified concurrently. Pull the latest version and retry.");
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (!DatabaseFailure.IsTemporary(ex)) // a temporary failure fails the request, so the client retries it
         {
             ResetTracker();
             return new WriteResult(WriteStatus.Rejected, command.EntityId, null, null, "The change violates a data integrity rule (for example a duplicate record).");

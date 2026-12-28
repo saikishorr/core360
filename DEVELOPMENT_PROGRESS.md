@@ -3,6 +3,17 @@
 Last updated: 2026-12-28. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
 
+## Sync reliability: skipped changes, temporary failures, large pushes (verified 2026-12-28)
+
+- `AppDbContext.SaveChangesAsync` takes a PostgreSQL advisory lock per user before it adds `SyncChange` rows, so sequence numbers become visible in order and a pull cannot skip a late commit. Users do not wait for each other. Code that adds `SyncChange` rows must keep saving through the context.
+- `DatabaseFailure.IsTemporary` separates database faults from refused data. Faults now fail the request with 503 and the app retries; only refused data is reported as rejected.
+- The app limits a push to 4 MB as well as 100 changes, halves it when it gets a 413, and sets aside a single record that can never fit. The API now answers 413 (was 400) for oversized requests.
+- An accepted edit removes older rejections of the same record.
+- **PostgreSQL tests:** set `CORE360_TEST_POSTGRES` (a connection string without a database, for a role that may create databases) to run all integration tests on PostgreSQL; each run migrates and drops its own database. CI does this too. Without it, the PostgreSQL-only tests are skipped.
+- No migration or Android change; version unchanged, APKs not rebuilt. Verification: **436 Flutter tests**, clean analysis, **241 backend unit tests**, integration tests **115 on SQLite, 120 on PostgreSQL 18**. Not verified on a device; the new CI step has not run yet.
+- Still open: `sync_changes`, `refresh_tokens` and `audit_logs` are never pruned.
+
+
 ## Sync fixes: linked records and edit-then-delete (verified 2026-12-28)
 
 - `SyncEngine` now builds each push batch so that a queued record goes before the records that reference it. Id fields without a foreign key are listed in `SyncEngine.looseLinks` and ignored; a test compares that list with `docs/sql/initial_schema.sql`, so update it when adding such a field.

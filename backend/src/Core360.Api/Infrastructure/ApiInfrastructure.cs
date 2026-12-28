@@ -43,9 +43,11 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
                 ForbiddenAppException f => (StatusCodes.Status403Forbidden, new ApiError(f.Code, f.Message)),
                 ConflictException c => (StatusCodes.Status409Conflict, new ApiError(c.Code, c.Message, null, c.Current)),
                 FeatureDisabledException d => (StatusCodes.Status501NotImplemented, new ApiError(d.Code, d.Message)),
+                BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (StatusCodes.Status413PayloadTooLarge, new ApiError("too_large", "The request is too large.")),
                 BadHttpRequestException b => (StatusCodes.Status400BadRequest, new ApiError("bad_request", b.Message)),
                 JsonException => (StatusCodes.Status400BadRequest, new ApiError("bad_request", "The request body is not valid JSON.")),
                 OperationCanceledException => (499, new ApiError("cancelled", "The request was cancelled.")),
+                _ when DatabaseFailure.IsTemporary(ex) => (StatusCodes.Status503ServiceUnavailable, new ApiError("unavailable", "The server is temporarily unavailable. Please try again shortly.")),
                 _ => (StatusCodes.Status500InternalServerError, new ApiError("server_error", env.IsDevelopment() ? ex.Message : "An unexpected error occurred.")),
             };
 

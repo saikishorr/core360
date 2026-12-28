@@ -100,6 +100,52 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<SyncChange> SyncChanges => Set<SyncChange>();
 
+    /// <summary>
+    /// Sync clients read changes after the highest sequence number they have seen. Numbers are handed out on insert but become
+    /// visible on commit, so without a lock a slower transaction could commit a lower number after a client had already moved past
+    /// it, and that client would never receive the change. One writer per user at a time keeps both orders the same.
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var users = Database.IsNpgsql() ? UsersWithNewChanges() : [];
+        if (users.Count == 0)
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        await using var transaction = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(cancellationToken) : null;
+        foreach (var user in users)
+        {
+            // Held until the transaction ends. A key shared by two users would only make them wait for each other.
+            var key = BitConverter.ToInt64(user.ToByteArray(), 8);
+            await Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({key})", cancellationToken);
+        }
+
+        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return saved;
+    }
+
+    /// <summary>In a fixed order, so that two saves covering several users cannot block each other.</summary>
+    private List<Guid> UsersWithNewChanges()
+    {
+        // New changes are always added explicitly; skip the change scan here because SaveChanges does it anyway.
+        var detect = ChangeTracker.AutoDetectChangesEnabled;
+        ChangeTracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            return [.. ChangeTracker.Entries<SyncChange>().Where(e => e.State == EntityState.Added).Select(e => e.Entity.UserId).Distinct().Order()];
+        }
+        finally
+        {
+            ChangeTracker.AutoDetectChangesEnabled = detect;
+        }
+    }
+
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
         builder.Properties<string>().HaveMaxLength(500);

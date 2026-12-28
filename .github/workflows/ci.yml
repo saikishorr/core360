@@ -32,6 +32,10 @@ jobs:
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
       - run: dotnet test --no-build -c Release
+      - name: Integration tests against PostgreSQL
+        env:
+          CORE360_TEST_POSTGRES: Host=localhost;Port=5432;Username=core360;Password=ci-only-password
+        run: dotnet test tests/Core360.IntegrationTests --no-build -c Release
       - name: Validate migrations against PostgreSQL
         env:
           CORE360_DESIGN_CONNECTION: Host=localhost;Port=5432;Database=core360;Username=core360;Password=ci-only-password

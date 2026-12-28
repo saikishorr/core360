@@ -11,10 +11,18 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Core360.IntegrationTests;
 
-/// <summary>Runs the real API pipeline against an in-memory SQLite database.</summary>
+/// <summary>
+/// Runs the real API pipeline against an in-memory SQLite database, or – when CORE360_TEST_POSTGRES holds a connection
+/// string – against a new PostgreSQL database on that server, created from the migrations and dropped afterwards.
+/// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Core360.Api.Program>
 {
+    public static readonly string? PostgresServer = Environment.GetEnvironmentVariable("CORE360_TEST_POSTGRES") is { Length: > 0 } c ? c : null;
+
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly string? _postgres = PostgresServer is null ? null : $"{PostgresServer};Database=core360_test_{Guid.NewGuid():N}";
+    private readonly Lock _createLock = new();
+    private bool _created;
 
     public ApiFactory()
     {
@@ -36,7 +44,7 @@ public sealed class ApiFactory : WebApplicationFactory<Core360.Api.Program>
         builder.UseSetting("Storage:Root", Path.Combine(Path.GetTempPath(), "core360-tests", Guid.NewGuid().ToString("N")));
         builder.ConfigureServices(services =>
         {
-            services.AddDbContext<AppDbContext>(o => o.UseSqlite(_connection));
+            services.AddDbContext<AppDbContext>(o => _ = _postgres is null ? o.UseSqlite(_connection) : o.UseNpgsql(_postgres));
             services.AddSingleton<Core360.Application.Monitoring.IEndpointProbe>(Probe);
             services.AddSingleton<Core360.Application.Invest.IAmfiFeed>(Amfi);
         });
@@ -45,12 +53,37 @@ public sealed class ApiFactory : WebApplicationFactory<Core360.Api.Program>
     protected override void ConfigureClient(HttpClient client)
     {
         base.ConfigureClient(client);
-        using var scope = Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
+        lock (_createLock)
+        {
+            if (_created)
+            {
+                return;
+            }
+
+            using var scope = Services.CreateScope();
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+            if (_postgres is null)
+            {
+                database.EnsureCreated();
+            }
+            else
+            {
+                database.Migrate();
+            }
+
+            _created = true;
+        }
     }
 
     protected override void Dispose(bool disposing)
     {
+        if (disposing && _postgres is not null && _created)
+        {
+            _created = false;
+            using var scope = Services.CreateScope();
+            scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureDeleted();
+        }
+
         base.Dispose(disposing);
         _connection.Dispose();
     }
@@ -80,6 +113,17 @@ public static class HttpExtensions
 
     public static Task<HttpResponseMessage> PutJsonAsync(this HttpClient client, string url, object body) =>
         client.PutAsJsonAsync(url, body, JsonDefaults.Options);
+}
+
+/// <summary>For behaviour SQLite cannot show, such as concurrent transactions. Skipped without CORE360_TEST_POSTGRES.</summary>
+public sealed class PostgresTheoryAttribute : TheoryAttribute
+{
+    public PostgresTheoryAttribute() => Skip = ApiFactory.PostgresServer is null ? "Set CORE360_TEST_POSTGRES to run." : null!;
+}
+
+public sealed class PostgresFactAttribute : FactAttribute
+{
+    public PostgresFactAttribute() => Skip = ApiFactory.PostgresServer is null ? "Set CORE360_TEST_POSTGRES to run." : null!;
 }
 
 [CollectionDefinition(Name)]

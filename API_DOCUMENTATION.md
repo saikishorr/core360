@@ -10,7 +10,7 @@ Base path `/api/v1`. Interactive OpenAPI/Swagger UI at `/swagger` when `Swagger_
   { "success": true, "data": { … }, "error": null, "meta": { … } }
   { "success": false, "data": null, "error": { "code": "validation_failed", "message": "…", "details": { "amountMinor": ["Amount must be greater than zero."] }, "current": null }, "meta": { "traceId": "…" } }
   ```
-  Error codes: `validation_failed` (400), `bad_request` (400), `unauthorized` (401), `forbidden` (403), `not_found` (404), `conflict` (409, `current` = server copy), `feature_disabled` (501), `server_error` (500). Rate limiting returns 429.
+  Error codes: `validation_failed` (400), `bad_request` (400), `unauthorized` (401), `forbidden` (403), `not_found` (404), `conflict` (409, `current` = server copy), `feature_disabled` (501), `too_large` (413), `server_error` (500), `unavailable` (503, temporary database failure: send the same request again; mutation ids keep it safe). Rate limiting returns 429.
 * **JSON:** camelCase properties, camelCase enum strings (`"transactionType": "expense"`), timestamps ISO-8601 UTC (`2026-03-10T16:30:00.000Z`), dates `yyyy-MM-dd`, times `HH:mm:ss`.
 * **Money:** integers in minor units (`125050` = ₹1,250.50).
 * **Rate limits (per minute):** auth endpoints 10/IP, heavy endpoints (search, export, insights) 30/user, global 600/user. Configurable under `RateLimits`.

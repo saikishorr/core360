@@ -54,6 +54,9 @@ class SyncEngine {
   static const _lastSyncKey = 'sync.lastAt';
   static const pushBatch = 100;
 
+  /// Largest request in bytes, with room to spare below the server's 5 MB limit (SyncController.Push).
+  static const pushBytes = 4 * 1024 * 1024;
+
   /// Id fields the server does not enforce as foreign keys. They must not affect the push order: a payment names its
   /// transaction by foreign key while that transaction names the payment as its source.
   static const looseLinks = {'calendarEventId', 'healthRecordId', 'linkedEntityId', 'routineItemId', 'routineShiftId', 'sourceId', 'workShiftId'};
@@ -119,29 +122,42 @@ class SyncEngine {
   }
 
   Future<void> _push() async {
+    var maxBytes = pushBytes;
     while (true) {
       // One transaction, so a record deleted meanwhile is either left out of the batch or seen as sent (LocalStore.remove).
       final batch = await db.transaction(() async {
-        final next = await _nextBatch();
+        final next = await _nextBatch(maxBytes);
         await (db.update(db.outbox)..where((o) => o.seq.isIn([for (final m in next) m.seq]))).write(OutboxCompanion.custom(attempts: db.outbox.attempts + const Constant(1)));
         return next;
       });
       if (batch.isEmpty) return;
 
-      final response = await api!.post('/api/v1/sync/push', {
-        'deviceId': 'mobile',
-        'mutations': [
-          for (final m in batch)
-            {
-              'mutationId': m.mutationId,
-              'entityType': m.entityType,
-              'entityId': m.entityId,
-              'operation': m.operation,
-              'baseVersion': m.baseVersion,
-              'payload': m.payload == null ? null : jsonDecode(m.payload!),
-            },
-        ],
-      }) as Map;
+      final Map response;
+      try {
+        response = await api!.post('/api/v1/sync/push', {
+          'deviceId': 'mobile',
+          'mutations': [
+            for (final m in batch)
+              {
+                'mutationId': m.mutationId,
+                'entityType': m.entityType,
+                'entityId': m.entityId,
+                'operation': m.operation,
+                'baseVersion': m.baseVersion,
+                'payload': m.payload == null ? null : jsonDecode(m.payload!),
+              },
+          ],
+        }) as Map;
+      } on ApiException catch (e) {
+        if (e.status != 413) rethrow;
+        if (batch.length == 1) {
+          // It can never be sent as it is: ask the user, and let everything else through.
+          await _applyResult(batch.single, const {'status': 'rejected', 'message': 'This record is too large to sync. Shorten it, then try again.'});
+        } else {
+          maxBytes = batch.fold(0, (sum, m) => sum + _size(m)) ~/ 2; // a proxy may allow less than the server
+        }
+        continue;
+      }
 
       final results = (response['results'] as List).cast<Map>();
       for (var i = 0; i < results.length; i++) {
@@ -151,10 +167,13 @@ class SyncEngine {
     }
   }
 
-  /// The next pending changes in the order they were made, except that a queued record is sent before any record that
+  /// Bytes [m] adds to a request, including its ids and field names.
+  static int _size(OutboxData m) => 300 + (m.payload == null ? 0 : utf8.encode(m.payload!).length);
+
+  /// The next pending changes, up to [maxBytes] but at least one, in the order they were made, except that a queued record is sent before any record that
   /// references it: an edit keeps its place in the queue, so it can link to something created later.
   /// A second change to the same record waits for the next batch, because it builds on the version the first one returns.
-  Future<List<OutboxData>> _nextBatch() async {
+  Future<List<OutboxData>> _nextBatch(int maxBytes) async {
     final o = db.outbox;
     final pending = await (db.selectOnly(o)
           ..addColumns([o.seq, o.entityId, o.operation])
@@ -170,10 +189,11 @@ class SyncEngine {
     final loaded = {for (final row in await (db.select(o)..where((r) => r.seq.isIn(seqs.take(pushBatch)))).get()) row.seq: row};
 
     final batch = <OutboxData>[];
+    var bytes = 0;
     final visited = <int>{};
     final records = <(String, String)>{};
 
-    /// Adds the change after the ones it depends on. False when its record already has a change in this batch.
+    /// Adds the change after the ones it depends on. False when it must wait: the batch is full or already has a change to its record.
     Future<bool> add(int seq) async {
       if (!visited.add(seq)) return true;
       final row = loaded[seq] ?? await (db.select(o)..where((r) => r.seq.equals(seq))).getSingleOrNull();
@@ -185,6 +205,8 @@ class SyncEngine {
         final parent = saves[value];
         if (parent != null && !await add(parent)) return false;
       }
+      bytes += _size(row);
+      if (batch.isNotEmpty && bytes > maxBytes) return false;
       records.add((row.entityType, row.entityId));
       batch.add(row);
       return true;
@@ -221,6 +243,11 @@ class SyncEngine {
     switch (status) {
       case 'applied' || 'duplicate':
         if (!editedDuringFlight) await (db.delete(db.outbox)..where((o) => o.seq.equals(sent.seq))).go();
+        // The server now has a newer edit than any it rejected before; a leftover would keep other devices' changes out.
+        await (db.delete(db.outbox)..where(
+              (o) => o.entityType.equals(sent.entityType) & o.entityId.equals(sent.entityId) & o.status.equalsValue(OutboxStatus.rejected) & o.seq.isSmallerThanValue(sent.seq),
+            ))
+            .go();
         if (type != null && version != null) {
           final more = await (db.select(db.outbox)..where((o) => o.entityType.equals(sent.entityType) & o.entityId.equals(sent.entityId))).get();
           final waiting = [for (final o in more) if (o.status == OutboxStatus.pending) o.seq];

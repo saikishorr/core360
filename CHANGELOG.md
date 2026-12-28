@@ -7,6 +7,10 @@ All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelo
 - Fix: a record linked to one created later (for example a task given a new goal before syncing) was uploaded first and rejected. Linked records now go first.
 - Fix: editing and then deleting a synced record before the next sync no longer conflicts with itself. Changes made on another device still ask you.
 - Fix: a new record deleted while its first upload was under way, or after the reply was lost, no longer comes back.
+- Fix: a change saved at the same moment as another could be missed by your other devices.
+- Fix: temporary database problems are retried instead of being shown as rejected changes.
+- Fix: many long notes no longer block sync by exceeding the server's request limit. A single record that is too large is set aside for you, and the rest still syncs.
+- Fix: correcting a rejected change clears the old rejection, so edits from other devices arrive again.
 - Rejected changes in Settings → Sync can be sent again with **Try again**, not only discarded.
 
 

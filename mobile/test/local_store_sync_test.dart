@@ -22,6 +22,10 @@ class FakeServer extends ApiClient {
   bool offline = false;
   int pushCalls = 0;
 
+  /// The server's request limit (SyncController.Push); a proxy in front of it may allow less.
+  int maxBytes = 5 * 1024 * 1024;
+  int largestPush = 0;
+
   /// When set, references in these fields must point to a live record, as EntityWriteService.ValidateCommonAsync requires.
   Set<String> checkedLinks = const {};
   final deleted = <String>{};
@@ -34,6 +38,9 @@ class FakeServer extends ApiClient {
     if (offline) throw ApiException('offline');
     pushCalls++;
     final mutations = ((body as Map)['mutations'] as List).cast<Map>();
+    final bytes = utf8.encode(jsonEncode(body)).length;
+    if (bytes > maxBytes) throw ApiException('The request is too large.', code: 'too_large', status: 413);
+    if (bytes > largestPush) largestPush = bytes;
     final results = <Map<String, dynamic>>[];
     for (final m in mutations) {
       final key = '${m['entityType']}/${m['entityId']}';
@@ -437,6 +444,70 @@ void main() {
       expect(server.records, hasLength(3));
       expect(server.deleted, isEmpty);
     });
+  });
+
+  group('large changes', () {
+    late FakeServer server;
+    late SyncEngine engine;
+
+    setUp(() {
+      server = FakeServer();
+      engine = SyncEngine(db: db, store: store, api: server, onStatus: (_) {});
+      addTearDown(engine.dispose);
+    });
+
+    // Three bytes per character, as in most Indian scripts.
+    Future<Map<String, dynamic>> note(String title, int characters) =>
+        store.save(EntityType.note, {'title': title, 'entryDate': '2026-01-01', 'content': 'अ' * characters}, runHooks: false);
+
+    test('are split so that no request exceeds the server limit', () async {
+      for (var i = 0; i < 12; i++) {
+        await note('n$i', 200000);
+      }
+      await engine.sync(force: true);
+      expect(engine.status.phase, SyncPhase.idle, reason: engine.status.message);
+      expect(server.records, hasLength(12));
+      expect(server.pushCalls, 2);
+    });
+
+    test('shrink further when a proxy allows less', () async {
+      server.maxBytes = 1024 * 1024;
+      for (var i = 0; i < 10; i++) {
+        await note('n$i', 100000);
+      }
+      await engine.sync(force: true);
+      expect(engine.status.phase, SyncPhase.idle, reason: engine.status.message);
+      expect(server.records, hasLength(10));
+    });
+
+    test('a single record that can never fit is set aside and does not block the rest', () async {
+      server.maxBytes = 1024 * 1024;
+      await note('before', 10);
+      final huge = await note('huge', 400000);
+      await note('after', 10);
+      await engine.sync(force: true);
+      expect(engine.status.phase, SyncPhase.idle, reason: engine.status.message);
+      expect(server.records.values.map((r) => r['title']), unorderedEquals(['before', 'after']));
+      final item = (await db.select(db.outbox).get()).single;
+      expect((item.entityId, item.status), (huge['id'], OutboxStatus.rejected));
+      expect(item.lastError, contains('too large'));
+    });
+  });
+
+  test('fixing a rejected change also clears it, so other devices\' edits arrive again', () async {
+    final server = FakeServer();
+    final engine = SyncEngine(db: db, store: store, api: server, onStatus: (_) {});
+    addTearDown(engine.dispose);
+    final t = await store.save(EntityType.taskItem, {'title': 'INVALID'});
+    final id = t['id'] as String;
+    await engine.sync(force: true);
+    await store.save(EntityType.taskItem, {...t, 'title': 'Fixed'});
+    await engine.sync(force: true);
+    expect(await db.select(db.outbox).get(), isEmpty);
+
+    server.editElsewhere('TaskItem', id, {'title': 'laptop'});
+    await engine.sync(force: true);
+    expect((await store.get(EntityType.taskItem, id))!['title'], 'laptop');
   });
 
   group('trying a rejected change again', () {
