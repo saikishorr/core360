@@ -38,7 +38,7 @@ services:
       - blobs:/app/data/blobs
     ports:
       - "127.0.0.1:8080:8080" # only reachable by the local reverse proxy
-    # Liveness endpoint: GET /health (probe it from the reverse proxy / uptime monitor;
+    # Health endpoints: GET /health (process) and GET /health/ready (process + database; probe them from the reverse proxy / uptime monitor;
     # the slim ASP.NET runtime image intentionally ships without curl/wget).
     networks: [internal]
 

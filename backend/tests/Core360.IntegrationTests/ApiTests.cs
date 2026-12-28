@@ -1,3 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using Core360.Infrastructure.Persistence;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -184,6 +187,40 @@ public sealed class IsolationAndCrudTests(ApiFactory factory)
         var details = body.GetProperty("error").GetProperty("details");
         Assert.True(details.TryGetProperty("title", out _));
         Assert.True(details.TryGetProperty("recurrenceRule", out _));
+    }
+
+    /// <summary>Shared vectors with mobile/test/local_store_sync_test.dart: repeats follow the user's calendar, not UTC.</summary>
+    [Theory]
+    [InlineData("Asia/Kolkata", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "2026-01-09T20:00:00Z", "2026-01-11T20:00:00Z")] // Saturday 01:30 in India, still Friday in UTC
+    [InlineData("Asia/Kolkata", "FREQ=MONTHLY", "2026-01-30T20:00:00Z", "2026-02-27T20:00:00Z")] // 31 January to 28 February
+    [InlineData("Asia/Kolkata", "FREQ=YEARLY", "2028-02-29T04:30:00Z", "2029-02-28T04:30:00Z")] // leap day
+    [InlineData("America/New_York", "FREQ=DAILY", "2026-03-07T14:00:00Z", "2026-03-08T13:00:00Z")] // 09:00 stays 09:00 when the clocks change
+    [InlineData("America/New_York", "FREQ=DAILY", "2026-03-07T07:30:00Z", "2026-03-08T07:30:00Z")] // 02:30 does not exist that day: 03:30
+    public async Task Repeating_tasks_follow_the_users_own_time_zone(string timeZone, string rule, string due, string expected)
+    {
+        var (client, _) = await factory.RegisterAsync();
+        (await client.PutJsonAsync("/api/v1/account/profile", new { timeZone })).EnsureSuccessStatusCode();
+        var id = (await (await client.PostJsonAsync("/api/v1/tasks", new { title = "Repeat", recurrenceRule = rule, dueAtUtc = due })).ReadDataAsync()).GetProperty("id").GetGuid();
+        (await client.PutJsonAsync($"/api/v1/tasks/{id}", new { title = "Repeat", recurrenceRule = rule, dueAtUtc = due, status = "done", version = 1 })).EnsureSuccessStatusCode();
+
+        var next = Assert.Single((await (await client.GetAsync("/api/v1/tasks?pageSize=100")).ReadDataAsync()).EnumerateArray(), t => t.GetProperty("id").GetGuid() != id);
+        Assert.Equal(DateTime.Parse(expected).ToUniversalTime(), next.GetProperty("dueAtUtc").GetDateTime().ToUniversalTime());
+    }
+
+    [Fact]
+    public async Task Readiness_includes_the_database_and_liveness_does_not()
+    {
+        var client = factory.CreateClient();
+        Assert.Equal("Healthy", await client.GetStringAsync("/health"));
+        Assert.Equal("Healthy", await client.GetStringAsync("/health/ready"));
+
+        using var broken = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddScoped(_ =>
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite("DataSource=/no/such/folder/core360.db;Mode=ReadOnly").Options)));
+        using var brokenClient = broken.Server.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await brokenClient.GetAsync("/health")).StatusCode);
+        var ready = await brokenClient.GetAsync("/health/ready");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+        Assert.Equal("Unhealthy", await ready.Content.ReadAsStringAsync()); // no server or path details
     }
 
     [Fact]

@@ -3,6 +3,14 @@
 Last updated: 2026-12-28. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
 
+## Version 0.14.2+24: repeats, export, health check (verified 2026-12-28)
+
+- `RecurrenceRules.NextUtc` calculates repeats on the user's own calendar (was UTC); `nextOccurrence` on the device uses plain calendar arithmetic, which fixes 29 February and clock changes. Shared vectors: `ApiTests.Repeating_tasks_follow_the_users_own_time_zone` and `local_store_sync_test.dart`. Existing tasks are not changed.
+- "Export all my data" saves and shares the complete server export; "Restore from a backup file" accepts it.
+- `GET /health/ready` checks the database with a 5-second limit; `GET /health` stays process-only. Checked with a real API process while PostgreSQL was stopped and restarted.
+- No migration or Android change. Verification: **442 Flutter tests**, clean analysis, **241 backend unit tests**, integration tests **121 on SQLite, 126 on PostgreSQL 18**. Not verified on a device; APKs not rebuilt for this version.
+
+
 ## Version 0.14.1+23 (2026-12-28)
 
 - Covers the three sections below: sync reliability, sync fixes and security hardening. They were first committed under `0.14.0+22`; from now on every change gets its own version (see `CLAUDE.md`).

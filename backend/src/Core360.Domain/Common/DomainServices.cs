@@ -23,6 +23,13 @@ public static class TimeZoneHelper
     public static DateTime LocalToUtc(DateOnly date, TimeOnly time, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(date.ToDateTime(time), DateTimeKind.Unspecified), zone);
 
+    /// <summary>A wall-clock time that is skipped when the clocks go forward becomes the same time after the change (02:30 to 03:30).</summary>
+    public static DateTime LocalToUtc(DateTime local, TimeZoneInfo zone)
+    {
+        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+        return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(local) ? local.AddHours(1) : local, zone);
+    }
+
     public static DateTime UtcToLocal(DateTime utc, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
 

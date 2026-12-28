@@ -315,7 +315,11 @@ public static class RecurrenceRules
 
     private static readonly string[] DayCodes = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
-    /// <summary>Next occurrence after <paramref name="from"/>, or null when the rule has ended or is unsupported.</summary>
+    /// <summary>Next due time on the user's own calendar: weekdays, month ends and the time of day are local, not UTC.</summary>
+    public static DateTime? NextUtc(string rule, DateTime dueUtc, TimeZoneInfo zone) =>
+        Next(rule, TimeZoneHelper.UtcToLocal(dueUtc, zone)) is { } next ? TimeZoneHelper.LocalToUtc(next, zone) : null;
+
+    /// <summary>Next occurrence after <paramref name="from"/> (wall clock), or null when the rule has ended or is unsupported.</summary>
     public static DateTime? Next(string rule, DateTime from)
     {
         var parts = rule.Split(';', StringSplitOptions.RemoveEmptyEntries)

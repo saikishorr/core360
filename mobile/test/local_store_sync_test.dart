@@ -591,6 +591,24 @@ void main() {
     expect(open.single['dueAtUtc'], '2026-02-28T04:30:00.000Z', reason: 'month-end clamps to the last day');
   });
 
+  // Shared vectors with Repeating_tasks_follow_the_users_own_time_zone in backend/tests/Core360.IntegrationTests/ApiTests.cs.
+  for (final (zone, rule, due, expected) in [
+    ('Asia/Kolkata', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', '2026-01-09T20:00:00Z', '2026-01-11T20:00:00Z'), // Saturday 01:30 in India, still Friday in UTC
+    ('Asia/Kolkata', 'FREQ=MONTHLY', '2026-01-30T20:00:00Z', '2026-02-27T20:00:00Z'), // 31 January to 28 February
+    ('Asia/Kolkata', 'FREQ=YEARLY', '2028-02-29T04:30:00Z', '2029-02-28T04:30:00Z'), // leap day
+    ('America/New_York', 'FREQ=DAILY', '2026-03-07T14:00:00Z', '2026-03-08T13:00:00Z'), // 09:00 stays 09:00 when the clocks change
+    ('America/New_York', 'FREQ=DAILY', '2026-03-07T07:30:00Z', '2026-03-08T07:30:00Z'), // 02:30 does not exist that day: 03:30
+  ]) {
+    test('repeats follow the calendar in $zone: $rule from $due', () async {
+      AppTime.setZone(zone);
+      addTearDown(() => AppTime.setZone('Asia/Kolkata'));
+      final t = await store.save(EntityType.taskItem, {'title': 'Repeat', 'status': 'todo', 'recurrenceRule': rule, 'dueAtUtc': due});
+      await store.save(EntityType.taskItem, {...t, 'status': 'done'});
+      final next = (await store.all(EntityType.taskItem)).singleWhere((x) => x['status'] == 'todo');
+      expect(DateTime.parse(next['dueAtUtc'] as String), DateTime.parse(expected));
+    });
+  }
+
   test('local-only mode seeds default categories once', () async {
     await store.seedDefaults();
     await store.seedDefaults();

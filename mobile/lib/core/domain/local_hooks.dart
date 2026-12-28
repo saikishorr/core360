@@ -142,7 +142,10 @@ Future<void> runLocalHooks(LocalStore store, EntityType type, Json? previous, Js
 }
 
 /// Next occurrence (local wall clock) for the supported RRULE subset: FREQ, INTERVAL, BYDAY, UNTIL.
-DateTime? nextOccurrence(String rule, DateTime from) {
+/// Same results as RecurrenceRules.NextUtc on the server.
+DateTime? nextOccurrence(String rule, DateTime local) {
+  // Plain calendar arithmetic: adding a day must keep the time of day, also when the clocks change.
+  final from = DateTime.utc(local.year, local.month, local.day, local.hour, local.minute, local.second);
   final parts = <String, String>{
     for (final p in rule.split(';'))
       if (p.contains('=')) p.split('=')[0]: p.split('=')[1],
@@ -163,18 +166,16 @@ DateTime? nextOccurrence(String rule, DateTime from) {
           next = next.add(const Duration(days: 1));
         }
       }
-    case 'MONTHLY':
-      final m = DateTime(from.year, from.month + interval);
-      final last = DateTime(m.year, m.month + 1, 0).day;
-      next = DateTime(m.year, m.month, from.day > last ? last : from.day, from.hour, from.minute);
-    case 'YEARLY':
-      next = DateTime(from.year + interval, from.month, from.day, from.hour, from.minute);
+    case 'MONTHLY' || 'YEARLY':
+      final m = DateTime.utc(from.year, from.month + interval * (parts['FREQ'] == 'YEARLY' ? 12 : 1));
+      final last = DateTime.utc(m.year, m.month + 1, 0).day;
+      next = DateTime.utc(m.year, m.month, from.day > last ? last : from.day, from.hour, from.minute, from.second);
     default:
       return null;
   }
   final until = parts['UNTIL'];
   if (until != null && until.length >= 8) {
-    final limit = DateTime.tryParse(until.substring(0, 8));
+    final limit = DateTime.tryParse('${until.substring(0, 8)}T00Z');
     if (limit != null && next.isAfter(limit.add(const Duration(days: 1)))) return null;
   }
   return next;

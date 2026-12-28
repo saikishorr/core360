@@ -1,4 +1,5 @@
 using Core360.Domain.CareerOS;
+using Core360.Domain.Common;
 using Core360.Domain.LifeOS;
 using Core360.Domain.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -8,17 +9,18 @@ namespace Core360.Application.Validation;
 /// <summary>Completing a recurring task creates its next occurrence (REST clients; sync clients do this locally).</summary>
 public sealed class RecurringTaskHook : IEntityWriteHook<TaskItem>
 {
-    public Task OnWritingAsync(TaskItem e, TaskItem? previous, WriteContext ctx, CancellationToken ct)
+    public async Task OnWritingAsync(TaskItem e, TaskItem? previous, WriteContext ctx, CancellationToken ct)
     {
         if (e.RecurrenceRule is null || e.Status != TaskItemStatus.Done || previous?.Status == TaskItemStatus.Done)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         var due = e.DueAtUtc ?? ctx.NowUtc;
-        if (RecurrenceRules.Next(e.RecurrenceRule, due) is not { } next)
+        var timeZone = await ctx.Db.Users.AsNoTracking().Where(u => u.Id == ctx.UserId).Select(u => u.TimeZone).FirstAsync(ct);
+        if (RecurrenceRules.NextUtc(e.RecurrenceRule, due, TimeZoneHelper.Resolve(timeZone)) is not { } next)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         var shift = next - due;
@@ -41,7 +43,6 @@ public sealed class RecurringTaskHook : IEntityWriteHook<TaskItem>
             StartAtUtc = e.StartAtUtc + shift,
             ReminderAtUtc = e.ReminderAtUtc + shift,
         });
-        return Task.CompletedTask;
     }
 }
 

@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Core360.Application.Common;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Core360.Api.Infrastructure;
 
@@ -60,6 +61,13 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
             await context.Response.WriteAsJsonAsync(new ApiResponse<object>(false, null, error, new { traceId = context.TraceIdentifier }), JsonDefaults.Options);
         }
     }
+}
+
+/// <summary>Reports only healthy or unhealthy: the endpoint is public, so it must not describe the database.</summary>
+public sealed class DatabaseHealthCheck(IAppDbContext db) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>
+        await db.Database.CanConnectAsync(cancellationToken) ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy();
 }
 
 /// <summary>Hardening headers for every response, including errors. The API serves personal data only, so nothing may be cached or framed.</summary>

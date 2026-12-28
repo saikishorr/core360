@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import '../home_widgets/widget_settings.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -168,7 +169,7 @@ class SettingsScreen extends ConsumerWidget {
           ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.cloud_upload_outlined), title: const Text('Create account & back up'), onTap: () => context.push('/welcome/register')),
           ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.login), title: const Text('Sign in to existing account'), onTap: () => context.push('/welcome/login')),
         ],
-        if (signedIn) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.download_outlined), title: const Text('Export all my data'), subtitle: const Text('JSON export of every record (server copy)'), onTap: () => _export(context, ref)),
+        if (signedIn) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.download_outlined), title: const Text('Export all my data'), subtitle: const Text('Every record on the server as a JSON file (save to Drive, email…)'), onTap: () => _export(context, ref)),
         const SectionHeader('Account'),
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -318,18 +319,9 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _export(BuildContext context, WidgetRef ref) async {
     try {
-      final data = await ref.read(apiClientProvider)!.get('/api/v1/account/export');
-      final json = const JsonEncoder.withIndent('  ').convert(data);
+      final file = await saveServerExport(ref.read(apiClientProvider)!);
       await ref.read(databaseProvider).setValue('export.last', AppTime.isoUtc(AppTime.nowUtc()));
-      if (!context.mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const Text('Export ready'),
-          content: SizedBox(width: 400, height: 300, child: SingleChildScrollView(child: SelectableText(json.length > 20000 ? '${json.substring(0, 20000)}\n…' : json))),
-          actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))],
-        ),
-      );
+      if (context.mounted) showSnack(context, 'Export saved (${(file.lengthSync() / 1024).toStringAsFixed(0)} KB). Store it somewhere safe – it is not encrypted.');
     } on ApiException catch (e) {
       if (context.mounted) showSnack(context, e.message, error: true);
     }
@@ -360,6 +352,13 @@ class SettingsScreen extends ConsumerWidget {
       if (context.mounted) showSnack(context, e.fieldError('password') ?? e.message, error: true);
     }
   }
+}
+
+/// Downloads everything the server holds into one file and offers to share it. "Restore from a backup file" accepts it.
+Future<File> saveServerExport(ApiClient api) async {
+  final data = await api.get('/api/v1/account/export');
+  final json = const JsonEncoder.withIndent('  ').convert(data);
+  return saveAndShare(Uint8List.fromList(utf8.encode(json)), 'core360-server-export-${AppTime.isoDate(AppTime.today())}.json', 'application/json');
 }
 
 /// Sync status plus side-by-side conflict resolution and rejected-change handling.

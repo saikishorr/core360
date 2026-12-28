@@ -2,6 +2,14 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.14.2] - 2026-12-28 - Repeats, export and health check
+
+- Fix: repeating tasks completed through the server follow your own time zone, so weekday and month-end repeats no longer land a day off.
+- Fix: in the app, yearly repeats from 29 February fall on 28 February, and repeats keep their time of day when the clocks change.
+- "Export all my data" now saves the complete export as a file you can share and restore, instead of showing the first 20,000 characters.
+- Server: new `GET /health/ready` also checks the database. `GET /health` is unchanged.
+
+
 ## [0.14.1] - 2026-12-28 - Sync fixes and security hardening
 
 ### Sync

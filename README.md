@@ -12,7 +12,7 @@
 
 Core360 joins four connected modules: **LifeOS** (time and wellbeing), **FinTrack** (money, including the **Invest360** portfolio tracker), **CareerOS** (work and learning) and **DevDesk** (developer workspace). It also has a customisable dashboard and a rule-based "Personal Intelligence Engine". The Flutter app stores everything in an encrypted on-device database and works fully offline, with no account needed. If you deploy the ASP.NET Core backend, you can sign in and sync across devices: every record is versioned, conflicts are detected, and you resolve them yourself instead of having changes overwritten silently.
 
-Version **0.14.1** (build 23). Media: local music folders plus opt-in live radio. Enable Settings → Media → Live radio, then open Music → Radio. Audius remains removed. See [CHANGELOG.md](CHANGELOG.md) and the [v0.11.0 APK downloads](https://github.com/saikishorr/core360/releases/tag/v0.11.0).
+Version **0.14.2** (build 24). Media: local music folders plus opt-in live radio. Enable Settings → Media → Live radio, then open Music → Radio. Audius remains removed. See [CHANGELOG.md](CHANGELOG.md) and the [v0.11.0 APK downloads](https://github.com/saikishorr/core360/releases/tag/v0.11.0).
 
 ## Features
 
@@ -89,7 +89,7 @@ Version **0.14.1** (build 23). Media: local music folders plus opt-in live radio
 
 - A generic, validated REST pipeline for 112 synchronisable entity types (`/api/v1/{resource}`)
 - JWT authentication with rotating refresh tokens and reuse detection, account lockout, rate limiting and an audit log
-- Data export and account deletion, a health check (`/health`) and Swagger/OpenAPI
+- Data export and account deletion, health checks (`/health`, `/health/ready`) and Swagger/OpenAPI
 
 ## Tech stack
 
@@ -299,7 +299,7 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
 - The API listens only on `127.0.0.1:8080`. Put Caddy or Nginx with TLS in front of it (for example `api.yourdomain.com`). Outside Development the API enables HSTS and HTTPS redirection and honours `X-Forwarded-*` headers from loopback and private networks (add public proxy ranges with `ForwardedHeaders__KnownNetworks`, comma-separated CIDRs).
-- Liveness check: `GET /health`. Probe it from the reverse proxy or an uptime monitor, because the runtime image ships without curl or wget.
+- Health checks: `GET /health` (the process answers) and `GET /health/ready` (it can also reach the database; 503 otherwise). Point uptime monitors at `/health/ready`, but restart the container only on `/health`. Probe them from the reverse proxy or an uptime monitor, because the runtime image ships without curl or wget.
 - PostgreSQL data and uploaded files live in the `db-data` and `blobs` Docker volumes.
 - Schedule backups with cron, for example `15 2 * * * /opt/core360/deploy/backup.sh >> /var/log/core360-backup.log 2>&1`. Test restores regularly. The restore command is in the script header.
 

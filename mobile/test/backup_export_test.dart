@@ -1,16 +1,38 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:core360/core/auth/token_storage.dart';
 import 'package:core360/core/backup/backup_service.dart';
 import 'package:core360/core/db/app_database.dart';
 import 'package:core360/core/db/local_store.dart';
 import 'package:core360/core/domain/snapshot.dart';
 import 'package:core360/core/entities/entity_types.dart';
+import 'package:core360/core/network/api_client.dart';
 import 'package:core360/core/utils/formatters.dart';
 import 'package:core360/features/reports/report_exports.dart';
 import 'package:core360/features/reports/reports_screen.dart';
+import 'package:core360/features/settings/settings_screens.dart';
 import 'package:drift/native.dart';
 import 'package:excel/excel.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _ExportApi extends ApiClient {
+  _ExportApi(this.notes) : super(baseUrl: 'http://fake', tokens: TokenStorage(SecureStore()), onSessionExpired: () async {});
+
+  final int notes;
+
+  @override
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async => {
+    'format': 'core360-export',
+    'formatVersion': 1,
+    'data': {
+      'Note': [
+        for (var i = 0; i < notes; i++) {'id': 'n$i', 'title': 'Note $i', 'content': 'Ordinary text for a note', 'entryDate': '2026-01-01'},
+      ],
+    },
+  };
+}
 
 void main() {
   setUpAll(() => AppTime.init());
@@ -33,6 +55,23 @@ void main() {
     final again = await BackupService.restore(target, json);
     expect(again.added, 0);
     expect(() => BackupService.restore(target, '{"format":"other"}'), throwsFormatException);
+  });
+
+  test('the server export is saved in full and can be restored', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final folder = Directory.systemTemp.createTempSync('core360_export');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => folder.path);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final file = await saveServerExport(_ExportApi(500));
+    expect(file.lengthSync(), greaterThan(20000));
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final report = await BackupService.restore(LocalStore(db), file.readAsStringSync());
+    expect(report.added, 500);
   });
 
   test('Excel and PDF exports contain the review and exact amounts', () async {

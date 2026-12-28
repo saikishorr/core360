@@ -1,6 +1,6 @@
 # Core360 – API Documentation (v1)
 
-Base path `/api/v1`. Interactive OpenAPI/Swagger UI at `/swagger` when `Swagger__Enabled=true` (default in Development). Health check: `GET /health`.
+Base path `/api/v1`. Interactive OpenAPI/Swagger UI at `/swagger` when `Swagger__Enabled=true` (default in Development). Health checks: `GET /health` (process), `GET /health/ready` (process and database, 503 when unreachable).
 
 ## Conventions
 
