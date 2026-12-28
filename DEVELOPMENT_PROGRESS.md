@@ -3,6 +3,11 @@
 Last updated: 2026-12-28. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
 
+## Version 0.14.1+23 (2026-12-28)
+
+- Covers the three sections below: sync reliability, sync fixes and security hardening. They were first committed under `0.14.0+22`; from now on every change gets its own version (see `CLAUDE.md`).
+
+
 ## Sync reliability: skipped changes, temporary failures, large pushes (verified 2026-12-28)
 
 - `AppDbContext.SaveChangesAsync` takes a PostgreSQL advisory lock per user before it adds `SyncChange` rows, so sequence numbers become visible in order and a pull cannot skip a late commit. Users do not wait for each other. Code that adds `SyncChange` rows must keep saving through the context.

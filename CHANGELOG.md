@@ -2,7 +2,9 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
-## [Unreleased] - 2026-12-28 - Sync fixes
+## [0.14.1] - 2026-12-28 - Sync fixes and security hardening
+
+### Sync
 
 - Fix: a record linked to one created later (for example a task given a new goal before syncing) was uploaded first and rejected. Linked records now go first.
 - Fix: editing and then deleting a synced record before the next sync no longer conflicts with itself. Changes made on another device still ask you.
@@ -13,8 +15,7 @@ All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelo
 - Fix: correcting a rejected change clears the old rejection, so edits from other devices arrive again.
 - Rejected changes in Settings → Sync can be sent again with **Try again**, not only discarded.
 
-
-## [Unreleased] - 2026-12-28 - Security hardening
+### Security
 
 - Password changes and account deletion end every session immediately; the device that changed the password stays signed in.
 - Signing in to a different account asks before erasing the previous account's data; it is never mixed or uploaded.
