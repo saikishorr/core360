@@ -160,6 +160,10 @@ public sealed class SyncTests(ApiFactory factory)
         Assert.Equal("applied", Status(edited));
         Assert.Equal("conflict", Status((await Push(("TaskItem", task, "delete", 1, null)))[0]));
         Assert.Equal("applied", Status((await Push(("TaskItem", task, "delete", edited.GetProperty("version").GetInt64(), null)))[0]));
+
+        // The app deletes a new record without a version when it cannot know whether the first upload arrived.
+        Assert.Equal("applied", Status((await Push(("Goal", goal, "delete", null, null)))[0]));
+        Assert.Equal("rejected", Status((await Push(("Goal", Guid.NewGuid(), "delete", null, null)))[0]));
     }
 
     [Fact]

@@ -120,7 +120,12 @@ class SyncEngine {
 
   Future<void> _push() async {
     while (true) {
-      final batch = await _nextBatch();
+      // One transaction, so a record deleted meanwhile is either left out of the batch or seen as sent (LocalStore.remove).
+      final batch = await db.transaction(() async {
+        final next = await _nextBatch();
+        await (db.update(db.outbox)..where((o) => o.seq.isIn([for (final m in next) m.seq]))).write(OutboxCompanion.custom(attempts: db.outbox.attempts + const Constant(1)));
+        return next;
+      });
       if (batch.isEmpty) return;
 
       final response = await api!.post('/api/v1/sync/push', {
@@ -203,6 +208,13 @@ class SyncEngine {
     if (status != 'applied' && status != 'duplicate' && (await queued.get()).isNotEmpty) {
       // A later change to the same record (such as deleting it) replaces this one and gets its own answer from the server.
       await (db.delete(db.outbox)..where((o) => o.seq.equals(sent.seq))).go();
+      return;
+    }
+
+    if (status == 'rejected' && sent.operation == 'delete' && sent.baseVersion == null) {
+      // A new record was deleted before its upload was confirmed, and the server never received it: nothing left to do.
+      await (db.delete(db.outbox)..where((o) => o.seq.equals(sent.seq))).go();
+      await (db.update(db.records)..where((r) => r.entityType.equals(sent.entityType) & r.id.equals(sent.entityId) & r.isDeleted.equals(true))).write(const RecordsCompanion(dirty: Value(false)));
       return;
     }
 

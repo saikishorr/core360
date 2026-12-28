@@ -63,6 +63,7 @@ class Outbox extends Table {
 
   IntColumn get createdAtMs => integer()();
 
+  /// Times this change was sent. Above 0 the server may have it, even if no answer arrived.
   IntColumn get attempts => integer().withDefault(const Constant(0))();
 
   TextColumn get status => textEnum<OutboxStatus>().withDefault(

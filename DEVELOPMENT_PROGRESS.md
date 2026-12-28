@@ -8,8 +8,8 @@ Last updated: 2026-12-28. Status legend: ✅ implemented & verified by build/tes
 - `SyncEngine` now builds each push batch so that a queued record goes before the records that reference it. Id fields without a foreign key are listed in `SyncEngine.looseLinks` and ignored; a test compares that list with `docs/sql/initial_schema.sql`, so update it when adding such a field.
 - One change per record per request; later queued changes move to the version the server returned. Editing then deleting no longer conflicts with itself; real conflicts still ask the user.
 - Settings → Sync offers **Try again** for rejected changes, which also recovers changes rejected by the old order.
-- Known, not fixed: a new record deleted while its first upload is in flight comes back with the next pull.
-- No server, schema or Android change; version unchanged, APKs not rebuilt. Verification: **426 Flutter tests**, clean analysis, **241 backend unit + 105 integration tests**. Not verified on a device or against PostgreSQL.
+- `Outbox.attempts` now counts sends. Deleting a new record that was already sent queues a server delete without a base version, so it no longer comes back with the next pull. A record that was never sent is still just dropped, and erasing the device during a sync deletes nothing on the server.
+- No server, schema or Android change; version unchanged, APKs not rebuilt. Verification: **432 Flutter tests**, clean analysis, **241 backend unit + 105 integration tests**. Not verified on a device or against PostgreSQL.
 
 
 ## Security assessment and hardening (verified 2026-12-28)

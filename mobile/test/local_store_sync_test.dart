@@ -42,7 +42,9 @@ class FakeServer extends ApiClient {
         continue;
       }
       final current = versions[key];
-      if (current != null && m['baseVersion'] != current) {
+      // Like the server, a delete without a base version is not checked; a save without one is.
+      final unchecked = m['operation'] == 'delete' && m['baseVersion'] == null;
+      if (current != null && !unchecked && m['baseVersion'] != current) {
         results.add({'status': 'conflict', 'version': current, 'serverRecord': records[key], 'message': 'changed'});
         continue;
       }
@@ -51,7 +53,11 @@ class FakeServer extends ApiClient {
         continue;
       }
       if (m['operation'] == 'delete') {
-        versions[key] = current! + 1;
+        if (current == null) {
+          results.add({'status': 'rejected', 'message': 'Record not found.'});
+          continue;
+        }
+        versions[key] = current + 1;
         deleted.add(key);
         changes.add((changes.length + 1, m['entityType'] as String, m['entityId'] as String));
         results.add({'status': 'applied', 'version': versions[key]});
@@ -353,6 +359,83 @@ void main() {
       await engine.keepMine(item);
       await engine.sync(force: true);
       await expectDeletedEverywhere();
+    });
+  });
+
+  group('deleting a new record around its first upload', () {
+    late FakeServer server;
+    late SyncEngine engine;
+
+    setUp(() {
+      server = FakeServer();
+      engine = SyncEngine(db: db, store: store, api: server, onStatus: (_) {});
+      addTearDown(engine.dispose);
+    });
+
+    Future<String> create(EntityType type, Map<String, dynamic> data) async => (await store.save(type, data, runHooks: false))['id'] as String;
+    Future<void> expectGone(EntityType type, String id) async {
+      await engine.sync(force: true);
+      await engine.resetCursor();
+      await engine.sync(force: true);
+      expect(await store.get(type, id), isNull, reason: 'a full pull must not bring it back');
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect((await db.select(db.records).get()).where((r) => r.dirty), isEmpty);
+    }
+
+    for (final (type, data) in [
+      (EntityType.note, {'title': 'x', 'entryDate': '2026-01-01'}),
+      (EntityType.habitLog, {'habitId': 'h', 'date': '2026-01-01'}),
+    ]) {
+      test('${type.typeName} deleted while it is being sent stays deleted', () async {
+        final id = await create(type, data);
+        server.beforeReply = () => store.remove(type, id);
+        await engine.sync(force: true);
+        expect(server.deleted, {'${type.typeName}/$id'});
+        await expectGone(type, id);
+      });
+    }
+
+    test('deleted after the reply was lost stays deleted', () async {
+      final id = await create(EntityType.note, {'title': 'x', 'entryDate': '2026-01-01'});
+      server.beforeReply = () async => throw ApiException('connection reset');
+      await engine.sync(force: true);
+      await store.remove(EntityType.note, id);
+      await expectGone(EntityType.note, id);
+      expect(server.deleted, {'Note/$id'});
+    });
+
+    test('deleted after a failed attempt that never arrived: nothing is uploaded or left to decide', () async {
+      final id = await create(EntityType.note, {'title': 'x', 'entryDate': '2026-01-01'});
+      server.offline = true;
+      await engine.sync(force: true);
+      await store.remove(EntityType.note, id);
+      server.offline = false;
+      await expectGone(EntityType.note, id);
+      expect(server.records, isEmpty);
+    });
+
+    test('undoing the delete while the upload is in flight keeps the record', () async {
+      final id = await create(EntityType.note, {'title': 'x', 'entryDate': '2026-01-01'});
+      server.beforeReply = () async {
+        final data = (await store.get(EntityType.note, id))!;
+        await store.remove(EntityType.note, id);
+        await store.save(EntityType.note, data);
+      };
+      await engine.sync(force: true);
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect(server.deleted, isEmpty);
+      expect((await store.get(EntityType.note, id))!['title'], 'x');
+    });
+
+    test('erasing the device during a sync deletes nothing on the server', () async {
+      for (var i = 0; i < 3; i++) {
+        await create(EntityType.note, {'title': 'n$i', 'entryDate': '2026-01-01'});
+      }
+      server.beforeReply = db.wipe;
+      await engine.sync(force: true);
+      await engine.sync(force: true);
+      expect(server.records, hasLength(3));
+      expect(server.deleted, isEmpty);
     });
   });
 

@@ -222,7 +222,7 @@ class LocalStore {
     return data;
   }
 
-  /// Soft-deletes locally. A record that never reached the server is simply dropped from the outbox.
+  /// Soft-deletes locally. A record that was never sent to the server is simply dropped from the outbox.
   Future<void> remove(EntityType type, String id, {bool runHooks = true}) async {
     Json? removed;
     await db.transaction(() async {
@@ -231,7 +231,15 @@ class LocalStore {
       removed = _decode(existing);
       final now = AppTime.nowUtc();
       if (existing.version == 0) {
+        final queued = await (db.select(db.outbox)..where((o) => o.entityType.equals(type.typeName) & o.entityId.equals(id))).get();
         await (db.delete(db.outbox)..where((o) => o.entityType.equals(type.typeName) & o.entityId.equals(id))).go();
+        if (queued.any((o) => o.attempts > 0)) {
+          // Its first upload is in flight or got no answer, so the server may have it: delete it there too, or the next pull brings it back.
+          await (db.update(db.records)..where((r) => r.entityType.equals(type.typeName) & r.id.equals(id)))
+              .write(RecordsCompanion(isDeleted: const Value(true), dirty: const Value(true), updatedAtMs: Value(now.millisecondsSinceEpoch)));
+          await _enqueue(type, id, 'delete', null, null);
+          return;
+        }
         if (type == EntityType.workoutSession || type == EntityType.habitLog || removed!['routineItemId'] != null || removed!['isBuiltIn'] == true) {
           // Generated and built-in records keep a local tombstone so the routine generator and the seeder respect the deletion.
           await (db.update(db.records)..where((r) => r.entityType.equals(type.typeName) & r.id.equals(id)))
