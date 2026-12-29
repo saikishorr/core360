@@ -37,6 +37,8 @@ abstract final class ExercisePoses {
     'lateral-raise': 4,
     'overhead-triceps-extension': 4,
     'calf-raise': 2,
+    'superman': 4,
+    'kegel-hold': 2,
   };
 
   static Offset motionDelta(String movement) {
@@ -96,6 +98,11 @@ abstract final class ExercisePoses {
     'overhead-triceps-extension': (
       ExercisePose([50, 26, 50, 40, 50, 72, 36, 13, 47, 35, 64, 13, 53, 35, 40, 91, 36, 110, 60, 91, 64, 110]),
       ExercisePose([50, 26, 50, 40, 50, 72, 36, 13, 47, 2, 64, 13, 53, 2, 40, 91, 36, 110, 60, 91, 64, 110]),
+    ),
+    'kegel-hold': (supine, supine),
+    'superman': (
+      ExercisePose([25, 102, 35, 105, 62, 107, 20, 107, 6, 109, 22, 105, 8, 107, 78, 108, 94, 109, 77, 106, 93, 107]),
+      ExercisePose([24, 86, 35, 94, 62, 106, 20, 87, 6, 80, 22, 85, 8, 78, 78, 100, 94, 90, 77, 98, 93, 88]),
     ),
     'calf-raise': (standing, ExercisePose([50, 12, 50, 26, 50, 61, 36, 40, 36, 59, 64, 40, 64, 59, 39, 82, 35, 104, 61, 82, 65, 104])),
   };

@@ -201,7 +201,7 @@ void main() {
     await tester.runAsync(setUpFitness);
     await tester.pumpWidget(app(const FitnessHubScreen()));
     await settle(tester);
-    expect(find.text('Burn 100 Calories'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Burn 100 Calories'), 250, scrollable: find.byType(Scrollable).first);
     expect(find.text('10:15 + 10 s get ready'), findsOneWidget);
     expect(find.textContaining('kcal estimate'), findsWidgets);
     await tester.pumpWidget(const SizedBox());

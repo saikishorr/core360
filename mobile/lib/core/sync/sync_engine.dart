@@ -94,6 +94,7 @@ class SyncEngine {
       await afterPush?.call();
       await _pull();
       await FitnessSeed.upgradeIllustrations(store, await db.getValue('fitness.seedNamespace') ?? '');
+      await FitnessSeed.addTimedRoutines(store);
       _failures = 0;
       _nextAllowed = null;
       final now = DateTime.now();

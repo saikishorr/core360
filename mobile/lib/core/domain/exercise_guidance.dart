@@ -12,6 +12,27 @@ abstract final class ExerciseGuidance {
     'floor-press-1-5': 'floor-press',
     'push-ups-slow': 'push-ups-timed',
     'slow-eccentric-curl': 'biceps-curl',
+    'kegel-quick': 'kegel-hold',
+    'kegel-long-hold': 'kegel-hold',
+    'kegel-bridge': 'glute-bridge',
+    'wide-push-ups': 'push-ups-timed',
+    'close-grip-push-ups': 'push-ups-timed',
+    'timed-feet-elevated-push-ups': 'feet-elevated-push-ups',
+    'timed-floor-press': 'floor-press',
+    'squeeze-press': 'floor-press',
+    'timed-bent-over-row': 'bent-over-row',
+    'wide-elbow-row': 'bent-over-row',
+    'timed-one-arm-row': 'one-arm-row',
+    'timed-rdl': 'rdl',
+    'timed-goblet-squat': 'goblet-squat',
+    'timed-reverse-lunge': 'reverse-lunge',
+    'timed-glute-bridge': 'glute-bridge',
+    'timed-calf-raise': 'calf-raise',
+    'timed-overhead-press': 'overhead-press',
+    'timed-lateral-raise': 'lateral-raise',
+    'timed-triceps-extension': 'overhead-triceps-extension',
+    'timed-biceps-curl': 'biceps-curl',
+    'timed-hammer-curl': 'hammer-curl',
   };
 
   static const mistakes = <String, String>{
@@ -39,6 +60,8 @@ abstract final class ExerciseGuidance {
     'glute-bridge': 'Overarching the back at the top; pushing through the toes.',
     'lateral-raise': 'Shrugging the shoulders; swinging weights above shoulder height.',
     'overhead-triceps-extension': 'Flaring elbows wide; arching the lower back.',
+    'kegel-hold': 'Holding your breath; tightening the stomach, thighs or buttocks instead; not relaxing fully.',
+    'superman': 'Jerking up with momentum; bending the neck back to look ahead.',
     'calf-raise': 'Bouncing through the movement; rolling ankles outward.',
   };
 }

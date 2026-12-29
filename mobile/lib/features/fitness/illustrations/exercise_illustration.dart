@@ -202,7 +202,7 @@ class ExerciseFigurePainter extends CustomPainter {
     final delta = ExercisePoses.motionDelta(movement);
     final distance = delta.distance;
     if (distance < 1) {
-      // Isometric plank: a two-ended horizontal marker means hold position.
+      // Isometric (plank, Kegel): a two-ended horizontal marker means hold position.
       _arrow(canvas, center - const Offset(9, 0), center + const Offset(9, 0));
       _arrow(canvas, center + const Offset(9, 0), center - const Offset(9, 0));
       return;
@@ -279,7 +279,7 @@ class ExerciseFigurePainter extends CustomPainter {
       if (active) c.drawLine(Offset.lerp(j[a], j[b], 0.18)!, Offset.lerp(j[a], j[b], 0.78)!, highlight);
     }
 
-    bone(1, 2, has(['core', 'abs', 'chest', 'back', 'hip flexors', 'cardio']));
+    bone(1, 2, has(['core', 'pelvic floor', 'abs', 'chest', 'back', 'hip flexors', 'cardio']));
     for (final arm in [(3, 4), (5, 6)]) {
       bone(1, arm.$1, has(['shoulders', 'biceps', 'triceps', 'chest', 'back']));
       bone(arm.$1, arm.$2, false);

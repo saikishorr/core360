@@ -38,7 +38,7 @@ void main() {
     expect(ExercisePoses.motionDelta('floor-press').dy, isNegative);
     expect(ExercisePoses.motionDelta('push-ups-timed').dy, isPositive);
     expect(ExercisePoses.motionDelta('plank'), Offset.zero);
-    for (final key in ExercisePoses.poses.keys.where((key) => key != 'plank')) {
+    for (final key in ExercisePoses.poses.keys.where((key) => key != 'plank' && key != 'kegel-hold')) {
       expect(ExercisePoses.motionDelta(key).distance, greaterThan(0), reason: key);
     }
   });

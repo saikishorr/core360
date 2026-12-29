@@ -11,6 +11,7 @@ import '../db/app_database.dart';
 import '../db/local_store.dart';
 import '../entities/entity_types.dart';
 import '../network/api_client.dart';
+import '../utils/file_import.dart';
 import '../utils/json.dart';
 
 /// Removes every locally stored document file (sign-out / device reset).
@@ -64,9 +65,13 @@ class DocumentFiles {
   /// Lets the user pick a file and stores it as a new document (optionally a new version of [previous]).
   /// Returns null when cancelled. Throws [ArgumentError] for unsupported or oversized files.
   Future<Json?> pickAndAdd({String category = 'attachment', String? linkedEntityType, String? linkedEntityId, Json? previous, String? title}) async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: mimeByExtension.keys.toList());
-    if (picked.isEmpty) return null;
-    final file = picked.first;
+    final PlatformFile? file;
+    try {
+      file = await pickImportFile(mimeByExtension.keys.toList());
+    } on FormatException catch (e) {
+      throw ArgumentError(e.message);
+    }
+    if (file == null) return null;
     final mime = mimeFor(file.name);
     if (mime == null) throw ArgumentError('This file type is not supported.');
     final size = await file.length() ?? 0;

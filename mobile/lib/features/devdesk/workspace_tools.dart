@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +11,7 @@ import '../../core/domain/secrets.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/file_import.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
@@ -78,12 +78,9 @@ class _WorkspaceToolScreenState extends ConsumerState<WorkspaceToolScreen> {
       _error = null;
     });
     try {
-      final files = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['txt', 'json', 'log', 'md'],
-      );
-      if (files.isEmpty) return;
-      final bytes = await files.first.readAsBytes();
+      final file = await pickImportFile(const ['txt', 'json', 'log', 'md']);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
       if (bytes.length > 1024 * 1024) {
         throw const FormatException('Report must be at most 1 MB.');
       }

@@ -2,6 +2,17 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.15.0] - 2026-12-29 - Timed workouts and Android 7 import
+
+- Add timed workouts that need no rep counting, like "Burn 100 Calories": Chest Day, Back Day, Leg Day, Arm Day, Push Day and Pull Day, with 19 new exercises. Existing setups get them automatically.
+- Add a Kegel routine for the pelvic floor and core (about 6 minutes). The timer says when to squeeze and when to relax.
+- Add weekly splits with one workout a day: a body part a day, or push, pull, legs. Choose one in Home fitness or the weekly plan; your previous plan can be restored.
+- The exercise library can be filtered by chest, back, legs, arms, push, pull and pelvic floor.
+- The workout voice uses one word for intervals of 10 seconds or less, so it no longer talks over them.
+- Fix: JSON files could not be selected on Android 7 to 9 (starter file, backup restore, revision decks, Postman collections). The same fix covers log and Markdown reports and HEIC documents. A wrong file type is now explained.
+- For contributors: a `versioning` skill in `.claude/skills` describes the version, build and release steps and checks them.
+
+
 ## [0.14.2] - 2026-12-28 - Repeats, export and health check
 
 - Fix: repeating tasks completed through the server follow your own time zone, so weekday and month-end repeats no longer land a day off.

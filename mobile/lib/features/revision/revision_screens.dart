@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +10,7 @@ import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/file_import.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
@@ -62,10 +62,10 @@ class RevisionHubScreen extends ConsumerWidget {
   const RevisionHubScreen({super.key});
 
   Future<void> _import(BuildContext context, WidgetRef ref) async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['json', 'txt']);
-    if (picked.isEmpty) return;
     try {
-      final report = await RevisionImport.run(ref.read(localStoreProvider), utf8.decode(await picked.first.readAsBytes(), allowMalformed: true));
+      final picked = await pickImportFile(const ['json', 'txt']);
+      if (picked == null) return;
+      final report = await RevisionImport.run(ref.read(localStoreProvider), utf8.decode(await picked.readAsBytes(), allowMalformed: true));
       if (!context.mounted) return;
       await showDialog<void>(
         context: context,

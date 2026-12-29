@@ -11,6 +11,7 @@ import '../../core/domain/fitness_data.dart';
 import '../../core/domain/fitness_seed.dart';
 import '../../core/domain/gain_program.dart';
 import '../../core/domain/snapshot.dart';
+import '../../core/domain/timed_splits.dart';
 import '../../core/domain/wellbeing.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
@@ -87,13 +88,18 @@ class FitnessHubScreen extends ConsumerWidget {
       body: AsyncBody(
         value: snap,
         builder: (s) {
+          final timed = [
+            for (final name in [for (final t in FitnessSeed.timedRoutines) t.$2, FitnessSeed.kegelRoutine]) ...s[EntityType.workoutRoutine].where((r) => _isTimedSplit(r) && r.str('name') == name),
+          ];
           final routines =
               [
                 ...s[EntityType.workoutRoutine].where(
                   (r) =>
+                      !_isTimedSplit(r) &&
+                      (
                       !r.flag('isBuiltIn') ||
                       r['goal'] == 'conditioning' ||
-                      (FitnessData.profile(s)?['fitnessGoal'] == 'lose' ? r.str('tags').contains('weight loss') : !r.str('tags').contains('weight loss')),
+                      (FitnessData.profile(s)?['fitnessGoal'] == 'lose' ? r.str('tags').contains('weight loss') : !r.str('tags').contains('weight loss'))),
                 ),
               ]..sort(
                 (a, b) => (a.flag('isBuiltIn') ? 0 : 1).compareTo(b.flag('isBuiltIn') ? 0 : 1) != 0
@@ -147,6 +153,28 @@ class FitnessHubScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
+                if (timed.isNotEmpty) ...[
+                  const SectionHeader('Timed workouts'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Spacing.sm),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Follow the timer, no counting reps. Pick one a day, or let a weekly plan choose it for you.'),
+                        TextButton.icon(
+                          icon: const Icon(Icons.calendar_view_week),
+                          label: const Text('Plan one workout a day'),
+                          onPressed: () => showTimedSplits(context, ref),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final r in timed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Spacing.sm),
+                      child: RoutineCard(snapshot: s, routine: r),
+                    ),
+                ],
                 const SectionHeader('Routines'),
                 for (final r in routines)
                   Padding(
@@ -174,6 +202,52 @@ class FitnessHubScreen extends ConsumerWidget {
         label: const Text('Routine'),
       ),
     );
+  }
+}
+
+bool _isTimedSplit(Json r) => r.flag('isBuiltIn') && r.str('tags').split(',').contains(FitnessSeed.timedTag);
+
+/// Lets the user switch the weekly plan to one timed workout a day, or back to the plan from before.
+Future<void> showTimedSplits(BuildContext context, WidgetRef ref) async {
+  final s = ref.read(snapshotProvider).value;
+  final active = s == null ? null : TimedSplits.active(s);
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text('One workout a day', style: Theme.of(c).textTheme.titleLarge),
+              subtitle: const Text('Replaces your training days until you switch back. Meals, history and days you edited in the planner stay.'),
+            ),
+            for (final (key, name, summary, _) in TimedSplits.all)
+              ListTile(
+                leading: Icon(key == active ? Icons.radio_button_checked : Icons.radio_button_off),
+                title: Text(name),
+                subtitle: Text(summary),
+                selected: key == active,
+                onTap: () => Navigator.pop(c, key),
+              ),
+            if (active != null)
+              ListTile(leading: const Icon(Icons.undo), title: const Text('Back to my previous plan'), onTap: () => Navigator.pop(c, 'previous')),
+            const SizedBox(height: Spacing.md),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (choice == null || choice == active) return;
+  final store = ref.read(localStoreProvider);
+  try {
+    final ns = await fitnessSeedNamespace(ref);
+    choice == 'previous' ? await TimedSplits.restore(store, ns) : await TimedSplits.apply(store, ns, choice);
+    if (context.mounted) showSnack(context, 'Weekly plan updated. Your workouts are in the planner.');
+  } on Object {
+    if (context.mounted) showSnack(context, 'Could not change the weekly plan. Run the fitness setup and try again.', error: true);
   }
 }
 
@@ -1040,6 +1114,14 @@ class TrainingScheduleScreen extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
+                icon: const Icon(Icons.swap_horiz),
+                label: const Text('Choose a weekly split'),
+                onPressed: () => showTimedSplits(context, ref),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
                 icon: const Icon(Icons.refresh),
                 label: const Text('Re-plan the next 14 days'),
                 onPressed: () async {
@@ -1113,6 +1195,7 @@ class ExerciseLibraryScreen extends ConsumerWidget {
         const ListFilter('All', _all),
         const ListFilter('Timed', _timed),
         const ListFilter('Reps', _reps),
+        for (final area in BodyArea.values) ListFilter(area.label, area.matches),
       ],
       tileBuilder: (context, x) => RecordTile(
         leading: ExerciseIllustration(
@@ -1138,6 +1221,28 @@ class ExerciseLibraryScreen extends ConsumerWidget {
 bool _all(Json _) => true;
 bool _timed(Json x) => x['kind'] == 'timed';
 bool _reps(Json x) => x['kind'] == 'reps';
+
+/// Exercise library filters. Push and pull look at the main (first) muscle only, so a deadlift does not count as a pull.
+enum BodyArea {
+  chest('Chest', {'chest'}),
+  back('Back', {'back'}),
+  legs('Legs', {'quads', 'glutes', 'hamstrings', 'calves'}),
+  arms('Arms', {'biceps', 'triceps', 'forearms'}),
+  push('Push', {'chest', 'shoulders', 'triceps'}, mainOnly: true),
+  pull('Pull', {'back', 'biceps', 'forearms'}, mainOnly: true),
+  pelvicFloor('Pelvic floor', {'pelvic floor'});
+
+  const BodyArea(this.label, this.muscles, {this.mainOnly = false});
+
+  final String label;
+  final Set<String> muscles;
+  final bool mainOnly;
+
+  bool matches(Json x) {
+    final all = x.str('muscleGroups').toLowerCase().split(',').map((m) => m.trim()).where((m) => m.isNotEmpty);
+    return (mainOnly ? all.take(1) : all).any(muscles.contains);
+  }
+}
 
 class WorkoutSessionsScreen extends StatelessWidget {
   const WorkoutSessionsScreen({super.key});

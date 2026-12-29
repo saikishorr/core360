@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../app.dart';
@@ -27,6 +26,7 @@ import '../../core/providers.dart';
 import '../../core/security/app_lock.dart';
 import '../../core/sync/sync_engine.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/file_import.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
@@ -218,10 +218,10 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _importStarter(BuildContext context, WidgetRef ref) async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['json', 'txt']);
-    if (picked.isEmpty) return;
     try {
-      final report = await StarterImport.run(ref.read(localStoreProvider), utf8.decode(await picked.first.readAsBytes(), allowMalformed: true));
+      final picked = await pickImportFile(const ['json', 'txt']);
+      if (picked == null) return;
+      final report = await StarterImport.run(ref.read(localStoreProvider), utf8.decode(await picked.readAsBytes(), allowMalformed: true));
       if (!context.mounted) return;
       await showDialog<void>(
         context: context,
@@ -252,10 +252,10 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _restore(BuildContext context, WidgetRef ref) async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['json']);
-    if (picked.isEmpty) return;
     try {
-      final report = await BackupService.restore(ref.read(localStoreProvider), utf8.decode(await picked.first.readAsBytes()));
+      final picked = await pickImportFile(const ['json']);
+      if (picked == null) return;
+      final report = await BackupService.restore(ref.read(localStoreProvider), utf8.decode(await picked.readAsBytes()));
       if (context.mounted) showSnack(context, 'Restored ${report.added} record(s); ${report.skipped} already existed.');
     } on FormatException catch (e) {
       if (context.mounted) showSnack(context, e.message, error: true);

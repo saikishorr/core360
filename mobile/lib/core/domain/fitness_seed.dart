@@ -10,7 +10,7 @@ import 'exercise_guidance.dart';
 /// so seeding twice – or on two devices of the same account – never creates duplicates, and a row the user deleted stays deleted.
 /// Nutrition values are approximate (labelled in the app) and meant to be edited to match home recipes.
 abstract final class FitnessSeed {
-  static const version = 2;
+  static const version = 3;
   static const commonMistakes = ExerciseGuidance.mistakes;
   static const foodNote = 'Approximate – edit to match your home recipes.';
 
@@ -443,6 +443,30 @@ abstract final class FitnessSeed {
       _kg10,
       null,
     ),
+    // Timed versions for the body-part and push/pull routines. Pictures are shared through [ExerciseGuidance.aliases].
+    ('wide-push-ups', 'Wide push-ups', 'timed', 'chest,shoulders,triceps', 'mat', 40, null, null, 3.8, 'Hands wider than your shoulders\nLower your chest between your hands\nDrop to your knees if needed', false, null, null, null),
+    ('close-grip-push-ups', 'Close-grip push-ups', 'timed', 'triceps,chest', 'mat', 40, null, null, 3.8, 'Hands under your chest\nElbows close to your ribs\nDrop to your knees if needed', false, null, null, null),
+    ('timed-feet-elevated-push-ups', 'Timed feet-elevated push-ups', 'timed', 'chest,shoulders,triceps', 'mat', 40, null, null, 3.8, 'Feet on a sturdy chair or bed\nKeep your hips in line\nPut your feet on the floor when form breaks', false, null, null, null),
+    ('timed-floor-press', 'Timed floor press', 'timed', 'chest,triceps', 'dumbbell,mat', 40, null, null, 5.0, 'Lie on the mat, knees bent\nElbows at about 45°\nSteady rhythm, no bouncing', false, 2, _kg5, null),
+    ('squeeze-press', 'Dumbbell squeeze press', 'timed', 'chest,triceps', 'dumbbell,mat', 40, null, null, 5.0, 'Press the dumbbells together above your chest\nKeep squeezing as you lower\nPush up slowly', false, 2, _kg5, null),
+    ('timed-bent-over-row', 'Timed bent-over row', 'timed', 'back,biceps', 'dumbbell', 40, null, null, 5.0, 'Hinge to about 45°, flat back\nPull your elbows past your ribs\nLower under control', false, 2, _kg5, null),
+    ('wide-elbow-row', 'Wide-elbow row', 'timed', 'back,shoulders', 'dumbbell', 40, null, null, 5.0, 'Hinge to about 45°, flat back\nPull your elbows out wide\nSqueeze your shoulder blades', false, 2, _kg5, null),
+    ('timed-one-arm-row', 'Timed one-arm row', 'timed', 'back,biceps', 'dumbbell', 60, null, null, 5.0, 'Hand and knee on a bed or chair\nPull the dumbbell to your hip\nSwitch sides at half time', true, 1, _kg10, null),
+    ('timed-rdl', 'Timed Romanian deadlift', 'timed', 'hamstrings,glutes,back', 'dumbbell', 40, null, null, 5.0, 'Soft knees, flat back\nPush your hips back\nStand up by squeezing your glutes', false, 2, _kg5, null),
+    ('superman', 'Superman raises', 'timed', 'back,glutes', 'mat', 40, null, null, 3.5, 'Lie face down, arms ahead\nLift your arms, chest and legs together\nHold one second, lower slowly\nLook at the floor', false, null, null, null),
+    ('timed-goblet-squat', 'Timed goblet squat', 'timed', 'quads,glutes', 'dumbbell', 40, null, null, 5.0, 'Hold the dumbbell at your chest\nSit between your heels\nDrive through the whole foot', false, 1, _kg10, null),
+    ('timed-reverse-lunge', 'Timed reverse lunge', 'timed', 'quads,glutes', 'dumbbell', 40, null, null, 5.0, 'Step back, drop the back knee\nPush through the front heel\nAlternate legs', false, 2, _kg5, null),
+    ('timed-glute-bridge', 'Timed glute bridge', 'timed', 'glutes,hamstrings', 'dumbbell,mat', 40, null, null, 3.5, 'Dumbbell on your hips\nDrive through your heels\nSqueeze at the top', false, 1, _kg10, null),
+    ('timed-calf-raise', 'Timed calf raise', 'timed', 'calves', 'dumbbell', 40, null, null, 3.5, 'Rise high on your toes\nPause at the top\nLower slowly', false, 1, _kg10, null),
+    ('timed-overhead-press', 'Timed overhead press', 'timed', 'shoulders,triceps', 'dumbbell', 40, null, null, 5.0, 'Brace your core\nPress straight up\nDo not lean back', false, 2, _kg5, null),
+    ('timed-lateral-raise', 'Timed lateral raise', 'timed', 'shoulders', 'dumbbell', 40, null, null, 3.5, 'Slight bend in your elbows\nRaise to shoulder height\nLower slowly', false, 2, _kg5, null),
+    ('timed-triceps-extension', 'Timed triceps extension', 'timed', 'triceps', 'dumbbell', 40, null, null, 3.5, 'Hold one dumbbell with both hands\nElbows point up\nLower behind your head, then extend', false, 1, _kg10, null),
+    ('timed-biceps-curl', 'Timed biceps curl', 'timed', 'biceps', 'dumbbell', 40, null, null, 3.5, 'Elbows by your sides\nCurl without swinging\nLower under control', false, 2, _kg5, null),
+    ('timed-hammer-curl', 'Timed hammer curl', 'timed', 'biceps,forearms', 'dumbbell', 40, null, null, 3.5, 'Palms face each other\nKeep your elbows still\nLower under control', false, 2, _kg5, null),
+    ('kegel-hold', 'Kegel holds', 'timed', 'pelvic floor,core', 'mat', 5, null, null, 2.0, 'Lie down, knees bent\nSqueeze and lift the pelvic floor, as if stopping urine\nRelax fully during the rest\nKeep breathing; stomach, thighs and buttocks stay loose', false, null, null, null),
+    ('kegel-quick', 'Quick Kegels', 'timed', 'pelvic floor,core', 'mat', 20, null, null, 2.0, 'Squeeze for one second, relax for one second\nLet go completely every time\nKeep breathing', false, null, null, null),
+    ('kegel-long-hold', 'Long Kegel holds', 'timed', 'pelvic floor,core', 'mat', 10, null, null, 2.0, 'Squeeze slowly and hold steady\nBreathe normally, do not push down\nHold for less time if the squeeze fades', false, null, null, null),
+    ('kegel-bridge', 'Kegel bridge', 'timed', 'pelvic floor,glutes,core', 'mat', 30, null, null, 3.0, 'Squeeze the pelvic floor, then lift your hips\nHold for two seconds at the top\nLower and relax', false, null, null, null),
   ];
 
   static const burn100Order = ['high-stepping', 'jumping-jacks', 'mountain-climber', 'squats', 'push-ups-timed', 'crunches', 'leg-raises'];
@@ -468,6 +492,44 @@ abstract final class FitnessSeed {
     ('hammer-curl', 3, null, 10, 15, 2, _kg5, null),
     ('calf-raise', 3, null, 15, 20, 1, _kg10, null),
   ];
+
+  /// Marks the built-in time-based routines (one body part a day, or push/pull/legs).
+  static const timedTag = 'timed-split';
+  static const timedSets = 3;
+  static const timedRestSeconds = 30;
+
+  /// (key, name, tag, note, exercise keys). Every exercise runs for its default time, [timedSets] times.
+  static const timedRoutines = <(String, String, String, String, List<String>)>[
+    ('chest-day', 'Chest Day', 'chest', 'Push-ups and dumbbell presses.', ['push-ups-timed', 'timed-floor-press', 'wide-push-ups', 'squeeze-press', 'timed-feet-elevated-push-ups']),
+    ('back-day', 'Back Day', 'back', 'Rows, a hip hinge and a floor raise.', ['timed-bent-over-row', 'timed-one-arm-row', 'wide-elbow-row', 'timed-rdl', 'superman']),
+    ('leg-day', 'Leg Day', 'legs', 'Squats, lunges, hinge, glutes and calves.', ['squats', 'timed-goblet-squat', 'timed-reverse-lunge', 'timed-rdl', 'timed-glute-bridge', 'timed-calf-raise']),
+    (
+      'arm-day',
+      'Arm Day',
+      'arms',
+      'Biceps, triceps and shoulders.',
+      ['timed-biceps-curl', 'timed-triceps-extension', 'timed-hammer-curl', 'close-grip-push-ups', 'timed-lateral-raise'],
+    ),
+    (
+      'push-day',
+      'Push Day',
+      'push',
+      'Everything that pushes: chest, shoulders and triceps.',
+      ['push-ups-timed', 'timed-overhead-press', 'timed-floor-press', 'timed-lateral-raise', 'timed-triceps-extension', 'close-grip-push-ups'],
+    ),
+    (
+      'pull-day',
+      'Pull Day',
+      'pull',
+      'Everything that pulls: back, rear shoulders and biceps.',
+      ['timed-bent-over-row', 'timed-one-arm-row', 'wide-elbow-row', 'timed-biceps-curl', 'superman', 'timed-hammer-curl'],
+    ),
+  ];
+
+  static const kegelRoutine = 'Kegel Exercises';
+
+  /// (exercise key, sets, seconds, rest between sets): the timer itself says when to squeeze and when to relax.
+  static const kegelSteps = [('kegel-hold', 10, 5, 5), ('kegel-quick', 2, 20, 15), ('kegel-long-hold', 5, 10, 10), ('kegel-bridge', 2, 30, 20)];
 
   /// (key, name, serving, size, unit, kcal, protein, carbs, fat, class, scalable, category)
   static const foods = <(String, String, String, double, String, double, double, double, double, String, bool, String)>[
@@ -726,6 +788,7 @@ abstract final class FitnessSeed {
         },
       ));
     }
+    out.addAll(_timedRoutineRows(ns));
     for (final (i, s) in schedule.indexed) {
       out.add((
         EntityType.workoutScheduleSlot,
@@ -839,6 +902,101 @@ abstract final class FitnessSeed {
     return out;
   }
 
+  static List<(EntityType, Json)> _timedRoutineRows(String ns) {
+    String k(String key) => id(ns, key);
+    return [
+      for (final (rk, name, tag, note, keys) in timedRoutines) ...[
+        (
+          EntityType.workoutRoutine,
+          {
+            'id': k('routine:$rk'),
+            'name': name,
+            'goal': 'hypertrophy',
+            'getReadySeconds': 10,
+            'restBetweenExercisesSeconds': timedRestSeconds,
+            'restBetweenSetsSeconds': timedRestSeconds,
+            'rounds': 1,
+            'tags': 'timed,$tag,$timedTag',
+            'isBuiltIn': true,
+            'notes': '$note $timedSets timed sets of each exercise with $timedRestSeconds s rest – no counting reps. Leave a day or two before training the same muscles again.',
+          },
+        ),
+        for (final (i, key) in keys.indexed)
+          if (exercises.firstWhere((e) => e.$1 == key) case final ex)
+            (
+              EntityType.routineStep,
+              {
+                'id': k('step:$rk:$i'),
+                'workoutRoutineId': k('routine:$rk'),
+                'exerciseId': k('exercise:$key'),
+                'sortOrder': i,
+                'sets': timedSets,
+                'durationSeconds': ex.$6! < 40 ? 40 : ex.$6,
+                'loadCount': ex.$12,
+                'loadGrams': ex.$13,
+                'isPerSide': ex.$11,
+              },
+            ),
+      ],
+      (
+        EntityType.workoutRoutine,
+        {
+          'id': k('routine:kegel'),
+          'name': kegelRoutine,
+          'goal': 'conditioning',
+          'getReadySeconds': 10,
+          'restBetweenExercisesSeconds': 15,
+          'restBetweenSetsSeconds': 5,
+          'rounds': 1,
+          'tags': 'timed,pelvic floor,core,$timedTag',
+          'isBuiltIn': true,
+          'notes': 'Pelvic floor and core. Squeeze while the timer works, relax completely while it rests. Once a day is enough; stop if it hurts.',
+        },
+      ),
+      for (final (i, (key, sets, seconds, rest)) in kegelSteps.indexed)
+        (
+          EntityType.routineStep,
+          {
+            'id': k('step:kegel:$i'),
+            'workoutRoutineId': k('routine:kegel'),
+            'exerciseId': k('exercise:$key'),
+            'sortOrder': i,
+            'sets': sets,
+            'durationSeconds': seconds,
+            'restSecondsOverride': rest,
+            'isPerSide': false,
+          },
+        ),
+    ];
+  }
+
+  static const _timedAddedKey = 'fitness.timedRoutinesAdded';
+
+  /// Adds the timed routines, once, to a device that was set up before they existed. Returns how many rows were added.
+  static Future<int> addTimedRoutines(LocalStore store) async {
+    if (await store.db.getValue(_timedAddedKey) != null) return 0;
+    final routines = await store.all(EntityType.workoutRoutine);
+    if (!routines.any((r) => r.flag('isBuiltIn'))) return 0; // Not set up yet: the setup adds everything.
+    return store.db.transaction(() async {
+      var added = 0;
+      // Another device of this account may have added (or the user may have removed some of) them already.
+      if (!routines.any((r) => r.flag('isBuiltIn') && r.str('tags').split(',').contains(timedTag))) {
+        final user = jsonDecodeSafe(await store.db.getValue('session.user') ?? '{}').strOrNull('id');
+        final ns = user ?? await store.db.getValue('fitness.seedNamespace');
+        if (ns == null) return 0;
+        final rows = _timedRoutineRows(ns);
+        final used = {for (final (_, r) in rows) r['exerciseId']};
+        added = await _write(store, [
+          for (final row in records(ns))
+            if (row.$1 == EntityType.exerciseDefinition && used.contains(row.$2.id)) row,
+          ...rows,
+        ]);
+      }
+      await store.db.setValue(_timedAddedKey, '1');
+      return added;
+    });
+  }
+
   /// Writes the missing built-in rows (never overwrites, never re-creates a deleted row), adds a "Fitness" commitment for weekly
   /// capacity when none exists, then plans the coming week. Returns how many rows were added.
   static Future<void> selectGoal(LocalStore store, String namespace, String goal) async {
@@ -904,6 +1062,29 @@ abstract final class FitnessSeed {
 
   static Future<int> run(LocalStore store, String namespace) async {
     await upgradeIllustrations(store, namespace);
+    var added = await _write(store, records(namespace));
+    final commitments = await store.all(EntityType.commitment);
+    if (!commitments.any((c) => c['kind'] == 'fitness')) {
+      final fitnessId = id(namespace, 'commitment:fitness');
+      if (await store.getWithDeleted(EntityType.commitment, fitnessId) == null) {
+        await store.save(EntityType.commitment, {
+          'id': fitnessId,
+          'name': 'Fitness',
+          'kind': 'fitness',
+          'weeklyMinutes': 150,
+          'isActive': true,
+          'sortOrder': 50,
+          'notes': 'Home strength and conditioning',
+        });
+        added++;
+      }
+    }
+    await refreshUpcomingFitness(store);
+    return added;
+  }
+
+  /// Saves the [rows] that do not exist yet (deleted ones stay deleted) and returns how many were added.
+  static Future<int> _write(LocalStore store, List<(EntityType, Json)> rows) async {
     var added = 0;
     // A same-named record (e.g. from the starter import) or an active rule for the same weekday is reused, and references to the
     // built-in id are pointed at it, so importing and seeding in any order never duplicates anything.
@@ -925,7 +1106,7 @@ abstract final class FitnessSeed {
       EntityType.mealSlot: 'mealPlanDayId',
       EntityType.mealSlotItem: 'mealSlotId',
     };
-    for (final (type, raw) in records(namespace)) {
+    for (final (type, raw) in rows) {
       if (parentOf[type] case final field? when skipped.contains(raw[field])) {
         skipped.add(raw.id);
         continue;
@@ -947,26 +1128,11 @@ abstract final class FitnessSeed {
           continue;
         }
       }
+      // A step cannot use an exercise the user deleted.
+      if (type == EntityType.routineStep && await store.get(EntityType.exerciseDefinition, record.str('exerciseId')) == null) continue;
       await store.save(type, record, runHooks: false);
       added++;
     }
-    final commitments = await store.all(EntityType.commitment);
-    if (!commitments.any((c) => c['kind'] == 'fitness')) {
-      final fitnessId = id(namespace, 'commitment:fitness');
-      if (await store.getWithDeleted(EntityType.commitment, fitnessId) == null) {
-        await store.save(EntityType.commitment, {
-          'id': fitnessId,
-          'name': 'Fitness',
-          'kind': 'fitness',
-          'weeklyMinutes': 150,
-          'isActive': true,
-          'sortOrder': 50,
-          'notes': 'Home strength and conditioning',
-        });
-        added++;
-      }
-    }
-    await refreshUpcomingFitness(store);
     return added;
   }
 }

@@ -10,6 +10,7 @@ import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/file_import.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
@@ -89,9 +90,14 @@ class _InvestImportScreenState extends ConsumerState<InvestImportScreen> {
   }
 
   Future<void> _pickFile() async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['csv', 'txt', 'xlsx']);
-    if (picked.isEmpty) return;
-    final f = picked.first;
+    final PlatformFile? f;
+    try {
+      f = await pickImportFile(const ['csv', 'txt', 'xlsx']);
+    } on FormatException catch (e) {
+      if (mounted) showSnack(context, e.message, error: true);
+      return;
+    }
+    if (f == null) return;
     final bytes = await f.readAsBytes();
     try {
       final table = f.name.toLowerCase().endsWith('.xlsx') ? tableFromExcel(bytes) : parseCsv(utf8.decode(bytes, allowMalformed: true));

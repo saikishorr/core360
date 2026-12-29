@@ -26,6 +26,8 @@ Future<void> main() async {
   final secure = SecureStore();
   final db = AppDatabase.encrypted(await secure.databaseKey());
   await FitnessSeed.upgradeIllustrations(LocalStore(db), await db.getValue('fitness.seedNamespace') ?? '');
+  // Signed-in devices do this after a sync, so workouts another device already added are not created twice.
+  if (await db.getValue('session.mode') != SessionMode.signedIn.name) await FitnessSeed.addTimedRoutines(LocalStore(db));
   if (Platform.isAndroid) {
     await HomeWidget.registerInteractivityCallback(widgetInteractivity);
   }

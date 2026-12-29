@@ -300,7 +300,7 @@ void main() {
       expect(FitnessSeed.id('user-1', 'routine:burn-100'), FitnessSeed.id('user-1', 'routine:burn-100'));
       expect(FitnessSeed.id('user-1', 'routine:burn-100'), isNot(FitnessSeed.id('user-2', 'routine:burn-100')));
       final routines = await store.all(EntityType.workoutRoutine);
-      expect(routines.map((r) => r.str('name')).toSet(), {'Burn 100 Calories', 'Full Body A', 'Full Body B', 'Bodyweight circuit'});
+      expect(routines.map((r) => r.str('name')).toSet(), {'Burn 100 Calories', 'Full Body A', 'Full Body B', 'Bodyweight circuit', for (final t in FitnessSeed.timedRoutines) t.$2, FitnessSeed.kegelRoutine});
       final food = (await store.all(EntityType.foodItem)).first;
       await store.remove(EntityType.foodItem, food.id);
       expect(await FitnessSeed.run(store, 'user-1'), 0);

@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +12,7 @@ import '../../core/entities/entity_types.dart';
 import '../../core/network/api_runner.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/file_import.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/widgets/code_view.dart';
@@ -69,11 +69,15 @@ class ApiCollectionsScreen extends ConsumerWidget {
   const ApiCollectionsScreen({super.key});
 
   Future<void> _import(BuildContext context, WidgetRef ref) async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['json']);
-    if (picked.isEmpty) return;
-    final text = utf8.decode(await picked.first.readAsBytes(), allowMalformed: true);
-    if (!context.mounted) return;
-    await importPostmanFile(context, ref.read(localStoreProvider), text);
+    try {
+      final picked = await pickImportFile(const ['json']);
+      if (picked == null) return;
+      final text = utf8.decode(await picked.readAsBytes(), allowMalformed: true);
+      if (!context.mounted) return;
+      await importPostmanFile(context, ref.read(localStoreProvider), text);
+    } on FormatException catch (e) {
+      if (context.mounted) showSnack(context, e.message, error: true);
+    }
   }
 
   @override

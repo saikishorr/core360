@@ -91,6 +91,15 @@ List<Json> sessionStepResults(RoutineSummary r, Map<int, SetResult> results) {
 }
 
 /// Full-screen timed player: Get ready → Exercise → Rest → … → Done. Works offline; timing is wall-clock based.
+/// One word for intervals of 10 seconds or less, where the full announcement would outlast the interval. Null for longer ones.
+String? shortCue(WorkoutSegment segment) => (segment.seconds ?? 60) > 10
+    ? null
+    : switch (segment.kind) {
+        SegmentKind.work => 'Go',
+        SegmentKind.rest => 'Relax',
+        SegmentKind.getReady => null,
+      };
+
 class WorkoutPlayerScreen extends ConsumerStatefulWidget {
   const WorkoutPlayerScreen({super.key, this.routineId, this.light = false});
 
@@ -265,7 +274,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
         await _cues.speak('Get ready. First: ${next ?? ''}');
       case SegmentKind.rest:
         await _cues.vibrate('rest');
-        await _cues.speak('Rest ${seg.seconds} seconds.${next == null ? '' : ' Next: $next'}');
+        await _cues.speak(shortCue(seg) ?? 'Rest ${seg.seconds} seconds.${next == null ? '' : ' Next: $next'}');
       case SegmentKind.work:
         await _cues.vibrate('work');
         final sets = _setsOf(seg.stepIndex);
@@ -273,7 +282,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> with 
         final target = seg.seconds != null
             ? '${seg.seconds} seconds'
             : '${step.intOrNull('repMin') ?? ''}${step.intOrNull('repMax') == null ? ' or more' : ' to ${step.integer('repMax')}'} reps';
-        await _cues.speak('${_r!.exerciseName(seg.stepIndex)}${sets > 1 ? ', set ${seg.set} of $sets' : ''}. $target.');
+        await _cues.speak(shortCue(seg) ?? '${_r!.exerciseName(seg.stepIndex)}${sets > 1 ? ', set ${seg.set} of $sets' : ''}. $target.');
     }
     await _notify(s);
     await _persist();

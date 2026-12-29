@@ -1,6 +1,17 @@
 # Core360 – Development Progress
 
-Last updated: 2026-12-28. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-12-29. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+
+## Version 0.15.0+25: timed workouts, Android 7 import (2026-12-29)
+
+- **Import:** the Android picker filters by MIME type, and before Android 10 the system table has no entry for `json`, `log`, `md` or `heic` (checked in the AOSP source), so those files were greyed out. All pickers now use `pickImportFile` (`core/utils/file_import.dart`): on Android every file can be chosen and the extension is checked afterwards.
+- **Timed workouts:** `FitnessSeed.timedRoutines` (Chest, Back, Leg, Arm, Push, Pull Day) and `kegelSteps`, with 23 timed exercises. `addTimedRoutines` adds them once to existing setups: at start-up on local profiles, after a sync on signed-in devices, so two devices do not create them twice.
+- **Weekly splits:** `TimedSplits` applies or restores a one-workout-a-day plan. It pauses the old days first because the server allows two conditioning days at a time. The meal plan is not touched.
+- **Player:** intervals of 10 s or less are announced with one word (`shortCue`).
+- `.claude/skills/versioning` holds the version and release steps and `check-version.sh`; `.gitattributes` keeps shell scripts on LF.
+- No migration, server or Kotlin change. Verification: 455 Flutter tests, clean analysis, 241 backend unit and 121 integration tests on SQLite (4 PostgreSQL-only tests skipped). The DevDesk performance test missed its time limit while other suites ran in parallel and passed when run alone.
+- 🟡 Not tried on a phone. To check on Android 7: Settings → Import my starter file, and the voice during the Kegel intervals.
 
 
 ## Version 0.14.2+24: repeats, export, health check (verified 2026-12-28)
