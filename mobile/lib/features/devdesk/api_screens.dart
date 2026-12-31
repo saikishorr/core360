@@ -320,9 +320,10 @@ class _ApiRequestScreenState extends ConsumerState<ApiRequestScreen> {
             const SizedBox(height: Spacing.sm),
             if (envs.isNotEmpty)
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _envId,
                 decoration: const InputDecoration(labelText: 'Environment'),
-                items: [for (final e in envs) DropdownMenuItem(value: e.id, child: Text('${e.str('name')}${e['kind'] == 'production' ? ' (production)' : ''}'))],
+                items: [for (final e in envs) DropdownMenuItem(value: e.id, child: Text('${e.str('name')}${e['kind'] == 'production' ? ' (production)' : ''}', overflow: TextOverflow.ellipsis))],
                 onChanged: (v) => setState(() => _envId = v),
               ),
             const SizedBox(height: Spacing.sm),

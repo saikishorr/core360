@@ -57,15 +57,17 @@ Future<bool> confirmDraftSheet(BuildContext context, WidgetRef ref, DataSnapshot
           Text(DateFmt.relative(draft.utc('occurredAtUtc')!), style: Theme.of(c).textTheme.bodySmall),
           const SizedBox(height: Spacing.md),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: account,
             decoration: const InputDecoration(labelText: 'Account'),
-            items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(a.str('name')))],
+            items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(a.str('name'), overflow: TextOverflow.ellipsis))],
             onChanged: (v) => set(() => account = v ?? account),
           ),
           DropdownButtonFormField<String?>(
+            isExpanded: true,
             initialValue: cats.any((x) => x.id == category) ? category : null,
             decoration: const InputDecoration(labelText: 'Category'),
-            items: [const DropdownMenuItem<String?>(value: null, child: Text('Uncategorised')), for (final x in cats) DropdownMenuItem<String?>(value: x.id, child: Text(x.str('name')))],
+            items: [const DropdownMenuItem<String?>(value: null, child: Text('Uncategorised')), for (final x in cats) DropdownMenuItem<String?>(value: x.id, child: Text(x.str('name'), overflow: TextOverflow.ellipsis))],
             onChanged: (v) => set(() => category = v),
           ),
           if (draft['kind'] == 'foodDelivery')

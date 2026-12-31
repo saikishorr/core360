@@ -392,6 +392,7 @@ class _ShiftSyncPanelState extends ConsumerState<ShiftSyncPanel> {
                     ],
                   ),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     key: ValueKey(_mode),
                     initialValue: _mode,
                     decoration: const InputDecoration(

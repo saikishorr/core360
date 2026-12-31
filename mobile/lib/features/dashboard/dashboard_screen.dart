@@ -8,8 +8,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/local_store.dart';
 import '../../core/domain/adherence.dart';
+import '../../core/domain/analytics.dart';
 import '../../core/domain/calculators.dart';
+import '../../core/domain/coming_up.dart';
 import '../../core/domain/insights.dart';
+import '../../core/domain/learning.dart';
+import '../../core/domain/monitoring.dart';
+import '../../core/domain/personal_finance.dart';
 import '../../core/domain/routine.dart';
 import '../../core/domain/shiftwork_summary.dart';
 import '../../core/domain/wellbeing.dart';
@@ -19,8 +24,13 @@ import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
+import '../../core/widgets/card_columns.dart';
 import '../../core/widgets/widgets.dart';
+import '../analytics/review_screens.dart';
 import '../common/entity_list_screen.dart';
+import '../devdesk/incident_screens.dart';
+import '../knowledge/knowledge_hub.dart';
+import '../search/search_screen.dart';
 import '../quick_add/quick_add_sheet.dart';
 import '../finance/safe_to_spend_screens.dart';
 import '../fitness/fitness_cards.dart';
@@ -38,10 +48,12 @@ enum DashWidget {
   priorities('Daily priorities', Icons.flag_outlined),
   tasks('Tasks today', Icons.check_circle_outline),
   schedule('Schedule & shift', Icons.schedule_outlined),
+  comingUp('Coming up', Icons.event_note_outlined),
   recovery('Recovery windows', Icons.bedtime_outlined),
   forecast('Energy forecast', Icons.battery_charging_full_outlined),
   capacity('Weekly capacity', Icons.donut_large_outlined),
   reviews('Reviews due', Icons.style_outlined),
+  revision('Revise what you learned', Icons.psychology_alt_outlined),
   adherence('Plan adherence', Icons.checklist_rtl),
   sleep('Last night\'s sleep', Icons.bedtime_outlined),
   phoneFree('Phone-free stretch', Icons.phonelink_erase_outlined),
@@ -55,13 +67,16 @@ enum DashWidget {
   safeToSpend('Safe to spend', Icons.event_available_outlined),
   finance('This month', Icons.account_balance_wallet_outlined),
   accounts('Account balances', Icons.account_balance_outlined),
+  netWorth('Net worth', Icons.savings_outlined),
   goals('Goals', Icons.emoji_events_outlined),
   career('Career pipeline', Icons.work_outline),
   interviews('Upcoming interviews', Icons.record_voice_over_outlined),
   projects('Active projects', Icons.code_rounded),
+  systems('Websites and incidents', Icons.monitor_heart_outlined),
   learning('Learning progress', Icons.school_outlined),
   habits('Habits', Icons.repeat_rounded),
   insights('Recommendations', Icons.lightbulb_outline),
+  lookBack('Weekly review', Icons.rate_review_outlined),
   quickActions('Quick actions', Icons.bolt_outlined);
 
   const DashWidget(this.label, this.icon);
@@ -124,7 +139,7 @@ class DashboardScreen extends ConsumerWidget {
       appBar: AppBar(
         titleSpacing: 16,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${greeting(now.hour)}, ${session.displayName.split(' ').first}', style: Theme.of(context).textTheme.titleLarge),
+          FittedBox(fit: BoxFit.scaleDown, child: Text('${greeting(now.hour)}, ${session.displayName.split(' ').first}', style: Theme.of(context).textTheme.titleLarge)),
           Text(DateFmt.weekday(now) == '' ? '' : '${DateFmt.weekday(now)}, ${DateFmt.date(now)}', style: Theme.of(context).textTheme.bodySmall),
         ]),
         actions: const [TopActions()],
@@ -133,10 +148,14 @@ class DashboardScreen extends ConsumerWidget {
         value: snapshot,
         builder: (s) => RefreshIndicator(
           onRefresh: () => ref.read(syncEngineProvider).sync(force: true),
-          child: ListView(
+          child: LayoutBuilder(builder: (context, box) => ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
-              for (final item in layout.where((i) => i.visible)) _section(context, ref, item.widget, s),
+              // On phones every card is a list child of its own, so cards further down are only built when scrolled to.
+              if (box.maxWidth < 840)
+                for (final item in layout.where((i) => i.visible)) CardColumns(children: [_section(context, ref, item.widget, s)])
+              else
+                CardColumns(columns: 2, children: [for (final item in layout.where((i) => i.visible)) _section(context, ref, item.widget, s)]),
               const SizedBox(height: Spacing.md),
               Center(
                 child: TextButton.icon(
@@ -146,7 +165,7 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
             ],
-          ),
+          )),
         ),
       ),
     );
@@ -187,13 +206,21 @@ class DashboardScreen extends ConsumerWidget {
       case DashWidget.schedule:
         return _Block(w, route: '/life/calendar', action: 'Calendar', child:
           ShiftSyncPanel(compact: true, energy: s[EntityType.energyCheckIn], health: s[EntityType.healthRecord], sleepTarget: s[EntityType.planningProfile].firstOrNull?.integer('sleepTargetMinutes', 480) ?? 480, shifts: s[EntityType.workShift], events: s[EntityType.calendarEvent], tasks: s[EntityType.taskItem]));
+      case DashWidget.comingUp:
+        final dates = comingUp(s, today);
+        if (dates.isEmpty) return const SizedBox.shrink();
+        return _Block(w, route: '/life/timeline', action: 'Timeline', child: Column(children: [
+          for (final d in dates.take(5))
+            _Line(icon: knowledgeTypeIcon(d.type), color: context.accentOf(d.type.module), title: d.title, subtitle: '${d.what} · ${DateFmt.shortDate(d.date)}, ${inDays(d.date, today)}', onTap: () => context.push(d.route)),
+          if (dates.length > 5) _Muted('${dates.length - 5} more in the next 14 days'),
+        ]));
       case DashWidget.recovery:
         // Only shown once routines are set up and a short gap is coming up in the next 7 days.
         final gaps = RoutinePlanner.recoveryGaps(s[EntityType.workShift], s[EntityType.routineTemplate])
             .where((g) => g.isShort && g.next.utc('startUtc')!.isAfter(nowUtc) && g.next.utc('startUtc')!.isBefore(nowUtc.add(const Duration(days: 7))))
             .toList();
         if (gaps.isEmpty) return const SizedBox.shrink();
-        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: RecoveryWarningCard(gaps: gaps));
+        return RecoveryWarningCard(gaps: gaps);
       case DashWidget.adherence:
         final todaySummary = Adherence.fromSnapshot(s, today, today);
         final week = Adherence.fromSnapshot(s, today.subtract(const Duration(days: 6)), today);
@@ -256,24 +283,32 @@ class DashboardScreen extends ConsumerWidget {
           _Muted('7-day average ${(known.reduce((a, b) => a + b) / known.length).toStringAsFixed(1)}/5 · ${known.length} day(s) with check-ins'),
         ]));
       case DashWidget.forecast:
-        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: ForecastCard(snapshot: s, nowUtc: nowUtc));
+        return ForecastCard(snapshot: s, nowUtc: nowUtc);
       case DashWidget.capacity:
-        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: CapacityCard(snapshot: s, today: AppTime.dateOnly(AppTime.local(nowUtc))));
+        return CapacityCard(snapshot: s, today: AppTime.dateOnly(AppTime.local(nowUtc)));
       case DashWidget.reviews:
-        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: DueReviewsCard(snapshot: s, day: AppTime.dateOnly(AppTime.local(nowUtc))));
+        return DueReviewsCard(snapshot: s, day: AppTime.dateOnly(AppTime.local(nowUtc)));
+      case DashWidget.revision:
+        final due = Learning.dueForRevision(s, today);
+        if (due.isEmpty) return const SizedBox.shrink();
+        return _Block(w, route: '/knowledge', action: 'Knowledge', child: Column(children: [
+          for (final (type, r) in due.take(3))
+            _Line(icon: knowledgeTypeIcon(type), color: context.accentOf(AppModule.career), title: r.strOrNull('title') ?? r.str('topic'), subtitle: 'Due ${DateFmt.shortDate(r.date('nextRevisionDate')!)}', onTap: () => openRecord(context, type, r)),
+          if (due.length > 3) _Muted('${due.length - 3} more to revise'),
+        ]));
       case DashWidget.safeToSpend:
-        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: SafeToSpendCard(snapshot: s, today: AppTime.dateOnly(AppTime.local(nowUtc))));
+        return SafeToSpendCard(snapshot: s, today: AppTime.dateOnly(AppTime.local(nowUtc)));
       case DashWidget.weightGoal:
         if (WeightTrend.activeGoal(s) == null) return const SizedBox.shrink();
-        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: WeightGoalCard(snapshot: s));
+        return WeightGoalCard(snapshot: s);
       case DashWidget.todayWorkout:
         if (todaysWorkout(s, nowUtc) == null) return const SizedBox.shrink();
-        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: TodayWorkoutCard(snapshot: s));
+        return TodayWorkoutCard(snapshot: s);
       case DashWidget.todayPlate:
-        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: TodayPlateCard(snapshot: s));
+        return TodayPlateCard(snapshot: s);
       case DashWidget.weightTrend:
         if (WeightTrend.readings(s[EntityType.healthRecord]).length < 2) return const SizedBox.shrink();
-        return Padding(padding: const EdgeInsets.only(top: Spacing.md), child: WeightTrendCard(snapshot: s));
+        return WeightTrendCard(snapshot: s);
       case DashWidget.foodBudget:
         final food = ShiftWorkSummary(s, nowUtc).foodBudget;
         if (food == null) return const SizedBox.shrink();
@@ -297,7 +332,7 @@ class DashboardScreen extends ConsumerWidget {
           Row(children: [
             Expanded(child: _Metric('Income', MoneyFmt.format(m.income, compact: true), AppColors.success)),
             Expanded(child: _Metric('Expenses', MoneyFmt.format(m.expense, compact: true), AppColors.danger)),
-            Expanded(child: _Metric('Saved', MoneyFmt.format(m.savings, compact: true), c)),
+            Expanded(child: _Metric('Saved', MoneyFmt.format(m.savings, compact: true), m.savings < 0 ? AppColors.danger : c)),
           ]),
           const SizedBox(height: Spacing.sm),
           ProgressLine(value: m.income == 0 ? 0 : m.expense / m.income, color: c, label: 'Spent share of income'),
@@ -311,6 +346,15 @@ class DashboardScreen extends ConsumerWidget {
         return _Block(w, route: '/finance/accounts', action: 'Accounts', child: Column(children: [
           _Line(icon: Icons.account_balance_wallet_outlined, title: 'Total balance', trailing: AmountText(total, style: Theme.of(context).textTheme.titleMedium)),
           for (final a in accounts.take(4)) _Line(icon: Icons.circle, iconSize: 10, title: a.str('name'), trailing: AmountText(FinanceCalc.balance(a, txs))),
+        ]));
+      case DashWidget.netWorth:
+        final worth = FinanceView.netWorth(s, today);
+        final months = FinanceView.health(s, today).emergencyMonths;
+        if (worth.accounts == 0 && worth.total == 0) return const SizedBox.shrink();
+        return _Block(w, route: '/finance/health', action: 'Money health', child: Row(children: [
+          Expanded(child: _Metric('Net worth', MoneyFmt.format(worth.total, compact: true), context.accentOf(AppModule.finance))),
+          Expanded(child: _Metric('Owed', MoneyFmt.format(worth.liabilities, compact: true), context.mutedText)),
+          Expanded(child: _Metric('Emergency fund', months == null ? '—' : '${months.toStringAsFixed(1)} months', context.mutedText)),
         ]));
       case DashWidget.goals:
         final savings = s[EntityType.savingsGoal].where((g) => g['status'] == 'active').toList();
@@ -360,10 +404,30 @@ class DashboardScreen extends ConsumerWidget {
                   _ProgressRow(
                     title: p.str('name'),
                     value: TaskCalc.progress(tasks.where((t) => t['projectId'] == p.id)),
-                    caption: '${tasks.where((t) => t['projectId'] == p.id && TaskCalc.isOpen(t)).length} open tasks',
+                    caption: switch (tasks.where((t) => t['projectId'] == p.id && TaskCalc.isOpen(t)).length) { 1 => '1 open task', final n => '$n open tasks' },
                     color: context.accentOf(AppModule.career),
                   ),
               ]));
+      case DashWidget.systems:
+        final monitors = [for (final m in s[EntityType.monitoredEndpoint]) if (m['isEnabled'] != false) (m, monitorStatus(m, s[EntityType.monitorResult], s[EntityType.monitorIncident], nowUtc))];
+        final open = s[EntityType.serviceIncident].where(incidentOpen).toList();
+        if (monitors.isEmpty && open.isEmpty) return const SizedBox.shrink();
+        int count(Set<MonitorState> states) => monitors.where((m) => states.contains(m.$2.state)).length;
+        final down = monitors.where((m) => const {MonitorState.down, MonitorState.failing}.contains(m.$2.state)).toList();
+        final unknown = count(const {MonitorState.stale, MonitorState.noData});
+        final checked = monitors.map((m) => m.$2.latest?.utc('checkedAtUtc')).whereType<DateTime>().fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+        return _Block(w, route: '/dev/monitors', action: 'Monitoring', child: Column(children: [
+          if (monitors.isNotEmpty)
+            _Line(
+              icon: down.isNotEmpty ? Icons.error_outline : unknown > 0 ? Icons.cloud_off_rounded : Icons.check_circle_outline,
+              color: down.isNotEmpty ? AppColors.danger : unknown > 0 ? context.mutedText : AppColors.success,
+              title: ['${count(const {MonitorState.up})} up', if (down.isNotEmpty) '${down.length} down: ${down.map((m) => m.$1.str('name')).join(', ')}', if (unknown > 0) '$unknown without a recent check'].join(', '),
+              subtitle: checked == null ? 'Checks run on the Core360 server' : 'Newest check ${DateFmt.relative(checked)}',
+              onTap: () => context.push('/dev/monitors'),
+            ),
+          for (final i in open.take(3))
+            _Line(icon: Icons.crisis_alert_rounded, color: incidentColor(context, i), title: i.str('title'), subtitle: 'Incident, ${i.str('status').humanized.toLowerCase()}', onTap: () => context.push('/dev/incidents/${i.id}')),
+        ]));
       case DashWidget.learning:
         final topics = s[EntityType.roadmapTopic];
         final total = topics.fold<num>(0, (a, t) => a + ((t['estimatedHours'] as num?) ?? 0));
@@ -396,6 +460,16 @@ class DashboardScreen extends ConsumerWidget {
                     onTap: i.route == null ? null : () => context.push(i.route!),
                   ),
               ]));
+      case DashWidget.lookBack:
+        final last = PeriodKind.week.back(today, 1).$1;
+        final review = findReview(s, PeriodKind.week, last);
+        return _Block(w, route: '/analytics/reviews', action: 'All reviews', child: _Line(
+          icon: review == null ? Icons.edit_note_rounded : Icons.check_circle_outline,
+          color: review == null ? context.mutedText : AppColors.success,
+          title: review == null ? 'Look back on last week' : 'Last week is reviewed',
+          subtitle: review == null ? 'What worked, what did not, and what to change' : review.strOrNull('nextChanges') ?? review.strOrNull('wentWell') ?? 'Open it to add notes',
+          onTap: () => context.push('/analytics/review?kind=week&start=${AppTime.isoDate(last)}'),
+        ));
       case DashWidget.quickActions:
         return _Block(w, child: Wrap(spacing: Spacing.sm, runSpacing: Spacing.sm, children: [
           for (final a in quickActions.where((a) => const {'Expense', 'Income', 'Task', 'Habit', 'Note', 'Job application', 'Reminder'}.contains(a.label)))
@@ -414,21 +488,22 @@ class _Block extends StatelessWidget {
   final String? route;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: Spacing.md),
-        child: AppCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(widget.icon, size: 18, color: context.mutedText),
-              const SizedBox(width: Spacing.sm),
-              Expanded(child: Text(widget.label, style: Theme.of(context).textTheme.titleSmall)),
-              if (action != null && route != null)
-                InkWell(onTap: () => context.push(route!), child: Padding(padding: const EdgeInsets.all(4), child: Text(action!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)))),
-            ]),
-            const SizedBox(height: Spacing.md),
-            child,
+  Widget build(BuildContext context) => AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(widget.icon, size: 18, color: context.mutedText),
+            const SizedBox(width: Spacing.sm),
+            Expanded(child: Text(widget.label, style: Theme.of(context).textTheme.titleSmall)),
+            if (action != null && route != null)
+              TextButton(
+                style: TextButton.styleFrom(padding: const EdgeInsets.only(left: Spacing.md), alignment: Alignment.centerRight),
+                onPressed: () => context.push(route!),
+                child: Text(action!),
+              ),
           ]),
-        ),
+          SizedBox(height: action != null && route != null ? 0 : Spacing.md),
+          child,
+        ]),
       );
 }
 
@@ -478,7 +553,7 @@ class _Line extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                if (subtitle != null) Text(subtitle!, style: Theme.of(context).textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (subtitle?.isNotEmpty ?? false) Text(subtitle!, style: Theme.of(context).textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
               ]),
             ),
             ?trailing,
@@ -524,6 +599,7 @@ class _TaskRow extends ConsumerWidget {
       onTap: () => context.push('/life/tasks/${task.id}'),
       child: Row(children: [
         Checkbox(
+          semanticLabel: 'Done: ${task.str('title')}',
           value: task['status'] == 'done',
           onChanged: (v) => ref.read(localStoreProvider).save(EntityType.taskItem, {...task, 'status': v == true ? 'done' : 'todo', 'completedAtUtc': v == true ? AppTime.isoUtc(AppTime.nowUtc()) : null}),
         ),

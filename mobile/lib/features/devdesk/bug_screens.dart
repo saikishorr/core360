@@ -255,6 +255,7 @@ class BugDetailScreen extends ConsumerWidget {
             ]),
             const SizedBox(height: Spacing.md),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: b['status'] as String? ?? 'open',
               decoration: const InputDecoration(labelText: 'Status'),
               items: [for (final st in issueStatuses) DropdownMenuItem(value: st, child: Text(issueStatusLabel(st)))],

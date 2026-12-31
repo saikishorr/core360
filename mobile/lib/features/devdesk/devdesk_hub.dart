@@ -308,7 +308,7 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
         return [
           const SectionHeader('Upcoming deadlines'),
           if (sum.deadlines.isEmpty) AppCard(child: Text('Nothing due in the next 14 days.', style: text.bodySmall)),
-          for (final d in sum.deadlines) _deadlineTile(context, d, s),
+          for (final d in sum.deadlines) Padding(padding: const EdgeInsets.only(bottom: 6), child: _deadlineTile(context, d, s)),
         ];
       case DevSection.bugs:
         final b = sum.bugs;

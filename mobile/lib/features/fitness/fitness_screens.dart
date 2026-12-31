@@ -645,6 +645,7 @@ class _FitnessSetupScreenState extends ConsumerState<FitnessSetupScreen> {
               ),
               const SizedBox(height: Spacing.md),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _activity,
                 decoration: const InputDecoration(labelText: 'Activity level'),
                 items: [for (final a in DietMath.activityLevels) DropdownMenuItem(value: a, child: Text(DietMath.activityLabels[a]!))],

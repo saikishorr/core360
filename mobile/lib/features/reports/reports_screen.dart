@@ -160,7 +160,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   Widget build(BuildContext context) {
     final snap = ref.watch(snapshotProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Reports & reviews'), actions: [
+      appBar: AppBar(title: const Text('Reports'), actions: [
         PopupMenuButton<String>(
           tooltip: 'Export',
           icon: const Icon(Icons.file_download_outlined),

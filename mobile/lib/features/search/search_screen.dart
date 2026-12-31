@@ -80,6 +80,13 @@ void openRecord(BuildContext context, EntityType type, Json r) {
     EntityType.decisionEntry => '/life/decisions/$id',
     EntityType.architectureDiagram => '/dev/architecture/$id',
     EntityType.serviceIncident => '/dev/incidents/$id',
+    EntityType.clientInteraction =>
+      r['clientId'] == null ? null : '/dev/clients/${r['clientId']}',
+    EntityType.periodReview when r['kind'] != 'custom' =>
+      '/analytics/review?kind=${r['kind']}&start=${r['startDate']}',
+    EntityType.assetItem => '/finance/assets',
+    EntityType.salaryAllocation => '/finance/salary-plan',
+    EntityType.exam => '/career/revision/exam/$id',
     EntityType.learningTopic => '/learning/$id',
     EntityType.skill => '/career/skills/$id',
     EntityType.financialAccount => '/finance/accounts/$id',
@@ -210,6 +217,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 AppModule.life,
                 AppModule.finance,
                 AppModule.career,
+                AppModule.dev,
               ])
                 ChoiceChip(
                   label: Text(m.label),

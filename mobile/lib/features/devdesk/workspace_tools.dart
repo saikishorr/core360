@@ -155,6 +155,7 @@ class _WorkspaceToolScreenState extends ConsumerState<WorkspaceToolScreen> {
           padding: Spacing.page,
           children: [
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _project,
               decoration: const InputDecoration(labelText: 'Project'),
               items: [
@@ -163,7 +164,7 @@ class _WorkspaceToolScreenState extends ConsumerState<WorkspaceToolScreen> {
                   child: Text('All projects'),
                 ),
                 for (final p in projects)
-                  DropdownMenuItem(value: p.id, child: Text(p.str('name'))),
+                  DropdownMenuItem(value: p.id, child: Text(p.str('name'), overflow: TextOverflow.ellipsis)),
               ],
               onChanged: (v) => setState(() => _project = v),
             ),

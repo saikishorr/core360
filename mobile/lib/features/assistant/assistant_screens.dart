@@ -502,6 +502,7 @@ class _AssistantSettingsScreenState extends ConsumerState<AssistantSettingsScree
             ),
             const SizedBox(height: Spacing.md),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: s.effort,
               decoration: const InputDecoration(labelText: 'Effort', helperText: 'Higher effort is slower and uses more tokens.'),
               items: [for (final e in AiSettings.efforts) DropdownMenuItem(value: e, child: Text(e.capitalized))],

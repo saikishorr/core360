@@ -198,9 +198,10 @@ class _InvestImportScreenState extends ConsumerState<InvestImportScreen> {
             ),
             const SizedBox(height: Spacing.md),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _accountId,
               decoration: const InputDecoration(labelText: 'Account / folio'),
-              items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(a.str('name')))],
+              items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(a.str('name'), overflow: TextOverflow.ellipsis))],
               onChanged: (v) {
                 _accountId = v;
                 _cashAccountId ??= s.byId(EntityType.investmentAccount, v)?['cashAccountId'] as String?;
@@ -220,12 +221,13 @@ class _InvestImportScreenState extends ConsumerState<InvestImportScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: Spacing.sm),
                   child: DropdownButtonFormField<int?>(
+                    isExpanded: true,
                     initialValue: _cols[f],
                     key: ValueKey('col-$f-$_holdings-$_fileName'),
                     decoration: InputDecoration(labelText: importFieldLabels[f]),
                     items: [
                       const DropdownMenuItem<int?>(value: null, child: Text('Not in file')),
-                      for (var i = 0; i < _table[_headerRow].length; i++) DropdownMenuItem<int?>(value: i, child: Text(_table[_headerRow][i].isEmpty ? 'Column ${i + 1}' : _table[_headerRow][i])),
+                      for (var i = 0; i < _table[_headerRow].length; i++) DropdownMenuItem<int?>(value: i, child: Text(_table[_headerRow][i].isEmpty ? 'Column ${i + 1}' : _table[_headerRow][i], overflow: TextOverflow.ellipsis)),
                     ],
                     onChanged: (v) {
                       if (v == null) {
@@ -282,9 +284,10 @@ class _InvestImportScreenState extends ConsumerState<InvestImportScreen> {
       ),
       if (_mirrorCash)
         DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: _cashAccountId,
           decoration: const InputDecoration(labelText: 'Paid from / received in'),
-          items: [for (final a in cash) DropdownMenuItem(value: a.id, child: Text(a.str('name')))],
+          items: [for (final a in cash) DropdownMenuItem(value: a.id, child: Text(a.str('name'), overflow: TextOverflow.ellipsis))],
           onChanged: (v) => setState(() => _cashAccountId = v),
         ),
       const SizedBox(height: Spacing.md),

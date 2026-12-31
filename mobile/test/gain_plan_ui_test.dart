@@ -183,6 +183,9 @@ void main() {
         expect(find.textContaining('· carbs'), findsWidgets);
       }
       await capture(tester, 'plate-$name');
+      // The "Log food" button floats over the list. Text that happens to lie under it is not what this checks.
+      await tester.ensureVisible(find.text('Ate all').first);
+      await tester.pump();
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       handle.dispose();
       await tester.pumpWidget(const SizedBox());

@@ -417,7 +417,7 @@ class RoadmapDetailScreen extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: RecordTile(
-        leading: Checkbox(value: t['status'] == 'completed', onChanged: (v) => ref.read(localStoreProvider).save(EntityType.roadmapTopic, {...t, 'status': v == true ? 'completed' : 'inProgress'})),
+        leading: Checkbox(semanticLabel: 'Completed: ${t.str('title')}', value: t['status'] == 'completed', onChanged: (v) => ref.read(localStoreProvider).save(EntityType.roadmapTopic, {...t, 'status': v == true ? 'completed' : 'inProgress'})),
         title: t.str('title'),
         subtitle: ['${(t['estimatedHours'] as num?)?.toStringAsFixed(1) ?? 0} h', if (t.date('dueDate') != null) 'due ${DateFmt.shortDate(t.date('dueDate')!)}', if (t['assessmentScore'] != null) 'score ${t['assessmentScore']}'].join(' · '),
         trailing: overdue ? const Pill('Overdue', color: AppColors.danger) : null,

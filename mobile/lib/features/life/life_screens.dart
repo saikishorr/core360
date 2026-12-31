@@ -19,6 +19,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
+import '../common/record_links.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'decision_screens.dart';
 import 'timeline_screen.dart';
@@ -222,7 +223,7 @@ class TaskTile extends ConsumerWidget {
       accent: priorityColor(task['priority'] as String?),
       onTap: () => context.push('/life/tasks/${task.id}'),
       child: Row(children: [
-        Checkbox(value: done, onChanged: (_) => toggleTask(ref, task)),
+        Checkbox(semanticLabel: 'Done: ${task.str('title')}', value: done, onChanged: (_) => toggleTask(ref, task)),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(task.str('title'), style: Theme.of(context).textTheme.titleSmall?.copyWith(decoration: done ? TextDecoration.lineThrough : null)),
@@ -373,7 +374,7 @@ class TaskDetailScreen extends ConsumerWidget {
           final blocked = deps.any((d) => TaskCalc.isOpen(tasks[d['dependsOnTaskId']] ?? {}));
           return ListView(padding: Spacing.page, children: [
             Row(children: [
-              Checkbox(value: t['status'] == 'done', onChanged: (_) => toggleTask(ref, t)),
+              Checkbox(semanticLabel: 'Done: ${t.str('title')}', value: t['status'] == 'done', onChanged: (_) => toggleTask(ref, t)),
               Expanded(child: Text(t.str('title'), style: Theme.of(context).textTheme.titleLarge)),
             ]),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -433,6 +434,7 @@ class TaskDetailScreen extends ConsumerWidget {
                 title: Text(tasks[d['dependsOnTaskId']]?.str('title') ?? 'Deleted task'),
                 trailing: IconButton(tooltip: 'Remove dependency', icon: const Icon(Icons.link_off), onPressed: () => ref.read(localStoreProvider).remove(EntityType.taskDependency, d.id)),
               ),
+            RecordLinksSection(type: EntityType.taskItem, id: id),
             AttachmentsSection(entityType: 'TaskItem', entityId: id),
             const SizedBox(height: 40),
           ]);
@@ -845,9 +847,10 @@ class ShiftsScreen extends ConsumerWidget {
           title: const Text('Schedule shifts'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             DropdownButtonFormField<Json>(
+              isExpanded: true,
               initialValue: template,
               decoration: const InputDecoration(labelText: 'Template'),
-              items: [for (final t in templates) DropdownMenuItem(value: t, child: Text(t.str('name')))],
+              items: [for (final t in templates) DropdownMenuItem(value: t, child: Text(t.str('name'), overflow: TextOverflow.ellipsis))],
               onChanged: (v) => set(() => template = v ?? template),
             ),
             const SizedBox(height: 12),
@@ -1141,6 +1144,8 @@ class GoalDetailScreen extends ConsumerWidget {
               ),
             SectionHeader('Linked tasks', action: 'Add', onAction: () => openEditor(context, EntityType.taskItem, initial: {'goalId': id})),
             for (final t in tasks) Padding(padding: const EdgeInsets.only(bottom: 6), child: TaskTile(task: t)),
+            RecordLinksSection(type: EntityType.goal, id: id),
+            const SizedBox(height: 40),
           ]);
         },
       ),
@@ -1192,7 +1197,7 @@ class RemindersScreen extends ConsumerWidget {
         filters: [ListFilter('Active', (r) => !r.flag('isCompleted')), ListFilter('Done', (r) => r.flag('isCompleted'))],
         sort: (a, b) => a.str('remindAtUtc').compareTo(b.str('remindAtUtc')),
         tileBuilder: (context, r) => RecordTile(
-          leading: Checkbox(value: r.flag('isCompleted'), onChanged: (v) => ref.read(localStoreProvider).save(EntityType.reminder, {...r, 'isCompleted': v == true})),
+          leading: Checkbox(semanticLabel: 'Done: ${r.str('title')}', value: r.flag('isCompleted'), onChanged: (v) => ref.read(localStoreProvider).save(EntityType.reminder, {...r, 'isCompleted': v == true})),
           title: r.str('title'),
           subtitle: '${DateFmt.relative(r.utc('snoozedUntilUtc') ?? r.utc('remindAtUtc')!)} · ${r.str('category').humanized}${r['recurrenceRule'] != null ? ' · repeats' : ''}',
           trailing: r.flag('isCompleted')

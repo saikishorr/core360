@@ -1,6 +1,6 @@
 # Personal OS upgrade (0.16.0)
 
-Next step: stage 13 – remaining record links in search, DevDesk filter, dashboard cards, links on goal/task screens, dropdowns that may overflow; then stage 14.
+Next step: stage 14 – backend unit and integration suites, performance check, dependency check, security notes, docs, CHANGELOG, APKs, API start-up, final summary here.
 
 Branch: `feature/personal-os`. One task = one version (0.16.0+26), several checkpoint commits. Continue with
 "read PROGRESS_PERSONAL_OS.md and resume from Next step".
@@ -32,7 +32,7 @@ Branch: `feature/personal-os`. One task = one version (0.16.0+26), several check
 - [x] 12 Encrypted backup that is read back after writing, restore with preview and verification, document files included
   (`core/backup/`, `features/settings/backup_screen.dart`); outbox index (local schema 5); GitHub read-only and calendar file
   (`core/integrations/`, `features/devdesk/github_section.dart`), status of all integrations (`integrations_screen.dart`); tests
-- [ ] 13 Dashboard cards, search, hubs
+- [x] 13 Dashboard: new cards (coming up, revision, net worth, websites and incidents, weekly review), two columns from 840 px (`core/widgets/card_columns.dart`), `core/domain/coming_up.dart`; search opens every record type and filters DevDesk; linked records on goal and task pages; briefing names incidents and follow-ups; dropdowns fit long names; tests `dashboard_ui_test.dart`. Full Flutter suite: 623 passed, 1 skipped
 - [ ] 14 Full verification, docs, version, APKs
 
 ## Existing bugs fixed on the way (for the changelog)
@@ -48,6 +48,9 @@ Branch: `feature/personal-os`. One task = one version (0.16.0+26), several check
 - Saving and syncing got slower with every unsent change (no index on the outbox): restoring 20,000 records took 50 s, now 1.2 s.
 - Signing out left exported reports and readable backups in the app's private storage.
 - A monitor whose last check was long ago still looked up or down.
+- Checkboxes of tasks, reminders and roadmap topics had no name for screen readers; the links on dashboard cards were too small to tap safely.
+- Dashboard cards without content left empty gaps; the greeting was cut off on phones.
+- Thirteen dropdowns could overflow with long account, project or column names.
 
 ## Notes
 - `test/navigation_test.dart` checks that every link in the source opens a screen.

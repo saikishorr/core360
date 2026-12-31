@@ -36,6 +36,9 @@ Duration? incidentDuration(Json i, DateTime nowUtc) {
   return times.isEmpty ? null : (average: Duration(minutes: times.fold(0, (a, d) => a + d.inMinutes) ~/ times.length), count: times.length);
 }
 
+/// Green is kept for what works: an open incident is never green, however small it is.
+Color incidentColor(BuildContext context, Json i) => !incidentOpen(i) || (i['severity'] ?? 'low') == 'low' ? context.mutedText : severityColor(i['severity'] as String?);
+
 class IncidentTile extends StatelessWidget {
   const IncidentTile(this.incident, {super.key, this.project});
 
@@ -49,7 +52,7 @@ class IncidentTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: RecordTile(
-        leading: Icon(open ? Icons.crisis_alert_rounded : Icons.check_circle_outline_rounded, color: open ? severityColor(incident['severity'] as String?) : context.mutedText),
+        leading: Icon(open ? Icons.crisis_alert_rounded : Icons.check_circle_outline_rounded, color: incidentColor(context, incident)),
         title: incident.str('title'),
         subtitle: [
           incident.str('status').humanized,
@@ -121,12 +124,12 @@ class IncidentScreen extends ConsumerWidget {
           final deployment = s?.byId(EntityType.deployment, i.strOrNull('deploymentId'));
           return [
             ReferenceChips(i, const {'projectId': EntityType.project, 'infraAssetId': EntityType.infraAsset}, leading: [
-              Pill('${i.str('severity').capitalized} severity', color: severityColor(i['severity'] as String?)),
+              Pill('${i.str('severity').capitalized} severity', color: incidentColor(context, i)),
               if (deployment != null) ActionChip(label: Text('Deployment ${deployment.str('versionName')}'), onPressed: () => context.push('/dev/deployments/${deployment.id}')),
             ]),
             const SizedBox(height: Spacing.md),
             AppCard(
-              accent: open ? severityColor(i['severity'] as String?) : AppColors.success,
+              accent: open ? incidentColor(context, i) : AppColors.success,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(open ? 'Open${duration == null ? '' : ' for ${DateFmt.duration(duration.inMinutes)}'}' : 'Resolved${duration == null ? '' : ' after ${DateFmt.duration(duration.inMinutes)}'}', style: text.titleMedium),
                 if (started != null) Text('Started ${DateFmt.dateTime(AppTime.local(started))}${i.utc('resolvedAtUtc') == null ? '' : ', resolved ${DateFmt.dateTime(AppTime.local(i.utc('resolvedAtUtc')!))}'}', style: text.bodySmall),

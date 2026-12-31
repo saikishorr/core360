@@ -378,9 +378,10 @@ Future<void> recordPaymentDialog(BuildContext context, LocalStore store, DataSna
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'Amount received', errorText: error, helperText: 'Due ${MoneyFmt.format(view.dueMinor)}')),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: accountId,
               decoration: const InputDecoration(labelText: 'Received in'),
-              items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(a.str('name')))],
+              items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(a.str('name'), overflow: TextOverflow.ellipsis))],
               onChanged: (v) => accountId = v ?? accountId,
             ),
             TextField(controller: method, decoration: const InputDecoration(labelText: 'Method')),

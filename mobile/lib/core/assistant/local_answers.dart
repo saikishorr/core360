@@ -151,7 +151,16 @@ abstract final class LocalAssistant {
     final tasks = focusTasks(s, nowUtc);
     final revise = Learning.dueForRevision(s, today);
     final life = upcomingLifeEvents(s, today, days: 7);
+    final incidents = s[EntityType.serviceIncident].where((i) => i['status'] != 'resolved').toList();
+    final clients = s.index(EntityType.client);
+    final followUps = [
+      for (final i in s[EntityType.clientInteraction])
+        if (!i.flag('followUpDone') && i.date('followUpOn') != null && !i.date('followUpOn')!.isAfter(today)) clients[i['clientId']]?.str('name') ?? 'a client',
+      for (final a in s[EntityType.jobApplication])
+        if (!const {'accepted', 'rejected', 'withdrawn'}.contains(a['stage']) && a.utc('followUpAtUtc') != null && AppTime.local(a.utc('followUpAtUtc')!).isBefore(tomorrow)) a.str('jobTitle'),
+    ];
     final lines = [
+      if (incidents.isNotEmpty) '**Open incidents:** ${incidents.map((i) => i.str('title')).join(', ')}',
       if (shift != null) '**${shift.date('shiftDate') == today ? 'Today' : 'Tomorrow'}:** ${_shiftText(shift)}',
       if (events.isNotEmpty) '**Events:** ${events.take(4).map((e) => '${e.flag('allDay') ? 'all day' : DateFmt.time(AppTime.local(e.utc('startUtc')!))} ${e.str('title')}').join(', ')}',
       if (tasks.isNotEmpty) '**Focus:** ${tasks.take(3).map((t) => '${t.$1.str('title')} (${t.$2})').join(', ')}',
@@ -159,6 +168,7 @@ abstract final class LocalAssistant {
       if (spend != null && spend.upcoming.any((i) => i.kind != 'income' && i.kind != 'savings' && !i.date.isBefore(today) && !i.date.isAfter(soon)))
         '**Due soon:** ${spend.upcoming.where((i) => i.kind != 'income' && i.kind != 'savings' && !i.date.isBefore(today) && !i.date.isAfter(soon)).map((i) => '${i.name} ${MoneyFmt.format(i.amountMinor)} on ${DateFmt.shortDate(i.date)}').join(', ')}',
       if (renewals.isNotEmpty) '**Renewals:** ${renewals.take(3).map((r) => '${r.$1.str('name')} ${r.$2 < 0 ? 'overdue' : 'in ${r.$2} days'}').join(', ')}',
+      if (followUps.isNotEmpty) '**Follow up:** ${followUps.join(', ')}',
       if (revise.isNotEmpty) '**Revise:** ${revise.take(3).map((r) => r.$2.strOrNull('title') ?? r.$2.str('topic')).join(', ')}',
       if (decisions.isNotEmpty) '**Decisions to review:** ${decisions.map((d) => d.str('title')).join(', ')}',
       if (life.isNotEmpty) '**Coming up:** ${life.map((e) => '${e.event.str('title')} on ${DateFmt.shortDate(e.date)}').join(', ')}',
