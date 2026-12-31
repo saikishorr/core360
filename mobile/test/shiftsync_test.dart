@@ -45,9 +45,9 @@ void main() {
     final p = proposeShiftDay([], [event], [task], at(10));
     expect(p.taskIds, contains('task'));
     expect(p.plan.blocks.single.startUtc, at(10));
-    expect(isMovableShiftTask({...event, 'isUserEdited': true}, [task], at(10)), isFalse);
-    expect(isMovableShiftTask(event, [{...task, 'status': 'done'}], at(10)), isFalse);
-    expect(isMovableShiftTask(event, [task], at(7,30)), isFalse);
+    expect(isMovableShiftTask({...event, 'isUserEdited': true}, {task.id: task}, at(10)), isFalse);
+    expect(isMovableShiftTask(event, {task.id: {...task, 'status': 'done'}}, at(10)), isFalse);
+    expect(isMovableShiftTask(event, {task.id: task}, at(7,30)), isFalse);
   });
   test('task fixed on another day is not proposed today', () {
     final tomorrow = at(10).add(const Duration(days: 2));

@@ -99,14 +99,14 @@ enum Metric {
 typedef MetricValue = ({Metric metric, num? value, num? previous});
 
 abstract final class Analytics {
-  static bool _in(DateTime? utc, DateTime from, DateTime until) => utc != null && !utc.isBefore(AppTime.startOfDayUtc(from)) && utc.isBefore(AppTime.startOfDayUtc(until));
-
   static bool _dateIn(DateTime? d, DateTime from, DateTime until) => d != null && !d.isBefore(from) && d.isBefore(until);
 
   /// The value of [m] in the local days `[from, until)`; null when there is nothing to measure.
   static num? value(DataSnapshot s, Metric m, DateTime from, DateTime until, DateTime today) {
     int? some(int n, EntityType type) => s[type].isEmpty ? null : n;
-    Iterable<Json> done() => s[EntityType.taskItem].where((t) => t['status'] == 'done' && _in(t.utc('completedAtUtc'), from, until));
+    final (start, end) = (AppTime.startOfDayUtc(from), AppTime.startOfDayUtc(until));
+    bool within(DateTime? utc) => utc != null && !utc.isBefore(start) && utc.isBefore(end);
+    Iterable<Json> done() => s[EntityType.taskItem].where((t) => t['status'] == 'done' && within(t.utc('completedAtUtc')));
     switch (m) {
       case Metric.tasksDone:
         return some(done().length, EntityType.taskItem);
@@ -138,7 +138,7 @@ abstract final class Analytics {
       case Metric.workouts:
         return some(s[EntityType.workoutSession].where((w) => w['status'] == 'completed' && _dateIn(w.date('date'), from, until)).length, EntityType.workoutSession);
       case Metric.goals:
-        return s[EntityType.goal].isEmpty ? null : [...s[EntityType.goal], ...s[EntityType.goalMilestone]].where((g) => _in(g.utc('completedAtUtc'), from, until)).length;
+        return s[EntityType.goal].isEmpty ? null : [...s[EntityType.goal], ...s[EntityType.goalMilestone]].where((g) => within(g.utc('completedAtUtc'))).length;
       case Metric.work:
         return some(s[EntityType.workShift].where((x) => _dateIn(x.date('shiftDate'), from, until) && !(x.utc('startUtc')?.isAfter(AppTime.nowUtc()) ?? true)).fold(0, (a, x) => a + ShiftCalc.workedMinutes(x)), EntityType.workShift);
       case Metric.income:
@@ -154,21 +154,21 @@ abstract final class Analytics {
         if (s[EntityType.studySession].isEmpty && s[EntityType.learningEntry].isEmpty) return null;
         return {
           for (final x in s[EntityType.studySession])
-            if (_in(x.utc('startUtc'), from, until)) AppTime.isoDate(AppTime.local(x.utc('startUtc')!)),
+            if (within(x.utc('startUtc'))) AppTime.isoDate(AppTime.local(x.utc('startUtc')!)),
           for (final x in s[EntityType.learningEntry])
             if (_dateIn(x.date('learnedOn'), from, until)) x.str('learnedOn').substring(0, 10),
         }.length;
       case Metric.practical:
         return some(s[EntityType.learningTopic].where((t) => _dateIn(t.date('implementedOn'), from, until)).length, EntityType.learningTopic);
       case Metric.applications:
-        return some(s[EntityType.applicationStageChange].where((c) => c['toStage'] == 'applied' && _in(c.utc('changedAtUtc'), from, until)).length, EntityType.jobApplication);
+        return some(s[EntityType.applicationStageChange].where((c) => c['toStage'] == 'applied' && within(c.utc('changedAtUtc'))).length, EntityType.jobApplication);
       case Metric.development:
-        final sessions = s[EntityType.devTimeEntry].where((e) => _in(e.utc('startedAtUtc'), from, until));
+        final sessions = s[EntityType.devTimeEntry].where((e) => within(e.utc('startedAtUtc')));
         return s[EntityType.devTimeEntry].isEmpty ? null : sessions.isEmpty ? 0 : TimeTracking.summarize(sessions, AppTime.nowUtc()).totalMinutes;
       case Metric.projectTasks:
         return s[EntityType.project].isEmpty ? null : done().where((t) => t['projectId'] != null).length;
       case Metric.bugsFixed:
-        return some(s[EntityType.devIssue].where((i) => _in(i.utc('resolvedAtUtc'), from, until)).length, EntityType.devIssue);
+        return some(s[EntityType.devIssue].where((i) => within(i.utc('resolvedAtUtc'))).length, EntityType.devIssue);
     }
   }
 
@@ -212,8 +212,10 @@ abstract final class Analytics {
       ((now > before) == (v.metric.better > 0) ? improved : declined).add(line);
     }
     final (_, until) = kind.range(from);
-    final end = AppTime.startOfDayUtc(until);
-    final open = s[EntityType.taskItem].where((t) => TaskCalc.isOpen(t) && _in(t.utc('dueAtUtc'), from, until) && t.utc('dueAtUtc')!.isBefore(end.isBefore(AppTime.nowUtc()) ? end : AppTime.nowUtc())).toList()..sort(TaskCalc.compare);
+    final start = AppTime.startOfDayUtc(from), end = AppTime.startOfDayUtc(until), nowUtc = AppTime.nowUtc();
+    final passed = end.isBefore(nowUtc) ? end : nowUtc;
+    bool missed(DateTime? due) => due != null && !due.isBefore(start) && due.isBefore(passed);
+    final open = s[EntityType.taskItem].where((t) => TaskCalc.isOpen(t) && missed(t.utc('dueAtUtc'))).toList()..sort(TaskCalc.compare);
     return (improved: improved, declined: declined, unfinished: [for (final t in open) t.str('title')]);
   }
 }

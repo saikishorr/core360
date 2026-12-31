@@ -190,13 +190,12 @@ abstract final class FinanceView {
   static (int, int) totals(DataSnapshot s, DateTime from, DateTime until) {
     var income = 0;
     var expense = 0;
+    final (start, end) = (AppTime.startOfDayUtc(from), AppTime.startOfDayUtc(until));
     for (final t in s[EntityType.transaction]) {
       final kind = t['transactionType'];
       if (t['status'] == 'expected' || (kind != 'income' && kind != 'expense')) continue;
       final at = t.utc('occurredAtUtc');
-      if (at == null) continue;
-      final day = AppTime.dateOnly(AppTime.local(at));
-      if (day.isBefore(from) || !day.isBefore(until)) continue;
+      if (at == null || at.isBefore(start) || !at.isBefore(end)) continue;
       kind == 'income' ? income += t.integer('amountMinor') : expense += t.integer('amountMinor');
     }
     return (income, expense);

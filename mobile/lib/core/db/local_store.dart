@@ -401,7 +401,7 @@ class LocalStore {
 
   static List<Json> _decodeAll(List<Record> rows) => rows.map(_decode).toList();
 
-  static Json _decode(Record row) => (jsonDecode(row.data) as Map).cast<String, dynamic>();
+  static Json _decode(Record row) => jsonDecode(row.data) as Json;
 
   static String _escapeLike(String s) => s.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
 }

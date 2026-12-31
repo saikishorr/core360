@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,16 +26,27 @@ final class DataSnapshot {
   Map<EntityType, List<Json>> get raw => _data;
 }
 
+/// Above this number the records are decoded beside the UI, which would otherwise stand still for a moment after every change.
+const _decodeApartAbove = 1500;
+
 /// Reads every record that is not deleted.
 Future<DataSnapshot> loadSnapshot(AppDatabase db) async {
-  final rows = await (db.select(db.records)..where((r) => r.isDeleted.equals(false))).get();
+  final (type, data) = (db.records.entityType, db.records.data);
+  final rows = await (db.selectOnly(db.records)
+        ..addColumns([type, data])
+        ..where(db.records.isDeleted.equals(false)))
+      .map((r) => (r.read(type)!, r.read(data)!))
+      .get();
+  return DataSnapshot(rows.length > _decodeApartAbove ? await Isolate.run(() => _decodeRows(rows)) : _decodeRows(rows));
+}
+
+Map<EntityType, List<Json>> _decodeRows(List<(String, String)> rows) {
   final map = <EntityType, List<Json>>{};
-  for (final row in rows) {
-    final type = EntityType.fromName(row.entityType);
-    if (type == null) continue;
-    (map[type] ??= []).add((jsonDecode(row.data) as Map).cast<String, dynamic>());
+  for (final (name, data) in rows) {
+    final type = EntityType.fromName(name);
+    if (type != null) (map[type] ??= []).add(jsonDecode(data) as Json);
   }
-  return DataSnapshot(map);
+  return map;
 }
 
 /// Emits a fresh snapshot whenever any record changes (debounced).

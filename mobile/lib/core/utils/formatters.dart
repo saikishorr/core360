@@ -2,6 +2,8 @@ import 'package:intl/intl.dart';
 import 'package:timezone/data/latest_10y.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'json.dart';
+
 /// Money is always integer minor units (paise). Never use double for amounts.
 abstract final class MoneyFmt {
   static final _inr = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
@@ -77,16 +79,16 @@ abstract final class AppTime {
   static DateTime toUtc(DateTime wallClock) =>
       tz.TZDateTime(_location, wallClock.year, wallClock.month, wallClock.day, wallClock.hour, wallClock.minute, wallClock.second).toUtc();
 
-  static DateTime startOfDayUtc(DateTime date) => toUtc(DateTime(date.year, date.month, date.day));
+  static DateTime startOfDayUtc(DateTime date) => tz.TZDateTime(_location, date.year, date.month, date.day).toUtc();
 
-  static DateTime? parseUtc(Object? iso) => iso is String && iso.isNotEmpty ? DateTime.parse(iso).toUtc() : null;
+  static DateTime? parseUtc(Object? iso) => iso is String && iso.isNotEmpty ? parseInstant(iso) : null;
 
   static String isoUtc(DateTime dt) => dt.toUtc().toIso8601String();
 
   /// DateOnly <-> "yyyy-MM-dd"
-  static DateTime? parseDate(Object? s) => s is String && s.length >= 10 ? DateTime.parse(s.substring(0, 10)) : null;
+  static DateTime? parseDate(Object? s) => s is String && s.length >= 10 ? parseDay(s) : null;
 
-  static String isoDate(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
+  static String isoDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   static String isoTime(int hour, int minute) => '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}:00';
 

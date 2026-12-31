@@ -220,7 +220,8 @@ List<LocalInsight> computeInsights(DataSnapshot s, DateTime nowUtc) {
   }
 
   // LifeOS: overdue tasks.
-  final overdue = s[EntityType.taskItem].where((t) => TaskCalc.isOpen(t) && (t.utc('dueAtUtc')?.isBefore(AppTime.startOfDayUtc(today)) ?? false)).length;
+  final startOfToday = AppTime.startOfDayUtc(today);
+  final overdue = s[EntityType.taskItem].where((t) => TaskCalc.isOpen(t) && (t.utc('dueAtUtc')?.isBefore(startOfToday) ?? false)).length;
   if (overdue > 0) {
     out.add(LocalInsight(
       key: 'overdue-${AppTime.isoDate(today)}-$overdue',

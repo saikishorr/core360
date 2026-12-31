@@ -60,6 +60,7 @@ Future<void> applyShiftPlan(
     final shifts = await store.all(EntityType.workShift);
     final events = await store.all(EntityType.calendarEvent);
     final tasks = await store.all(EntityType.taskItem);
+    final byId = {for (final t in tasks) t.id: t};
     final fresh = proposeShiftDay(shifts, events, tasks, now);
     if (!fresh.hasSleep || fresh.plan.conflicts.isNotEmpty) {
       throw StateError('Fixed commitments changed; review a new plan');
@@ -69,7 +70,7 @@ Future<void> applyShiftPlan(
       for (final e in events)
         if (e.utc('startUtc') != null &&
             e.utc('endUtc') != null &&
-            !isMovableShiftTask(e, tasks, now))
+            !isMovableShiftTask(e, byId, now))
           ScheduleBlock(
             e.id,
             e.str('title'),
@@ -78,7 +79,7 @@ Future<void> applyShiftPlan(
           ),
     ];
     for (final b in plan.blocks.where((b) => taskIds.contains(b.id))) {
-      final task = tasks.where((t) => t.id == b.id).firstOrNull;
+      final task = byId[b.id];
       if (task == null ||
           !const {'todo', 'inProgress'}.contains(task['status']) ||
           task.utc('startAtUtc') != null ||
@@ -103,7 +104,7 @@ Future<void> applyShiftPlan(
         .map((b) => DeterministicId.create('core360:shiftplan:$day:${b.id}'))
         .toSet();
     for (final e in events) {
-      if (isMovableShiftTask(e, tasks, now) && !desired.contains(e.id)) {
+      if (isMovableShiftTask(e, byId, now) && !desired.contains(e.id)) {
         await store.remove(EntityType.calendarEvent, e.id, runHooks: false);
         changes.add({'id': e.id, 'before': e, 'after': null});
       }
@@ -207,10 +208,10 @@ Future<bool> undoShiftPlan(LocalStore store) async =>
     });
 
 /// Only unfinished generated task blocks may move; an in-progress interval stays fixed.
-bool isMovableShiftTask(Json event, List<Json> tasks, DateTime now) {
-  final task = tasks.where((t) => t.id == event['taskId']).firstOrNull;
-  return event['description'] == 'ShiftSync plan' &&
-      !event.flag('isUserEdited') &&
+bool isMovableShiftTask(Json event, Map<String, Json> tasks, DateTime now) {
+  if (event['description'] != 'ShiftSync plan') return false;
+  final task = tasks[event['taskId']];
+  return !event.flag('isUserEdited') &&
       task != null &&
       const {'todo', 'inProgress'}.contains(task['status']) &&
       ((event.utc('startUtc') != null &&
@@ -239,26 +240,28 @@ ShiftDayProposal proposeShiftDay(
   final day = AppTime.local(now);
   final start = AppTime.startOfDayUtc(day);
   final end = AppTime.startOfDayUtc(DateTime(day.year, day.month, day.day + 1));
+  final byId = {for (final t in tasks) t.id: t};
   final fixedEvents = events
-      .where((e) => !isMovableShiftTask(e, tasks, now))
+      .where((e) => !isMovableShiftTask(e, byId, now))
       .toList();
+  bool today(Json e) =>
+      (e.utc('startUtc')?.isBefore(end) ?? false) &&
+      (e.utc('endUtc')?.isAfter(start) ?? false);
   final blocks = <ScheduleBlock>[
     for (final s in shifts)
       ...ShiftSyncCalc.protected(s).map(
         (b) => ScheduleBlock('${s.id}:${b.id}', b.title, b.startUtc, b.endUtc),
       ),
-    for (final e in fixedEvents)
+    for (final e in fixedEvents.where(today))
       if (!(e['linkedEntityType'] == 'WorkShift' &&
-              !e.flag('isUserEdited') &&
-              ['preparation', 'outbound', 'return'].any(
-                (k) =>
-                    e.id ==
-                    DeterministicId.create(
-                      'core360:cab:${e['linkedEntityId']}:$k',
-                    ),
-              )) &&
-          e.utc('startUtc') != null &&
-          e.utc('endUtc') != null)
+          !e.flag('isUserEdited') &&
+          ['preparation', 'outbound', 'return'].any(
+            (k) =>
+                e.id ==
+                DeterministicId.create(
+                  'core360:cab:${e['linkedEntityId']}:$k',
+                ),
+          )))
         ScheduleBlock(
           e.id,
           e.str('title'),
@@ -305,14 +308,7 @@ ShiftDayProposal proposeShiftDay(
               : 1,
         ),
   ];
-  final hasSleep = events.any(
-    (e) =>
-        e['routineKind'] == 'sleep' &&
-        e.utc('startUtc') != null &&
-        e.utc('endUtc') != null &&
-        e.utc('startUtc')!.isBefore(end) &&
-        e.utc('endUtc')!.isAfter(start),
-  );
+  final hasSleep = events.any((e) => e['routineKind'] == 'sleep' && today(e));
   final plan = ShiftSyncCalc.plan(now, end, blocks, requests, energy: energy);
   plan.conflicts.addAll(
     shifts
@@ -343,6 +339,19 @@ Future<void> autoShiftPlan(LocalStore store, EntityType type) async {
     return;
   }
   final now = AppTime.nowUtc();
+  // Without sleep in today's calendar nothing is planned, so the other records need not be read after every save.
+  final events = await store.all(EntityType.calendarEvent);
+  final day = AppTime.today();
+  final start = AppTime.startOfDayUtc(day);
+  final end = AppTime.startOfDayUtc(DateTime(day.year, day.month, day.day + 1));
+  if (!events.any(
+    (e) =>
+        e['routineKind'] == 'sleep' &&
+        (e.utc('startUtc')?.isBefore(end) ?? false) &&
+        (e.utc('endUtc')?.isAfter(start) ?? false),
+  )) {
+    return;
+  }
   final energy =
       (await store.all(EntityType.energyCheckIn))
           .where(
@@ -391,7 +400,7 @@ Future<void> autoShiftPlan(LocalStore store, EntityType type) async {
       480;
   final proposal = proposeShiftDay(
     shifts,
-    await store.all(EntityType.calendarEvent),
+    events,
     await store.all(EntityType.taskItem),
     now,
     energy: ShiftSyncCalc.planningEnergy(

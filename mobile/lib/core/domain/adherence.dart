@@ -132,7 +132,7 @@ abstract final class Adherence {
         s[EntityType.routineLog],
         s[EntityType.transaction]
             .where((t) => t['transactionType'] == 'expense' && t['status'] != 'expected' && t.utc('occurredAtUtc') != null)
-            .map((t) => AppTime.dateOnly(AppTime.local(t.utc('occurredAtUtc')!))),
+            .map((t) => AppTime.local(t.utc('occurredAtUtc')!)),
         s[EntityType.dayCloseOut].map((c) => c.date('date')).whereType<DateTime>(),
         from,
         to,

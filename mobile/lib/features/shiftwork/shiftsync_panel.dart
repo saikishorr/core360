@@ -46,8 +46,16 @@ class _ShiftSyncPanelState extends ConsumerState<ShiftSyncPanel> {
     ref.read(databaseProvider).getValue('shiftsync.mode').then((v) {
       if (mounted) setState(() => _mode = v ?? 'automatic');
     });
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+    _tick();
+  }
+
+  /// Times are shown in minutes, so the plan is worked out again when a minute starts and not every second.
+  void _tick() {
+    final intoMinute = AppTime.nowUtc().millisecondsSinceEpoch % 60000;
+    _ticker = Timer(Duration(milliseconds: 60000 - intoMinute), () {
+      if (!mounted) return;
+      setState(() {});
+      _tick();
     });
   }
 
@@ -153,12 +161,13 @@ class _ShiftSyncPanelState extends ConsumerState<ShiftSyncPanel> {
         ? 0
         : ShiftSyncCalc.countdownSeconds(cab.utc('cabPickupUtc')!, now);
     final dayEnd = AppTime.startOfDayUtc(today.add(const Duration(days: 1)));
+    final tasks = {for (final t in widget.tasks) t.id: t};
     final upcoming =
         <ScheduleBlock>[
               ...plan.blocks.where((b) => !proposal.taskIds.contains(b.id)),
               // Show saved task times rather than unapproved proposals in the daily summary.
               for (final e in widget.events)
-                if (isMovableShiftTask(e, widget.tasks, now) &&
+                if (isMovableShiftTask(e, tasks, now) &&
                     e.utc('startUtc') != null &&
                     e.utc('endUtc') != null)
                   ScheduleBlock(

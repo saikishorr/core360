@@ -149,11 +149,12 @@ final class ReviewFacts {
     final (pf, pu) = Analytics.comparable(kind, from, today);
     final names = {for (final c in s[EntityType.financialCategory]) c.id: c.str('name')};
     final now = <String?, int>{}, before = <String?, int>{};
+    final (start, end) = (AppTime.startOfDayUtc(from), AppTime.startOfDayUtc(until));
+    final (previousStart, previousEnd) = (AppTime.startOfDayUtc(pf), AppTime.startOfDayUtc(pu));
     for (final t in s[EntityType.transaction]) {
       final at = t.utc('occurredAtUtc');
       if (at == null || t['transactionType'] != 'expense' || t['status'] == 'expected') continue;
-      final day = AppTime.dateOnly(AppTime.local(at));
-      final target = !day.isBefore(from) && day.isBefore(until) ? now : !day.isBefore(pf) && day.isBefore(pu) ? before : null;
+      final target = !at.isBefore(start) && at.isBefore(end) ? now : !at.isBefore(previousStart) && at.isBefore(previousEnd) ? before : null;
       target?.update(t.strOrNull('categoryId'), (v) => v + t.integer('amountMinor'), ifAbsent: () => t.integer('amountMinor'));
     }
     return [

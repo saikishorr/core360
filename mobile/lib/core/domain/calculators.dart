@@ -121,8 +121,10 @@ abstract final class FinanceCalc {
     var income = 0;
     var expense = 0;
     final byCategory = <String?, int>{};
+    final (start, end) = (AppTime.startOfDayUtc(DateTime(year, month)), AppTime.startOfDayUtc(DateTime(year, month + 1)));
     for (final t in txs) {
-      if (t['status'] == 'expected' || !inMonth(t, year, month)) continue;
+      final at = t['status'] == 'expected' ? null : t.utc('occurredAtUtc');
+      if (at == null || at.isBefore(start) || !at.isBefore(end)) continue;
       final amount = t.integer('amountMinor');
       if (t['transactionType'] == 'income') income += amount;
       if (t['transactionType'] == 'expense') {

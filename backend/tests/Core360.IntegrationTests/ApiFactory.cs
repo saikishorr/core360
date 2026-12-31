@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core360.IntegrationTests;
@@ -68,6 +70,8 @@ public sealed class ApiFactory : WebApplicationFactory<Core360.Api.Program>
             }
             else
             {
+                // On Windows, being refused by a database that does not exist yet can look like a broken connection, and the migration fails.
+                database.GetService<IRelationalDatabaseCreator>().Create();
                 database.Migrate();
             }
 

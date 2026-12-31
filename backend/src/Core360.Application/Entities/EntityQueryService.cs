@@ -67,7 +67,9 @@ public sealed class EntityQueryService(IAppDbContext db)
     public static Expression<Func<T, bool>> BuildSearchPredicate<T>(IEnumerable<string> fields, string term)
     {
         var parameter = Expression.Parameter(typeof(T), "e");
-        var lowered = Expression.Constant(term.ToLowerInvariant());
+        // Read from an object, so EF sends the word as a parameter. As a constant, every new word would compile a query per type again.
+        var search = new { Term = term.ToLowerInvariant() };
+        var lowered = Expression.Property(Expression.Constant(search), nameof(search.Term));
         var toLower = typeof(string).GetMethod(nameof(string.ToLower), Type.EmptyTypes)!;
         var contains = typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
 

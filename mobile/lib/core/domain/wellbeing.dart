@@ -117,9 +117,12 @@ abstract final class SleepLog {
 
   /// Most recent confirmed sleep (by end time).
   static Json? last(DataSnapshot s) {
-    final list = s[EntityType.healthRecord].where((r) => r['metric'] == 'sleep').toList()
-      ..sort((a, b) => (b.utc('endUtc') ?? b.date('date')!).compareTo(a.utc('endUtc') ?? a.date('date')!));
-    return list.firstOrNull;
+    (Json, DateTime)? latest;
+    for (final r in s[EntityType.healthRecord].where((r) => r['metric'] == 'sleep')) {
+      final end = r.utc('endUtc') ?? r.date('date')!;
+      if (latest == null || end.isAfter(latest.$2)) latest = (r, end);
+    }
+    return latest?.$1;
   }
 }
 

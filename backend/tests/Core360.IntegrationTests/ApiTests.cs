@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
+using Core360.Application.Entities;
+using Core360.Domain.CareerOS;
 using Core360.Infrastructure.Persistence;
 using System.Net;
 using System.Net.Http.Json;
@@ -174,6 +176,23 @@ public sealed class IsolationAndCrudTests(ApiFactory factory)
         var results = await (await client.GetAsync("/api/v1/search?q=passport")).ReadDataAsync();
         Assert.Single(results.EnumerateArray());
         Assert.Equal("Note", results[0].GetProperty("entityType").GetString());
+    }
+
+    [Fact]
+    public async Task Search_takes_wildcards_literally_and_compiles_one_query_for_all_words()
+    {
+        using var scope = factory.Services.CreateScope();
+        var projects = scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<Project>();
+        string Sql(string term) => projects.Where(EntityQueryService.BuildSearchPredicate<Project>(["Name", "Description"], term)).CreateDbCommand().CommandText;
+        Assert.Equal(Sql("alpha"), Sql("beta"));
+
+        var (client, _) = await factory.RegisterAsync();
+        Assert.Equal(HttpStatusCode.Created, (await client.PostJsonAsync("/api/v1/notes", new { title = "100% done_here", entryDate = "2026-02-02" })).StatusCode);
+        foreach (var (word, found) in new[] { ("0% D", 1), ("e_h", 1), ("%%", 0), ("o_h", 0), ("' OR 1=1 --", 0) })
+        {
+            var hits = await (await client.GetAsync($"/api/v1/search?q={Uri.EscapeDataString(word)}")).ReadDataAsync();
+            Assert.Equal(found, hits.GetArrayLength());
+        }
     }
 
     [Fact]

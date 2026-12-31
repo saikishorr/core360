@@ -167,11 +167,15 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       return days == 0 ? 'Today' : days == 1 ? 'Tomorrow' : days < 7 ? 'This week' : 'Later';
     }
 
-    final sorted = [...filtered]..sort((a, b) {
-        const order = ['Overdue', 'Today', 'Tomorrow', 'This week', 'Later', 'No date', ''];
-        final g = order.indexOf(group(a)).compareTo(order.indexOf(group(b)));
-        return g != 0 ? g : TaskCalc.compare(a, b);
-      });
+    const order = ['Overdue', 'Today', 'Tomorrow', 'This week', 'Later', 'No date', ''];
+    final groups = {for (final g in order) g: <Json>[]};
+    for (final t in filtered) {
+      groups[group(t)]!.add(t);
+    }
+    final subtasks = <String, List<Json>>{};
+    for (final t in all) {
+      if (t.strOrNull('parentTaskId') case final parent?) (subtasks[parent] ??= []).add(t);
+    }
 
     final children = <Widget>[
       SingleChildScrollView(
@@ -182,15 +186,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         ]),
       ),
     ];
-    String? last;
-    for (final t in sorted) {
-      final g = group(t);
-      if (g != last && g.isNotEmpty) children.add(SectionHeader(g));
-      last = g;
-      final subs = all.where((x) => x['parentTaskId'] == t.id).toList();
-      children.add(Padding(padding: const EdgeInsets.only(bottom: Spacing.sm), child: TaskTile(task: t, subtasks: subs, overdue: g == 'Overdue' && t.utc('dueAtUtc')!.isBefore(now))));
+    for (final MapEntry(key: g, value: tasks) in groups.entries) {
+      if (tasks.isNotEmpty && g.isNotEmpty) children.add(SectionHeader(g));
+      for (final t in tasks) {
+        children.add(Padding(padding: const EdgeInsets.only(bottom: Spacing.sm), child: TaskTile(task: t, subtasks: subtasks[t.id] ?? const [], overdue: g == 'Overdue' && t.utc('dueAtUtc')!.isBefore(now))));
+      }
     }
-    if (sorted.isEmpty) children.add(const SizedBox(height: 300, child: EmptyState(icon: Icons.done_all, title: 'Nothing here')));
+    if (filtered.isEmpty) children.add(const SizedBox(height: 300, child: EmptyState(icon: Icons.done_all, title: 'Nothing here')));
     children.add(const SizedBox(height: 80));
     return RefreshIndicator(onRefresh: () => ref.read(syncEngineProvider).sync(force: true), child: ListView(padding: Spacing.page, children: children));
   }

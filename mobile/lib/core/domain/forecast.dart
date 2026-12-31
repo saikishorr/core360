@@ -54,8 +54,8 @@ abstract final class SleepDebt {
 
   /// (wake-up date, minutes) of every confirmed sleep record.
   static List<(DateTime, int)> entries(Iterable<Json> health) => [
-        for (final r in health.where((r) => r['metric'] == 'sleep' && r['value'] is num && r.date('date') != null))
-          (r.date('date')!, (r['value'] as num).round()),
+        for (final r in health.where((r) => r['metric'] == 'sleep' && r['value'] is num))
+          if (r.date('date') case final date?) (date, (r['value'] as num).round()),
       ];
 
   static SleepDebtResult of(DataSnapshot s, DateTime today) => compute(entries(s[EntityType.healthRecord]), today, Planning.sleepTarget(s));

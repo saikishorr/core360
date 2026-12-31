@@ -146,16 +146,20 @@ class DashboardScreen extends ConsumerWidget {
       ),
       body: AsyncBody(
         value: snapshot,
-        builder: (s) => RefreshIndicator(
+        builder: (s) {
+          // Shared by five cards and only worked out when one of them is visible.
+          ShiftWorkSummary? shared;
+          ShiftWorkSummary work() => shared ??= ShiftWorkSummary(s, now.toUtc());
+          return RefreshIndicator(
           onRefresh: () => ref.read(syncEngineProvider).sync(force: true),
           child: LayoutBuilder(builder: (context, box) => ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
               // On phones every card is a list child of its own, so cards further down are only built when scrolled to.
               if (box.maxWidth < 840)
-                for (final item in layout.where((i) => i.visible)) CardColumns(children: [_section(context, ref, item.widget, s)])
+                for (final item in layout.where((i) => i.visible)) CardColumns(children: [_section(context, ref, item.widget, s, work)])
               else
-                CardColumns(columns: 2, children: [for (final item in layout.where((i) => i.visible)) _section(context, ref, item.widget, s)]),
+                CardColumns(columns: 2, children: [for (final item in layout.where((i) => i.visible)) _section(context, ref, item.widget, s, work)]),
               const SizedBox(height: Spacing.md),
               Center(
                 child: TextButton.icon(
@@ -166,12 +170,13 @@ class DashboardScreen extends ConsumerWidget {
               ),
             ],
           )),
-        ),
+          );
+        },
       ),
     );
   }
 
-  Widget _section(BuildContext context, WidgetRef ref, DashWidget w, DataSnapshot s) {
+  Widget _section(BuildContext context, WidgetRef ref, DashWidget w, DataSnapshot s, ShiftWorkSummary Function() work) {
     final nowUtc = AppTime.nowUtc();
     final today = AppTime.today();
     final dayStart = AppTime.startOfDayUtc(today);
@@ -237,7 +242,7 @@ class DashboardScreen extends ConsumerWidget {
         ]));
       // Shift-worker cards: each is hidden until its feature has data.
       case DashWidget.sleep:
-        final sleep = ShiftWorkSummary(s, nowUtc).lastSleep;
+        final sleep = work().lastSleep;
         if (sleep == null) return const SizedBox.shrink();
         String t(DateTime? x) => x == null ? '' : DateFmt.time(AppTime.local(x));
         return _Block(w, route: '/life/sleep', action: sleep.estimated ? 'Confirm' : 'Log', child: _Line(
@@ -252,11 +257,11 @@ class DashboardScreen extends ConsumerWidget {
           onTap: () => context.push('/life/sleep'),
         ));
       case DashWidget.phoneFree:
-        final sw = ShiftWorkSummary(s, nowUtc);
+        final sw = work();
         if (sw.phoneFreeMinutes == null) return const SizedBox.shrink();
         return _Block(w, route: '/settings/signals/data', action: 'Details', child: _Line(icon: Icons.phonelink_erase_outlined, title: DateFmt.duration(sw.phoneFreeMinutes!), subtitle: sw.phoneFreeLine));
       case DashWidget.energy:
-        final days = ShiftWorkSummary(s, nowUtc).energyLast7;
+        final days = work().energyLast7;
         if (days == null) return const SizedBox.shrink();
         final known = days.whereType<double>().toList();
         return _Block(w, route: '/checkin', action: 'Check in', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -310,7 +315,7 @@ class DashboardScreen extends ConsumerWidget {
         if (WeightTrend.readings(s[EntityType.healthRecord]).length < 2) return const SizedBox.shrink();
         return WeightTrendCard(snapshot: s);
       case DashWidget.foodBudget:
-        final food = ShiftWorkSummary(s, nowUtc).foodBudget;
+        final food = work().foodBudget;
         if (food == null) return const SizedBox.shrink();
         return _Block(w, route: '/finance/budgets', action: 'Budgets', child: _ProgressRow(
           title: '${MoneyFmt.format(food.spentMinor)} of ${MoneyFmt.format(food.limitMinor)} on food',
@@ -318,7 +323,7 @@ class DashboardScreen extends ConsumerWidget {
           color: food.used > 1 ? AppColors.danger : food.used > 0.8 ? AppColors.warning : context.accentOf(AppModule.finance),
         ));
       case DashWidget.drafts:
-        final sw = ShiftWorkSummary(s, nowUtc);
+        final sw = work();
         if (sw.pendingDrafts.isEmpty) return const SizedBox.shrink();
         return _Block(w, route: '/finance/drafts', action: 'Review', child: Column(children: [
           for (final d in sw.pendingDrafts.take(3)) DraftTile(draft: d, snapshot: s),
