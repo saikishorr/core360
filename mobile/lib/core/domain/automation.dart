@@ -7,13 +7,14 @@ import '../entities/entity_types.dart';
 import '../theme/tokens.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
+import 'personal_finance.dart';
 import 'snapshot.dart';
 
 /// What the automation can do. Every rule only **adds** a task or a reminder: it never edits, moves or deletes a record,
 /// and it never writes money, health or completed-work records.
 ///
-/// It runs on the device only (when the app opens or resumes) so it works offline. Ids are derived from the rule and its
-/// trigger, so two devices create the same record instead of two.
+/// It runs on the device only (when the app opens or resumes) so it works offline. Ids are derived from the account, the
+/// rule and its trigger, so two devices of one account create the same record instead of two.
 enum AutomationRule {
   shiftConflict('Shift overlaps an event', 'When a shift in the next 7 days overlaps an event, add a task to resolve it.', AppModule.life),
   salaryPlan('Salary received', 'When a salary is recorded and the month has no salary plan, add a task to plan it.', AppModule.finance),
@@ -65,21 +66,22 @@ final class AutomationSettings {
 
 /// A record the automation wants to add, and why.
 final class AutomationStep {
-  AutomationStep(this.rule, String key, this.type, Json record, this.reason)
-      : id = const Uuid().v5(Namespace.url.value, 'core360:auto:${rule.name}:$key'),
-        _record = record;
+  AutomationStep(this.rule, String trigger, this.type, this.record, this.reason) : key = 'auto:${rule.name}:$trigger';
 
   final AutomationRule rule;
 
-  /// Same id for the created record and its log entry.
-  final String id;
+  /// Names the rule and what triggered it. The same key is never carried out twice.
+  final String key;
   final EntityType type;
+
+  /// The new record, without its id.
+  final Json record;
   final String reason;
-  final Json _record;
 
-  Json get record => {..._record, 'id': id};
+  /// Id of the log entry, which stays on this device.
+  String get logId => const Uuid().v5(Namespace.url.value, 'core360:$key');
 
-  String get title => _record.str('title');
+  String get title => record.str('title');
 }
 
 abstract final class Automation {
@@ -115,18 +117,11 @@ abstract final class Automation {
     });
 
     run(AutomationRule.salaryPlan, (_) {
-      final salary = s[EntityType.financialCategory].where((c) => c['kind'] == 'income' && c.str('name').toLowerCase().contains('salary')).map((c) => c.id).toSet();
-      final month = DateTime(today.year, today.month);
-      if (s[EntityType.salaryAllocation].any((a) => a.date('month') == month)) return;
-      final paid = s[EntityType.transaction].where((t) {
-        final d = t.utc('occurredAtUtc');
-        return t['transactionType'] == 'income' && t['status'] != 'expected' && salary.contains(t['categoryId']) && d != null && !AppTime.local(d).isBefore(month) && !d.isAfter(nowUtc);
-      }).toList()
-        ..sort((a, b) => a.str('occurredAtUtc').compareTo(b.str('occurredAtUtc')));
-      if (paid.isEmpty) return;
-      final received = AppTime.dateOnly(AppTime.local(paid.first.utc('occurredAtUtc')!));
-      steps.add(AutomationStep(AutomationRule.salaryPlan, AppTime.isoDate(month), EntityType.taskItem,
-          task('Plan the salary for ${DateFmt.month(month)}', 'Open Finance → Salary plan, check the suggestion and confirm it.', day(received, 1)), 'A salary was recorded on ${DateFmt.date(received)}.'));
+      final cycle = SalaryCycle.of(s, today);
+      if (cycle.salary == null || s[EntityType.salaryAllocation].any((a) => a.date('month') == cycle.month)) return;
+      final received = AppTime.dateOnly(AppTime.local(cycle.salary!.utc('occurredAtUtc')!));
+      steps.add(AutomationStep(AutomationRule.salaryPlan, AppTime.isoDate(cycle.month), EntityType.taskItem,
+          task('Plan the salary for ${DateFmt.month(cycle.month)}', 'Open Finance → Salary plan, check the suggestion and confirm it.', day(received, 1)), 'A salary was recorded on ${DateFmt.date(received)}.'));
     });
 
     run(AutomationRule.projectDeadline, (days) {
@@ -170,7 +165,7 @@ abstract final class Automation {
       final monday = day(today, -6);
       if (s[EntityType.periodReview].any((r) => r['kind'] == 'week' && r.date('startDate') == monday)) return;
       steps.add(AutomationStep(AutomationRule.weeklyReview, AppTime.isoDate(monday), EntityType.taskItem,
-          task('Review the week', 'Open Reports → Review: what worked, what did not and what changes next week.', today), 'The week of ${DateFmt.shortDate(monday)} ends today.'));
+          task('Review the week', 'Open Analytics → Review: what worked, what did not and what changes next week.', today), 'The week of ${DateFmt.shortDate(monday)} ends today.'));
     });
 
     run(AutomationRule.decisionReview, (_) {
@@ -208,11 +203,17 @@ class AutomationRunner {
 
   static const keepDays = 400;
 
-  /// Steps of [plan] that were not carried out before.
-  Future<List<AutomationStep>> pending(DataSnapshot s, AutomationSettings settings, DateTime nowUtc) async => [
-        for (final step in Automation.plan(s, settings, nowUtc))
-          if (await store.get(EntityType.automationRun, step.id) == null && await store.getWithDeleted(step.type, step.id) == null) step,
-      ];
+  /// Steps of [Automation.plan] that were not carried out before, on this or another device.
+  Future<List<AutomationStep>> pending(DataSnapshot s, AutomationSettings settings, DateTime nowUtc) async {
+    final seen = <String>{};
+    return [
+      for (final step in Automation.plan(s, settings, nowUtc))
+        if (seen.add(step.key) &&
+            await store.get(EntityType.automationRun, step.logId) == null &&
+            await store.getWithDeleted(step.type, await store.scopedId(step.key)) == null)
+          step,
+    ];
+  }
 
   Future<int> run(DataSnapshot s, AutomationSettings settings, DateTime nowUtc) async {
     if (_busy || !settings.anyOn) return 0;
@@ -220,11 +221,13 @@ class AutomationRunner {
     try {
       final steps = await pending(s, settings, nowUtc);
       for (final step in steps) {
-        await store.save(step.type, step.record);
+        final id = await store.scopedId(step.key);
+        await store.save(step.type, {...step.record, 'id': id});
         await store.save(EntityType.automationRun, {
-          'id': step.id,
+          'id': step.logId,
           'rule': step.rule.name,
           'entityType': step.type.typeName,
+          'recordId': id,
           'title': step.title,
           'reason': step.reason,
           'record': step.record,
@@ -244,9 +247,10 @@ class AutomationRunner {
   /// Removes what a step added. A record the user has changed since is left alone unless [force] is set.
   Future<UndoResult> undo(Json run, {bool force = false}) async {
     final type = EntityType.fromName(run.str('entityType'))!;
-    final current = await store.get(type, run.id);
+    final id = run.str('recordId');
+    final current = await store.get(type, id);
     if (current != null && !force && isChanged((run['record'] as Map).cast<String, dynamic>(), current)) return UndoResult.changed;
-    if (current != null) await store.remove(type, run.id);
+    if (current != null) await store.remove(type, id);
     await store.save(EntityType.automationRun, {...run, 'undoneAtUtc': AppTime.isoUtc(AppTime.nowUtc())});
     return current == null ? UndoResult.gone : UndoResult.undone;
   }

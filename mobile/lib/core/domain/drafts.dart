@@ -119,12 +119,14 @@ abstract final class Drafts {
 
   static Future<void> dismiss(LocalStore store, Json draft) => store.save(EntityType.transactionDraft, {...draft, 'status': 'dismissed'});
 
-  /// One payday checklist task per month (deterministic id), with the user's checklist items.
+  /// One payday checklist task per month, with the user's checklist items. Versions before 0.16 used an id made of the
+  /// month alone, which a server shared by several accounts accepts only once.
   static Future<void> ensurePaydayChecklist(LocalStore store, DateTime atUtc, List<String> items) async {
     final local = AppTime.local(atUtc);
     final month = '${local.year}-${local.month.toString().padLeft(2, '0')}';
-    final taskId = _uuid.v5(Namespace.url.value, 'core360:payday:$month');
-    if (await store.get(EntityType.taskItem, taskId) != null) return;
+    final taskId = await store.scopedId('payday:$month');
+    final legacyId = _uuid.v5(Namespace.url.value, 'core360:payday:$month');
+    if (await store.get(EntityType.taskItem, taskId) != null || await store.get(EntityType.taskItem, legacyId) != null) return;
     await store.save(EntityType.taskItem, {
       'id': taskId,
       'title': 'Payday checklist – ${DateFmt.month(local)}',
@@ -139,7 +141,7 @@ abstract final class Drafts {
     });
     for (final (i, text) in items.indexed) {
       await store.save(EntityType.taskChecklistItem, {
-        'id': _uuid.v5(Namespace.url.value, 'core360:payday:$month:$i'),
+        'id': await store.scopedId('payday:$month:$i'),
         'taskId': taskId,
         'text': text,
         'isDone': false,

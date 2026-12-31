@@ -7,36 +7,70 @@ import '../../core/sync/sync_engine.dart';
 import '../../core/theme/tokens.dart';
 import '../quick_add/quick_add_sheet.dart';
 
-/// Bottom navigation: Home · Life · Finance · Career · Dev, with Quick Add as a floating button so all four modules
-/// stay one tap away without crowding the bar.
+/// Home · Life · Finance · Career · Dev: a bottom bar on phones and a side rail on wide screens, with Quick add one tap
+/// away. Keyboard shortcuts are in AppShortcuts.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
+  /// From this width on (tablets, foldables, landscape) the rail replaces the bottom bar.
+  static const railWidth = 720.0;
+  static const extendedRailWidth = 1200.0;
+
+  static const _items = [
+    ('Home', Icons.home_outlined, Icons.home_rounded, AppModule.platform),
+    ('Life', Icons.self_improvement_outlined, Icons.self_improvement_rounded, AppModule.life),
+    ('Finance', Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, AppModule.finance),
+    ('Career', Icons.work_outline_rounded, Icons.work_rounded, AppModule.career),
+    ('Dev', Icons.terminal_outlined, Icons.terminal_rounded, AppModule.dev),
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final b = Theme.of(context).brightness;
+    final width = MediaQuery.sizeOf(context).width;
+    void go(int i) => shell.goBranch(i, initialLocation: i == shell.currentIndex);
+    void add() => showQuickAdd(context, shell.currentIndex);
+    if (width < railWidth) {
+      return Scaffold(
+        body: shell,
+        floatingActionButton: FloatingActionButton(heroTag: 'quick-add', tooltip: 'Quick add', onPressed: add, child: const Icon(Icons.add_rounded)),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: shell.currentIndex,
+          onDestinationSelected: go,
+          destinations: [
+            for (final (label, icon, selected, module) in _items) NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected, color: module.accent(b)), label: label),
+          ],
+        ),
+      );
+    }
+    final extended = width >= extendedRailWidth;
+    final rail = NavigationRail(
+      extended: extended,
+      labelType: extended ? null : NavigationRailLabelType.all,
+      selectedIndex: shell.currentIndex,
+      onDestinationSelected: go,
+      leading: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
+        child: FloatingActionButton.small(heroTag: 'quick-add', tooltip: 'Quick add', onPressed: add, child: const Icon(Icons.add_rounded)),
+      ),
+      destinations: [
+        for (final (label, icon, selected, module) in _items) NavigationRailDestination(icon: Icon(icon), selectedIcon: Icon(selected, color: module.accent(b)), label: Text(label)),
+      ],
+    );
     return Scaffold(
-      body: shell,
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'quick-add',
-        tooltip: 'Quick add',
-        onPressed: () => showQuickAdd(context, shell.currentIndex),
-        child: const Icon(Icons.add_rounded),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-        destinations: [
-          const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: const Icon(Icons.self_improvement_outlined), selectedIcon: Icon(Icons.self_improvement_rounded, color: AppModule.life.accent(b)), label: 'Life'),
-          NavigationDestination(
-              icon: const Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet_rounded, color: AppModule.finance.accent(b)), label: 'Finance'),
-          NavigationDestination(icon: const Icon(Icons.work_outline_rounded), selectedIcon: Icon(Icons.work_rounded, color: AppModule.career.accent(b)), label: 'Career'),
-          NavigationDestination(icon: const Icon(Icons.terminal_outlined), selectedIcon: Icon(Icons.terminal_rounded, color: AppModule.dev.accent(b)), label: 'Dev'),
-        ],
-      ),
+      body: Row(children: [
+        SafeArea(
+          right: false,
+          // Scrolls when the screen is too low for all destinations (a phone held sideways).
+          child: LayoutBuilder(
+            builder: (_, box) => SingleChildScrollView(child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight), child: IntrinsicHeight(child: rail))),
+          ),
+        ),
+        const VerticalDivider(width: 1),
+        Expanded(child: shell),
+      ]),
     );
   }
 }
@@ -56,7 +90,10 @@ class TopActions extends ConsumerWidget {
         tooltip: 'More',
         onSelected: (v) => context.push(v),
         itemBuilder: (_) => const [
-          PopupMenuItem(value: '/reports', child: ListTile(leading: Icon(Icons.insights_outlined), title: Text('Reports & reviews'))),
+          PopupMenuItem(value: '/assistant', child: ListTile(leading: Icon(Icons.auto_awesome_outlined), title: Text('Assistant'))),
+          PopupMenuItem(value: '/analytics', child: ListTile(leading: Icon(Icons.query_stats_rounded), title: Text('Analytics & review'))),
+          PopupMenuItem(value: '/automation', child: ListTile(leading: Icon(Icons.bolt_outlined), title: Text('Automation'))),
+          PopupMenuItem(value: '/reports', child: ListTile(leading: Icon(Icons.insights_outlined), title: Text('Reports'))),
           PopupMenuItem(value: '/settings', child: ListTile(leading: Icon(Icons.settings_outlined), title: Text('Settings & profile'))),
         ],
       ),

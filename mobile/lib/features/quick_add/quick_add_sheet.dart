@@ -23,6 +23,7 @@ const quickActions = [
   QuickAction('Income', Icons.add_circle_outline, EntityType.transaction, AppModule.finance, {'transactionType': 'income'}),
   QuickAction('Transfer', Icons.swap_horiz_rounded, EntityType.transaction, AppModule.finance, {'transactionType': 'transfer'}),
   QuickAction('Subscription', Icons.autorenew_rounded, EntityType.subscription, AppModule.finance),
+  QuickAction('Asset', Icons.home_work_outlined, EntityType.assetItem, AppModule.finance),
   QuickAction('Task', Icons.check_circle_outline, EntityType.taskItem, AppModule.life),
   QuickAction('Reminder', Icons.alarm_add_outlined, EntityType.reminder, AppModule.life),
   QuickAction('Event', Icons.event_outlined, EntityType.calendarEvent, AppModule.life),
@@ -31,63 +32,72 @@ const quickActions = [
   QuickAction('Workout', Icons.fitness_center, EntityType.workoutSession, AppModule.life, null, '/life/fitness'),
   QuickAction('Note', Icons.sticky_note_2_outlined, EntityType.note, AppModule.life),
   QuickAction('Shift', Icons.schedule_rounded, EntityType.workShift, AppModule.life),
+  QuickAction('Decision', Icons.alt_route_rounded, EntityType.decisionEntry, AppModule.life),
+  QuickAction('Life event', Icons.emoji_events_outlined, EntityType.lifeEvent, AppModule.life),
+  QuickAction('Read later', Icons.bookmark_add_outlined, EntityType.libraryItem, AppModule.life, {'status': 'later'}),
   QuickAction('Job application', Icons.send_outlined, EntityType.jobApplication, AppModule.career),
   QuickAction('Interview', Icons.record_voice_over_outlined, EntityType.interview, AppModule.career),
   QuickAction('Work log', Icons.edit_note_rounded, EntityType.workJournalEntry, AppModule.career),
   QuickAction('Study session', Icons.timer_outlined, EntityType.studySession, AppModule.career),
+  QuickAction('What I learned', Icons.lightbulb_outline_rounded, EntityType.learningEntry, AppModule.career),
   QuickAction('Dev task', Icons.add_task_rounded, EntityType.taskItem, AppModule.dev, {'kind': 'task', 'devStage': 'backlog'}),
   QuickAction('Bug', Icons.bug_report_outlined, EntityType.devIssue, AppModule.dev),
   QuickAction('Snippet', Icons.code_rounded, EntityType.codeSnippet, AppModule.dev),
+  QuickAction('Incident', Icons.crisis_alert_rounded, EntityType.serviceIncident, AppModule.dev),
   QuickAction('Tech note', Icons.menu_book_outlined, EntityType.note, AppModule.dev, {'kind': 'knowledge', 'knowledgeType': 'concept'}),
 ];
 
-/// Context-aware quick add: actions of the module the user is in come first.
+/// Context-aware quick add, grouped by module. The module the user is in comes first.
 Future<void> showQuickAdd(BuildContext context, int branchIndex) {
   final preferred = switch (branchIndex) { 1 => AppModule.life, 2 => AppModule.finance, 3 => AppModule.career, 4 => AppModule.dev, _ => null };
-  final ordered = [...quickActions]..sort((a, b) => (a.module == preferred ? 0 : 1).compareTo(b.module == preferred ? 0 : 1));
+  final modules = [?preferred, for (final m in const [AppModule.finance, AppModule.life, AppModule.career, AppModule.dev]) if (m != preferred) m];
 
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (sheet) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Quick add', style: Theme.of(sheet).textTheme.titleLarge),
-          const SizedBox(height: Spacing.md),
-          GridView.count(
-            crossAxisCount: 4,
-            shrinkWrap: true,
-            mainAxisSpacing: Spacing.sm,
-            crossAxisSpacing: Spacing.sm,
-            childAspectRatio: 0.85,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              for (final a in ordered)
-                InkWell(
-                  borderRadius: BorderRadius.circular(Radii.md),
-                  onTap: () {
-                    Navigator.pop(sheet);
-                    if (a.route != null) {
-                      context.push(a.route!);
-                    } else {
-                      openEditor(context, a.type, initial: a.initial);
-                    }
+    builder: (sheet) {
+      void open(QuickAction a) {
+        Navigator.pop(sheet);
+        a.route != null ? context.push(a.route!) : openEditor(context, a.type, initial: a.initial);
+      }
+
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.85),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Quick add', style: Theme.of(sheet).textTheme.titleLarge),
+              for (final m in modules) ...[
+                Padding(padding: const EdgeInsets.only(top: Spacing.lg, bottom: Spacing.sm), child: Text(m.label, style: Theme.of(sheet).textTheme.labelLarge?.copyWith(color: sheet.mutedText))),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 104, mainAxisExtent: 62 + MediaQuery.textScalerOf(sheet).scale(34), mainAxisSpacing: Spacing.sm, crossAxisSpacing: Spacing.sm),
+                  itemCount: quickActions.where((a) => a.module == m).length,
+                  itemBuilder: (_, i) {
+                    final a = quickActions.where((a) => a.module == m).elementAt(i);
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(Radii.md),
+                      onTap: () => open(a),
+                      child: Column(children: [
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(color: sheet.accentOf(m).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.md)),
+                          child: Icon(a.icon, color: sheet.accentOf(m)),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(a.label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(sheet).textTheme.labelSmall),
+                      ]),
+                    );
                   },
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: sheet.accentOf(a.module).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.md)),
-                      child: Icon(a.icon, color: sheet.accentOf(a.module)),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(a.label, textAlign: TextAlign.center, maxLines: 2, style: Theme.of(sheet).textTheme.labelSmall),
-                  ]),
                 ),
-            ],
+              ],
+            ]),
           ),
-        ]),
-      ),
-    ),
+        ),
+      );
+    },
   );
 }

@@ -102,14 +102,23 @@ abstract final class SafeToSpend {
     }
   }
 
-  static DateTime _recurrenceNext(DateTime d, String? frequency, int interval) {
+  /// The due date after [d]. Months end on their last day (31 January, then 28 February). With [anchorDay], the day the
+  /// template started on, the date returns to that day as soon as a month has it (31 March) instead of staying on the 28th.
+  static DateTime recurrenceNext(DateTime d, String? frequency, int interval, {int? anchorDay}) {
     final n = interval < 1 ? 1 : interval;
+    DateTime months(int m) {
+      final next = addMonthsClamped(d, m);
+      if (anchorDay == null || anchorDay <= d.day || d.day != _daysInMonth(d.year, d.month)) return next;
+      final last = _daysInMonth(next.year, next.month);
+      return DateTime(next.year, next.month, anchorDay > last ? last : anchorDay);
+    }
+
     return switch (frequency) {
       'daily' => _addDays(d, n),
       'weekly' => _addDays(d, 7 * n),
-      'quarterly' => addMonthsClamped(d, 3 * n),
-      'yearly' => addMonthsClamped(d, 12 * n),
-      _ => addMonthsClamped(d, n),
+      'quarterly' => months(3 * n),
+      'yearly' => months(12 * n),
+      _ => months(n),
     };
   }
 
@@ -155,7 +164,7 @@ abstract final class SafeToSpend {
       final type = r['transactionType'];
       final first = r.date('nextDueDate');
       if (r['isActive'] == false || first == null || (type != 'income' && type != 'expense')) continue;
-      for (final d in _occurrences(first, (x) => _recurrenceNext(x, r.strOrNull('frequency'), r.integer('interval', 1)), t, next, end: r.date('endDate'))) {
+      for (final d in _occurrences(first, (x) => recurrenceNext(x, r.strOrNull('frequency'), r.integer('interval', 1)), t, next, end: r.date('endDate'))) {
         items.add(CashItem(type == 'income' ? 'income' : 'bill', r.str('name'), d, r.integer('amountMinor')));
       }
     }

@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/calculators.dart';
 import '../../core/domain/invest.dart';
+import '../../core/domain/personal_finance.dart';
 import '../../core/domain/safe_to_spend.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
@@ -14,6 +15,7 @@ import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
+import '../../core/widgets/charts.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
 import '../shell/app_shell.dart';
@@ -61,14 +63,7 @@ Future<int> postDueRecurring(LocalStore store, {bool onlyAuto = true}) async {
         });
         posted++;
       }
-      final interval = r.integer('interval', 1);
-      due = switch (r['frequency']) {
-        'daily' => due.add(Duration(days: interval)),
-        'weekly' => due.add(Duration(days: 7 * interval)),
-        'quarterly' => DateTime(due.year, due.month + 3 * interval, due.day),
-        'yearly' => DateTime(due.year + interval, due.month, due.day),
-        _ => DateTime(due.year, due.month + interval, due.day),
-      };
+      due = SafeToSpend.recurrenceNext(due, r.strOrNull('frequency'), r.integer('interval', 1), anchorDay: r.date('startDate')?.day);
       await store.save(EntityType.recurringTransaction, {...r, 'nextDueDate': AppTime.isoDate(due)});
       r['nextDueDate'] = AppTime.isoDate(due);
     }
@@ -111,11 +106,8 @@ class _FinanceHubScreenState extends ConsumerState<FinanceHubScreen> {
           final prev = FinanceCalc.month(txs, DateTime(_month.year, _month.month - 1).year, DateTime(_month.year, _month.month - 1).month);
           final accounts = s[EntityType.financialAccount].where((a) => a['isArchived'] != true).toList();
           final cash = accounts.where((a) => a['includeInNetWorth'] != false).fold(0, (sum, a) => sum + FinanceCalc.balance(a, txs));
-          final investments = s[EntityType.investment].where((i) => !i.flag('isClosed')).fold(0, (sum, i) => sum + i.integer('currentValueMinor'));
           final portfolio = PortfolioMath.build(s[EntityType.investmentTransaction], s[EntityType.pricePoint], AppTime.today()).totals;
-          final loans = s[EntityType.loan].where((l) => l['status'] == 'active');
-          final liabilities = loans.where((l) => l['direction'] == 'borrowed').fold(0, (sum, l) => sum + FinanceCalc.loanOutstanding(l, s[EntityType.loanPayment]));
-          final receivable = loans.where((l) => l['direction'] == 'lent').fold(0, (sum, l) => sum + FinanceCalc.loanOutstanding(l, s[EntityType.loanPayment]));
+          final worth = FinanceView.netWorth(s, AppTime.today());
           final categories = s.index(EntityType.financialCategory);
           final budgets = FinanceCalc.budgets(s[EntityType.budget], m, _month);
 
@@ -133,10 +125,11 @@ class _FinanceHubScreenState extends ConsumerState<FinanceHubScreen> {
                 StatTile(label: 'Savings', value: MoneyFmt.format(m.savings, compact: true), icon: Icons.savings_outlined, color: c, caption: 'Rate ${(m.savingsRate * 100).toStringAsFixed(0)}%'),
                 StatTile(
                   label: 'Net worth',
-                  value: MoneyFmt.format(cash + investments + portfolio.valueMinor + receivable - liabilities, compact: true),
+                  value: MoneyFmt.format(worth.total, compact: true),
                   icon: Icons.account_balance_outlined,
-                  color: AppColors.navyLight,
-                  caption: liabilities > 0 ? 'Liabilities ${MoneyFmt.format(liabilities, compact: true)}' : 'Accounts + investments',
+                  color: context.accentOf(AppModule.platform),
+                  caption: worth.liabilities > 0 ? 'Debts ${MoneyFmt.format(worth.liabilities, compact: true)}' : 'What you own',
+                  onTap: () => context.push('/finance/health'),
                 ),
               ]),
               if (m.byCategory.isNotEmpty) ...[
@@ -144,7 +137,13 @@ class _FinanceHubScreenState extends ConsumerState<FinanceHubScreen> {
                 AppCard(child: _CategoryDonut(totals: m, categories: categories)),
               ],
               const SectionHeader('Cash flow – last 6 months'),
-              AppCard(child: SizedBox(height: 180, child: _CashFlowChart(txs: txs, end: _month))),
+              AppCard(
+                child: Column(children: [
+                  ChartLegend([(incomeColor(context), 'Income'), (expenseColor(context), 'Expenses')]),
+                  const SizedBox(height: Spacing.sm),
+                  SizedBox(height: 180, child: _CashFlowChart(txs: txs, end: _month)),
+                ]),
+              ),
               if (budgets.isNotEmpty) ...[
                 SectionHeader('Budgets', action: 'Manage', onAction: () => context.push('/finance/budgets')),
                 for (final b in budgets.take(4)) Padding(padding: const EdgeInsets.only(bottom: 6), child: BudgetTile(status: b, categories: categories)),
@@ -161,6 +160,14 @@ class _FinanceHubScreenState extends ConsumerState<FinanceHubScreen> {
                   color: c,
                   onTap: () => context.push('/finance/safe-to-spend'),
                 ),
+                HubTile(
+                  icon: Icons.payments_outlined,
+                  label: 'Salary plan',
+                  caption: s[EntityType.salaryAllocation].any((a) => a.date('month') == SalaryCycle.of(s, AppTime.today()).month) ? 'Planned' : 'Split your salary',
+                  color: c,
+                  onTap: () => context.push('/finance/salary-plan'),
+                ),
+                HubTile(icon: Icons.monitor_heart_outlined, label: 'Net worth & health', caption: 'Emergency fund, savings rate', color: c, onTap: () => context.push('/finance/health')),
                 HubTile(icon: Icons.account_balance_wallet_outlined, label: 'Accounts', caption: MoneyFmt.format(cash, compact: true), color: c, onTap: () => context.push('/finance/accounts')),
                 HubTile(icon: Icons.receipt_long_outlined, label: 'Transactions', caption: '${txs.length} recorded', color: c, onTap: () => context.push('/finance/transactions')),
                 HubTile(icon: Icons.pie_chart_outline, label: 'Budgets', caption: '${budgets.length} active', color: c, onTap: () => context.push('/finance/budgets')),
@@ -172,10 +179,12 @@ class _FinanceHubScreenState extends ConsumerState<FinanceHubScreen> {
                   color: c,
                   onTap: () => context.push('/invest'),
                 ),
-                HubTile(icon: Icons.trending_up_rounded, label: 'Other investments', caption: MoneyFmt.format(investments, compact: true), color: c, onTap: () => context.push('/finance/investments')),
-                HubTile(icon: Icons.account_balance_outlined, label: 'Loans & EMI', caption: MoneyFmt.format(liabilities, compact: true), color: c, onTap: () => context.push('/finance/loans')),
+                HubTile(icon: Icons.trending_up_rounded, label: 'Other investments', caption: MoneyFmt.format(worth.investments, compact: true), color: c, onTap: () => context.push('/finance/investments')),
+                HubTile(icon: Icons.account_balance_outlined, label: 'Loans & EMI', caption: MoneyFmt.format(s[EntityType.loan].where((l) => l['status'] == 'active' && l['direction'] == 'borrowed').fold(0, (sum, l) => sum + FinanceCalc.loanOutstanding(l, s[EntityType.loanPayment])), compact: true), color: c, onTap: () => context.push('/finance/loans')),
                 HubTile(icon: Icons.autorenew_rounded, label: 'Subscriptions', caption: '${MoneyFmt.format(s[EntityType.subscription].where((x) => x['status'] == 'active').fold(0, (a, x) => a + FinanceCalc.monthlyCost(x)), compact: true)}/mo', color: c, onTap: () => context.push('/finance/subscriptions')),
                 HubTile(icon: Icons.event_repeat_outlined, label: 'Recurring', caption: '${s[EntityType.recurringTransaction].length} templates', color: c, onTap: () => context.push('/finance/recurring')),
+                HubTile(icon: Icons.home_work_outlined, label: 'Assets', caption: MoneyFmt.format(worth.assets, compact: true), color: c, onTap: () => context.push('/finance/assets')),
+                HubTile(icon: Icons.calculate_outlined, label: 'Tax estimate', caption: 'Old and new regime', color: c, onTap: () => context.push('/finance/tax')),
                 HubTile(icon: Icons.category_outlined, label: 'Categories', color: c, onTap: () => context.push('/finance/categories')),
                 HubTile(icon: Icons.insights_outlined, label: 'Reports', color: c, onTap: () => context.push('/reports')),
               ]),
@@ -256,7 +265,7 @@ class _CashFlowChart extends StatelessWidget {
       gridData: const FlGridData(show: false),
       borderData: FlBorderData(show: false),
       barTouchData: BarTouchData(
-        touchTooltipData: BarTouchTooltipData(getTooltipItem: (group, _, rod, rodIndex) => BarTooltipItem('${rodIndex == 0 ? 'In' : 'Out'} ${MoneyFmt.format((rod.toY * 100).round(), compact: true)}', const TextStyle(color: Colors.white, fontSize: 12))),
+        touchTooltipData: BarTouchTooltipData(getTooltipItem: (group, _, rod, rodIndex) => BarTooltipItem('${rodIndex == 0 ? 'Income' : 'Expenses'} ${MoneyFmt.format((rod.toY * 100).round(), compact: true)}', const TextStyle(color: Colors.white, fontSize: 12))),
       ),
       titlesData: FlTitlesData(
         leftTitles: const AxisTitles(),
@@ -267,8 +276,8 @@ class _CashFlowChart extends StatelessWidget {
       barGroups: [
         for (final (i, d) in data.indexed)
           BarChartGroupData(x: i, barsSpace: 3, barRods: [
-            BarChartRodData(toY: d.income / 100, color: AppColors.success, width: 9, borderRadius: BorderRadius.circular(3)),
-            BarChartRodData(toY: d.expense / 100, color: AppColors.danger, width: 9, borderRadius: BorderRadius.circular(3)),
+            BarChartRodData(toY: d.income / 100, color: incomeColor(context), width: 9, borderRadius: const BorderRadius.vertical(top: Radius.circular(4))),
+            BarChartRodData(toY: d.expense / 100, color: expenseColor(context), width: 9, borderRadius: const BorderRadius.vertical(top: Radius.circular(4))),
           ]),
       ],
     ));
@@ -438,7 +447,7 @@ class BudgetsScreen extends ConsumerWidget {
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('Budgets')),
-      floatingActionButton: FloatingActionButton(tooltip: 'Add budget', backgroundColor: context.accentOf(AppModule.finance), foregroundColor: Colors.white, onPressed: () => openEditor(context, EntityType.budget), child: const Icon(Icons.add)),
+      floatingActionButton: FloatingActionButton(tooltip: 'Add budget', backgroundColor: context.accentOf(AppModule.finance), foregroundColor: context.onAccent, onPressed: () => openEditor(context, EntityType.budget), child: const Icon(Icons.add)),
       body: statuses.isEmpty
           ? EmptyState(icon: Icons.pie_chart_outline, title: 'No budgets', message: 'Set monthly limits overall or per category and get alerts before you overspend.', actionLabel: 'Add budget', onAction: () => openEditor(context, EntityType.budget))
           : ListView(padding: Spacing.page, children: [
@@ -587,6 +596,7 @@ class LoansScreen extends ConsumerWidget {
           const SizedBox(height: 8),
           Text('Rate ${(rate / 100).toStringAsFixed(2)}% p.a.${tenure == null ? '' : ' · $tenure months'}${emi == null ? '' : ' · EMI ${MoneyFmt.format(emi)}'}'),
           if (totalInterest != null) Text('Total interest over tenure: ${MoneyFmt.format(totalInterest)}', style: Theme.of(c).textTheme.bodySmall),
+          if (emi != null && loan['status'] == 'active') _Payoff(outstanding: FinanceCalc.loanOutstanding(loan, payments), rate: rate, emi: emi),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: OutlinedButton(onPressed: () => openEditor(context, EntityType.loan, id: loan.id), child: const Text('Edit loan'))),
@@ -619,6 +629,62 @@ class LoansScreen extends ConsumerWidget {
               trailing: Pill(p.str('status').humanized, color: p['status'] == 'paid' ? AppColors.success : AppColors.warning),
               onTap: () => openEditor(context, EntityType.loanPayment, id: p.id),
             ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// What is left at the current EMI, and what an extra amount every month would change.
+class _Payoff extends StatefulWidget {
+  const _Payoff({required this.outstanding, required this.rate, required this.emi});
+
+  final int outstanding;
+  final int rate;
+  final int emi;
+
+  @override
+  State<_Payoff> createState() => _PayoffState();
+}
+
+class _PayoffState extends State<_Payoff> {
+  int _extra = 0;
+
+  String _time(int months) => months < 12 ? '$months month${months == 1 ? '' : 's'}' : '${months ~/ 12} y${months % 12 == 0 ? '' : ' ${months % 12} m'}';
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    if (widget.outstanding <= 0) return const SizedBox.shrink();
+    final base = LoanPayoff.of(outstandingMinor: widget.outstanding, annualRateBps: widget.rate, paymentMinor: widget.emi);
+    final faster = _extra == 0 ? null : LoanPayoff.of(outstandingMinor: widget.outstanding, annualRateBps: widget.rate, paymentMinor: widget.emi + _extra);
+    return Padding(
+      padding: const EdgeInsets.only(top: Spacing.md),
+      child: AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('If you keep paying ${MoneyFmt.format(widget.emi)} a month', style: text.titleSmall),
+          Text(
+            base == null
+                ? 'The EMI does not cover the monthly interest, so the loan would never be repaid. Check the rate and the EMI.'
+                : 'Repaid in ${_time(base.months)}, with about ${MoneyFmt.format(base.interestMinor)} interest still to pay.',
+            style: text.bodyMedium,
+          ),
+          const SizedBox(height: Spacing.md),
+          TextField(
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Extra payment each month', prefixText: '₹ '),
+            onChanged: (v) => setState(() => _extra = MoneyFmt.parse(v) ?? 0),
+          ),
+          if (faster != null && base != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Spacing.sm),
+              child: Text(
+                'Repaid ${_time(base.months - faster.months)} earlier and about ${MoneyFmt.format(base.interestMinor - faster.interestMinor)} less interest.',
+                style: text.titleSmall,
+              ),
+            ),
+          const SizedBox(height: 4),
+          Text('Calculated on the reducing balance from your recorded payments. Your bank may round differently or charge for prepayments.', style: text.bodySmall),
         ]),
       ),
     );

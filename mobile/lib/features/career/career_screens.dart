@@ -136,7 +136,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add application',
         backgroundColor: context.accentOf(AppModule.career),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () => companies.isEmpty ? _needCompany(context) : openEditor(context, EntityType.jobApplication),
         child: const Icon(Icons.add),
       ),
@@ -363,7 +363,7 @@ class RoadmapDetailScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Roadmap'), actions: [IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined), onPressed: () => openEditor(context, EntityType.learningRoadmap, id: id))]),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: context.accentOf(AppModule.career),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         icon: const Icon(Icons.add),
         label: const Text('Topic'),
         onPressed: () => openEditor(context, EntityType.roadmapTopic, initial: {'roadmapId': id}),
@@ -525,7 +525,7 @@ class EmploymentScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Employment & salary')),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: context.accentOf(AppModule.career),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         icon: const Icon(Icons.add),
         label: const Text('Employment'),
         onPressed: () => openEditor(context, EntityType.employment),

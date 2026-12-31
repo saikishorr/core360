@@ -143,5 +143,6 @@ abstract final class Adherence {
 abstract final class CloseOutIds {
   static String log(String calendarEventId) => const Uuid().v5(Namespace.url.value, 'core360:routinelog:$calendarEventId');
 
-  static String day(DateTime date) => const Uuid().v5(Namespace.url.value, 'core360:closeout:${AppTime.isoDate(date)}');
+  /// Key for `LocalStore.scopedId`. Look an existing close-out up by its date: older versions used another id.
+  static String dayKey(DateTime date) => 'closeout:${AppTime.isoDate(date)}';
 }

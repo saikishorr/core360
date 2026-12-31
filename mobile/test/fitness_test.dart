@@ -42,6 +42,19 @@ void main() {
     expect(FitnessFeedback.adjustment('lose', -0.5), 0);
   });
 
+  test('a meal slot without foods is shown empty', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final store = LocalStore(db);
+    await FitnessSeed.run(store, 'empty-slot');
+    final date = DateTime(2026, 11, 30);
+    final day = DayPlate.of(await snapshotOf(store), date).slots.first.slot['mealPlanDayId'];
+    await store.save(EntityType.mealSlot, {'mealPlanDayId': day, 'name': 'Late snack', 'timeOfDay': '23:00:00', 'sortOrder': 99});
+    final slots = DayPlate.of(await snapshotOf(store), date).slots;
+    expect(slots.last.slot['name'], 'Late snack');
+    expect(slots.last.items, isEmpty);
+  });
+
   test('goal switching swaps stable plans and schedules and retains history', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);

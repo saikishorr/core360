@@ -50,7 +50,7 @@ class DocumentsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Documents')),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: context.accentOf(AppModule.career),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         icon: const Icon(Icons.upload_file),
         label: const Text('Add file'),
         onPressed: () async {

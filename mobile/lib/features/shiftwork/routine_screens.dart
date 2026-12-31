@@ -57,7 +57,7 @@ class RoutinesScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Shift routines')),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: context.accentOf(AppModule.life),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         icon: const Icon(Icons.add),
         label: const Text('Routine'),
         onPressed: () => openEditor(context, EntityType.routineTemplate),
@@ -127,7 +127,7 @@ class RoutineDetailScreen extends ConsumerWidget {
           ]),
           floatingActionButton: FloatingActionButton.extended(
             backgroundColor: context.accentOf(AppModule.life),
-            foregroundColor: Colors.white,
+            foregroundColor: context.onAccent,
             icon: const Icon(Icons.add),
             label: const Text('Item'),
             onPressed: () async {

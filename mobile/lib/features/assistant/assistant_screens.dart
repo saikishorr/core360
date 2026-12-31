@@ -130,7 +130,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
   Future<bool> _askModel(String question, DataSnapshot s, DateTime now, bool repeat) async {
     final settings = ref.read(aiSettingsProvider);
     final message = AiContext.message(question, AiContext.records(s, settings.areas, now));
-    final earlier = _chat == null ? const <Json>[] : (await ref.read(localStoreProvider).all(EntityType.assistantMessage, parentId: _chat)).toList()..sort((a, b) => a.str('sentAtUtc').compareTo(b.str('sentAtUtc')));
+    final earlier = <Json>[if (_chat != null) ...await ref.read(localStoreProvider).all(EntityType.assistantMessage, parentId: _chat)]..sort((a, b) => a.str('sentAtUtc').compareTo(b.str('sentAtUtc')));
     // Answers computed on the phone may contain areas the user did not allow, so only the model's own conversation is repeated.
     final turns = <AiTurn>[for (final m in earlier) if (m['external'] == true) (user: m['role'] == 'user', text: AiContext.message(m.str('text'), ''))];
     final sent = [...turns.skip(turns.length > _historyTurns ? turns.length - _historyTurns : 0), (user: true, text: message)];
@@ -180,7 +180,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
   Widget build(BuildContext context) {
     final settings = ref.watch(aiSettingsProvider);
     final hasModel = settings.provider != AiProviderKind.off;
-    final messages = _chat == null ? const <Json>[] : (ref.watch(childListProvider((EntityType.assistantMessage, _chat!))).value ?? const []).toList()
+    final messages = <Json>[if (_chat != null) ...?ref.watch(childListProvider((EntityType.assistantMessage, _chat!))).value]
       ..sort((a, b) => a.str('sentAtUtc').compareTo(b.str('sentAtUtc')));
     return Scaffold(
       appBar: AppBar(title: const Text('Assistant'), actions: [

@@ -68,14 +68,14 @@ void main() {
       AutomationRule.shiftConflict: ['Resolve overlap: Dentist and shift'],
       AutomationRule.salaryPlan: ['Plan the salary for March 2026'],
       AutomationRule.projectDeadline: ['Check what is left for Shop'],
-      AutomationRule.studyRevision: ['Revise: AWS', 'Revise: AWS'], // two sessions on one day share one id
+      AutomationRule.studyRevision: ['Revise: AWS', 'Revise: AWS'], // two sessions on one day share one key
       AutomationRule.renewal: ['Renew example.com'],
       AutomationRule.weeklyReview: ['Review the week'],
       AutomationRule.decisionReview: ['Review decision: Move team'],
       AutomationRule.clientFollowUp: ['Follow up with Acme'],
     });
     expect(Automation.plan(data, allOn, now).map((s) => s.type).toSet(), {EntityType.taskItem, EntityType.reminder});
-    expect(Automation.plan(data, allOn, now).map((s) => s.id).toSet().length, 8);
+    expect(Automation.plan(data, allOn, now).map((s) => s.key).toSet().length, 8);
   });
 
   group('runner', () {
@@ -91,7 +91,8 @@ void main() {
 
     test('runs once, logs why, and an undone step stays undone', () async {
       await store.db.setValue('shiftsync.mode', 'manual');
-      expect(await runner.run(data, allOn, now), greaterThan(0));
+      expect((await runner.pending(data, allOn, now)).length, 8);
+      expect(await runner.run(data, allOn, now), 8);
       expect((await store.all(EntityType.automationRun)).length, 8);
       expect((await store.all(EntityType.taskItem)).length, 7);
       expect((await store.all(EntityType.reminder)).length, 1);
@@ -100,7 +101,7 @@ void main() {
       final log = (await store.all(EntityType.automationRun)).firstWhere((r) => r['rule'] == 'renewal');
       expect(log['reason'], 'example.com expires on 25 Mar 2026.');
       expect(await runner.undo(log), UndoResult.undone);
-      expect(await store.get(EntityType.taskItem, log.id), isNull);
+      expect(await store.get(EntityType.taskItem, log.str('recordId')), isNull);
       expect(await runner.run(data, allOn, now), 0);
     });
 
@@ -108,12 +109,29 @@ void main() {
       final only = const AutomationSettings().set(AutomationRule.renewal, on: true);
       await runner.run(data, only, now);
       final log = (await store.all(EntityType.automationRun)).single;
-      final task = (await store.get(EntityType.taskItem, log.id))!;
+      final task = (await store.get(EntityType.taskItem, log.str('recordId')))!;
       await store.save(EntityType.taskItem, {...task, 'title': 'Renew at the new registrar'});
       expect(await runner.undo(log), UndoResult.changed);
-      expect(await store.get(EntityType.taskItem, log.id), isNotNull);
+      expect(await store.get(EntityType.taskItem, log.str('recordId')), isNotNull);
       expect(await runner.undo(log, force: true), UndoResult.undone);
-      expect(await store.get(EntityType.taskItem, log.id), isNull);
+      expect(await store.get(EntityType.taskItem, log.str('recordId')), isNull);
+    });
+
+    test('two devices of one account add the same record, two accounts never share an id', () async {
+      Future<String> idFor(String? owner) async {
+        final db = AppDatabase(NativeDatabase.memory());
+        if (owner != null) await db.setValue(LocalStore.ownerKey, owner);
+        final store = LocalStore(db);
+        await AutomationRunner(store).run(data, const AutomationSettings().set(AutomationRule.weeklyReview, on: true), now);
+        final id = (await store.all(EntityType.taskItem)).single.id;
+        expect(await store.scopedId('x'), await store.scopedId('x'));
+        await db.close();
+        return id;
+      }
+
+      expect(await idFor('user-1'), await idFor('user-1'));
+      expect(await idFor('user-1'), isNot(await idFor('user-2')));
+      expect(await idFor(null), isNot(await idFor(null)));
     });
 
     test('the log never leaves the device', () async {

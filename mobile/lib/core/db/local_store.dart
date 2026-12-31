@@ -182,6 +182,19 @@ class LocalStore {
     return results;
   }
 
+  /// Settings key holding the account the records on this device belong to; missing without an account.
+  static const ownerKey = 'session.dataOwner';
+  static const _scopeKey = 'ids.scope';
+
+  /// An id that every device of the same account derives from [key], and no other account does. Without an account it is
+  /// unique to this installation. The server refuses an id that another account already uses, so a [key] made only of a
+  /// date, a month or a name must never be turned into an id directly.
+  Future<String> scopedId(String key) async {
+    var scope = await db.getValue(ownerKey) ?? await db.getValue(_scopeKey);
+    if (scope == null) await db.setValue(_scopeKey, scope = newId());
+    return _uuid.v5(Namespace.url.value, 'core360:$scope:$key');
+  }
+
   // ---------------------------------------------------------------- writes
 
   /// Creates or updates a record locally and queues it for sync. Returns the stored record.

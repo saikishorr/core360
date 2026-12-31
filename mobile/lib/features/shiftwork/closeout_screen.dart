@@ -83,10 +83,10 @@ abstract final class CloseOut {
         'plannedStartUtc': AppTime.isoUtc(s),
       });
     }
-    final existing = await store.get(EntityType.dayCloseOut, CloseOutIds.day(date));
+    final existing = (await store.all(EntityType.dayCloseOut)).where((c) => c.date('date') == AppTime.dateOnly(date)).firstOrNull;
     await store.save(EntityType.dayCloseOut, {
       ...?existing,
-      'id': CloseOutIds.day(date),
+      'id': existing?.id ?? await store.scopedId(CloseOutIds.dayKey(date)),
       'date': AppTime.isoDate(date),
       'workShiftId': shiftId,
       'completedAtUtc': AppTime.isoUtc(AppTime.nowUtc()),
@@ -171,14 +171,14 @@ class _CloseOutScreenState extends ConsumerState<CloseOutScreen> {
           bool isWorkout(Json e) => e['routineKind'] == 'workout' && e['linkedEntityType'] != null;
           final workoutBlocks = all.where(isWorkout).toList();
           final blocks = all.where((e) => !isWorkout(e)).toList();
-          final existingDay = s.byId(EntityType.dayCloseOut, CloseOutIds.day(date));
+          final existingDay = s[EntityType.dayCloseOut].where((c) => c.date('date') == AppTime.dateOnly(date)).firstOrNull;
           final workout = _workout ?? existingDay?.strOrNull('workoutStatus') ?? CloseOut.workoutFromSessions(s, iso);
           final ate = _ate ?? existingDay?.strOrNull('ateToPlan');
           final hasPlan = s[EntityType.mealPlan].any((p) => p['isActive'] != false);
           final byId = {for (final b in all) b.id: b};
           final logs = {for (final l in s[EntityType.routineLog]) l['calendarEventId']: l};
           final shift = s[EntityType.workShift].where((x) => x['shiftDate'] == iso && RoutinePlanner.isActiveShift(x)).firstOrNull;
-          final done = s.byId(EntityType.dayCloseOut, CloseOutIds.day(date)) != null;
+          final done = existingDay != null;
           final cats = CloseOut.recentCategories(s, nowUtc);
           final categories = s.index(EntityType.financialCategory);
 

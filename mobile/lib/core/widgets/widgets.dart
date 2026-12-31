@@ -120,7 +120,8 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
+        // Scrolls when the text does not fit, on small phones or with large text.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(Spacing.xxl),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
@@ -244,13 +245,7 @@ class AmountText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = !colored
-        ? null
-        : minor > 0
-            ? AppColors.success
-            : minor < 0
-                ? AppColors.danger
-                : null;
+    final color = !colored || minor == 0 ? null : context.readable(minor > 0 ? AppColors.success : AppColors.danger);
     return Text(MoneyFmt.format(minor, signed: signed, compact: compact), style: (style ?? const TextStyle()).copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]));
   }
 }
@@ -287,10 +282,12 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? context.mutedText;
+    final base = color ?? context.mutedText;
+    final tint = Color.alphaBlend(base.withValues(alpha: 0.12), Theme.of(context).colorScheme.surface);
+    final c = context.readable(base, on: tint);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.sm)),
+      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(Radii.sm)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 12, color: c), const SizedBox(width: 4)],
         Text(text, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c, fontWeight: FontWeight.w600)),

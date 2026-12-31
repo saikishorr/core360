@@ -36,6 +36,7 @@ class EntityListScreen extends ConsumerStatefulWidget {
     this.header,
     this.initialValues,
     this.actions = const [],
+    this.onAdd,
   });
 
   final EntityType type;
@@ -50,6 +51,11 @@ class EntityListScreen extends ConsumerStatefulWidget {
   final Widget Function(BuildContext context, List<Json> all)? header;
   final Json? initialValues;
   final List<Widget> actions;
+
+  /// Opens another screen than the generic editor for a new record.
+  final void Function(BuildContext context)? onAdd;
+
+  void _add(BuildContext context) => onAdd == null ? openEditor(context, type, initial: initialValues) : onAdd!(context);
 
   @override
   ConsumerState<EntityListScreen> createState() => _EntityListScreenState();
@@ -85,8 +91,8 @@ class _EntityListScreenState extends ConsumerState<EntityListScreen> {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add ${widget.type.label.toLowerCase()}',
         backgroundColor: accent,
-        foregroundColor: Colors.white,
-        onPressed: () => openEditor(context, widget.type, initial: widget.initialValues),
+        foregroundColor: context.onAccent,
+        onPressed: () => widget._add(context),
         child: const Icon(Icons.add),
       ),
       body: AsyncBody(
@@ -115,14 +121,14 @@ class _EntityListScreenState extends ConsumerState<EntityListScreen> {
           ];
 
           if (items.isEmpty) {
-            children.add(SizedBox(
-              height: 360,
+            children.add(ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 360),
               child: EmptyState(
                 icon: widget.emptyIcon,
                 title: _query.isNotEmpty ? 'No matches' : widget.emptyTitle ?? 'No ${widget.type.label.toLowerCase()}s yet',
                 message: _query.isNotEmpty ? 'Try a different search.' : widget.emptyMessage,
                 actionLabel: _query.isEmpty ? 'Add ${widget.type.label.toLowerCase()}' : null,
-                onAction: () => openEditor(context, widget.type, initial: widget.initialValues),
+                onAction: () => widget._add(context),
               ),
             ));
           } else {

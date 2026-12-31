@@ -229,9 +229,9 @@ abstract final class FinanceView {
     return result..sort((a, b) => b.transaction.str('occurredAtUtc').compareTo(a.transaction.str('occurredAtUtc')));
   }
 
-  /// What the active savings goals with a future target date need per month.
-  static int goalsPerMonth(DataSnapshot s, DateTime today) {
-    var sum = 0;
+  /// What each active savings goal with a future target date needs per month.
+  static List<({String name, int minor})> goalNeeds(DataSnapshot s, DateTime today) {
+    final out = <({String name, int minor})>[];
     for (final g in s[EntityType.savingsGoal].where((g) => g['status'] == 'active')) {
       final target = g.date('targetDate');
       if (target == null || !target.isAfter(today)) continue;
@@ -239,20 +239,197 @@ abstract final class FinanceView {
       final left = g.integer('targetAmountMinor') - saved;
       if (left <= 0) continue;
       final months = math.max<int>(1, (target.year - today.year) * 12 + target.month - today.month);
-      sum += (left + months - 1) ~/ months;
+      out.add((name: g.str('name'), minor: (left + months - 1) ~/ months));
     }
-    return sum;
+    return out;
   }
 
-  /// Bills, renewals, EMIs and SIPs of the pay cycle that starts with [salaryDay] (savings goals are planned separately).
-  static int commitments(DataSnapshot s, int paydayDay, DateTime salaryDay) => SafeToSpend.compute(
-        paydayDay,
-        salaryDay,
-        transactions: const [],
-        recurring: s[EntityType.recurringTransaction].where((r) => r['transactionType'] != 'income'),
-        subscriptions: s[EntityType.subscription],
-        loanPayments: s[EntityType.loanPayment],
-        investments: s[EntityType.investment],
-        sipPlans: s[EntityType.sipPlan],
-      ).committedMinor;
+  /// Balance of the accounts in the net worth at the start of [day], from their opening balances and transactions.
+  static int accountsAt(DataSnapshot s, DateTime day) {
+    final before = AppTime.startOfDayUtc(day);
+    final txs = [for (final t in s[EntityType.transaction]) if (t.utc('occurredAtUtc')?.isBefore(before) ?? false) t];
+    return s[EntityType.financialAccount].where((a) => a['includeInNetWorth'] != false).fold(0, (sum, a) => sum + FinanceCalc.balance(a, txs));
+  }
+}
+
+/// [months] until the loan is repaid and the interest still to be paid.
+typedef Payoff = ({int months, int interestMinor});
+
+abstract final class LoanPayoff {
+  /// Projection on the reducing balance with a fixed monthly payment. Null when the payment does not cover the interest,
+  /// so the loan would never be repaid.
+  static Payoff? of({required int outstandingMinor, required int annualRateBps, required int paymentMinor}) {
+    var balance = outstandingMinor;
+    var interest = 0;
+    for (var month = 0; month <= 1200; month++) {
+      if (balance <= 0) return (months: month, interestMinor: interest);
+      final due = (balance * annualRateBps / 120000).round();
+      if (paymentMinor <= due) return null;
+      interest += due;
+      balance += due - paymentMinor;
+    }
+    return null;
+  }
+}
+
+/// The pay cycle a salary plan is for, and the salary that opened it.
+final class SalaryCycle {
+  const SalaryCycle._(this.payday, this.start, this.next, this.salary);
+
+  /// Day of the month from the planning profile, else the day of the latest salary.
+  final int payday;
+  final DateTime start;
+  final DateTime next;
+
+  /// The recorded salary of this cycle; null when none is recorded yet.
+  final Json? salary;
+
+  /// There is one plan per month, named after the month the cycle starts in.
+  DateTime get month => DateTime(start.year, start.month);
+
+  static DateTime _dayOf(Json t) => AppTime.dateOnly(AppTime.local(t.utc('occurredAtUtc')!));
+
+  /// Salaries often arrive some days before the payday (weekend, holiday). One paid in the week before a payday belongs to
+  /// the cycle that this payday starts, so the plan for it is offered at once.
+  static SalaryCycle of(DataSnapshot s, DateTime today) {
+    final categories = {for (final c in s[EntityType.financialCategory]) if (c['kind'] != 'expense' && c.str('name').toLowerCase().contains('salary')) c.id};
+    final oldest = DateTime(today.year, today.month, today.day - 45);
+    final paid = [
+      for (final t in s[EntityType.transaction])
+        if (t['transactionType'] == 'income' && t['status'] != 'expected' && categories.contains(t['categoryId']) && t.utc('occurredAtUtc') != null)
+          if (_dayOf(t) case final d when !d.isAfter(today) && d.isAfter(oldest)) t,
+    ]..sort((a, b) => b.str('occurredAtUtc').compareTo(a.str('occurredAtUtc')));
+    final payday = s[EntityType.planningProfile].firstOrNull?.intOrNull('paydayDayOfMonth') ?? (paid.isEmpty ? 1 : _dayOf(paid.first).day);
+    DateTime weekBefore(DateTime d) => DateTime(d.year, d.month, d.day - 7);
+    var (start, next) = SafeToSpend.cycle(payday, today);
+    if (paid.any((t) => !_dayOf(t).isBefore(weekBefore(next)))) (start, next) = SafeToSpend.cycle(payday, next);
+    final mine = paid.where((t) => !_dayOf(t).isBefore(weekBefore(start))).toList()..sort((a, b) => b.integer('amountMinor').compareTo(a.integer('amountMinor')));
+    return SalaryCycle._(payday, start, next, mine.firstOrNull);
+  }
+}
+
+/// Everything a salary plan is based on, read from the records. Amounts are for one pay cycle.
+final class SalaryPlanBasis {
+  SalaryPlanBasis._({
+    required this.month,
+    required this.cycleStart,
+    required this.nextPayday,
+    required this.transaction,
+    required this.salary,
+    required this.bills,
+    required this.emis,
+    required this.sips,
+    required this.goals,
+    required this.everyday,
+    required this.historyMonths,
+    required this.emergencyTarget,
+    required this.emergencyGap,
+    required this.emergencyMonths,
+  });
+
+  final DateTime month;
+  final DateTime cycleStart;
+  final DateTime nextPayday;
+
+  /// The recorded salary this plan starts from; null when none is recorded this month.
+  final Json? transaction;
+  final int salary;
+  final List<CashItem> bills;
+  final List<CashItem> emis;
+  final List<CashItem> sips;
+  final List<({String name, int minor})> goals;
+
+  /// Usual monthly spending without the bills and EMIs above, from the last [historyMonths] complete months.
+  final int everyday;
+  final int historyMonths;
+
+  /// Months of expenses the user wants to keep as an emergency fund.
+  final int emergencyTarget;
+  final int emergencyGap;
+  final double? emergencyMonths;
+
+  static int sum(List<CashItem> items) => items.fold(0, (a, i) => a + i.amountMinor);
+
+  int get committed => sum(bills) + sum(emis);
+
+  static SalaryPlanBasis of(DataSnapshot s, DateTime today) {
+    // From the start of the cycle, so bills due since then are part of the plan even when it is made some days later.
+    final cycle = SalaryCycle.of(s, today);
+    final (cycleStart, next, salary) = (cycle.start, cycle.next, cycle.salary);
+    final result = SafeToSpend.compute(
+      cycle.payday,
+      cycleStart,
+      transactions: const [],
+      recurring: s[EntityType.recurringTransaction].where((r) => r['transactionType'] == 'expense'),
+      subscriptions: s[EntityType.subscription],
+      investments: s[EntityType.investment],
+      sipPlans: s[EntityType.sipPlan],
+    );
+    bool inCycle(DateTime? d) => d != null && !d.isBefore(cycleStart) && d.isBefore(next);
+    final emis = <CashItem>[];
+    for (final l in s[EntityType.loan].where((l) => l['status'] == 'active' && l['direction'] == 'borrowed')) {
+      // Instalments of this cycle, paid or not, plus older ones that are still open.
+      final mine = s[EntityType.loanPayment].where((p) {
+        final due = p.date('dueDate');
+        return p['loanId'] == l.id && (inCycle(due) && p['status'] != 'skipped' || p['status'] == 'due' && (due?.isBefore(next) ?? false));
+      }).toList();
+      for (final p in mine) {
+        emis.add(CashItem('emi', l.str('name'), p.date('dueDate')!, p.integer('amountMinor'), p));
+      }
+      // Loans whose instalments are not scheduled one by one.
+      if (mine.isEmpty && l.integer('emiAmountMinor') > 0) {
+        if (_emiDay(l, cycleStart, next) case final day?) emis.add(CashItem('emi', l.str('name'), day, l.integer('emiAmountMinor'), l));
+      }
+    }
+    emis.sort((a, b) => a.date.compareTo(b.date));
+    // Bills that were already paid since the salary came in moved on to their next date, so they are read from the payments.
+    final names = {
+      for (final r in s[EntityType.recurringTransaction]) r.id: r.str('name'),
+      for (final x in s[EntityType.subscription]) x.id: x.str('name'),
+    };
+    final bills = [
+      for (final t in s[EntityType.transaction])
+        if (t['transactionType'] == 'expense' && t['status'] != 'expected')
+          if (names[t['recurringTransactionId']] ?? names[t['subscriptionId']] case final String name)
+            if (t.utc('occurredAtUtc') case final at? when inCycle(AppTime.dateOnly(AppTime.local(at))) && !at.isAfter(AppTime.startOfDayUtc(DateTime(today.year, today.month, today.day + 1))))
+              CashItem('bill', name, AppTime.dateOnly(AppTime.local(at)), t.integer('amountMinor'), t),
+      for (final i in result.upcoming)
+        if (const {'bill', 'subscription', 'recharge'}.contains(i.kind)) i,
+    ]..sort((a, b) => a.date.compareTo(b.date));
+    final h = FinanceView.health(s, today);
+    final target = s[EntityType.investmentProfile].firstOrNull?.intOrNull('emergencyFundMonths') ?? 6;
+    return SalaryPlanBasis._(
+      month: cycle.month,
+      cycleStart: cycleStart,
+      nextPayday: next,
+      transaction: salary,
+      salary: salary?.integer('amountMinor') ?? 0,
+      bills: bills,
+      emis: emis,
+      sips: result.upcoming.where((i) => i.kind == 'sip').toList(),
+      goals: FinanceView.goalNeeds(s, today),
+      everyday: math.max<int>(0, h.expense - sum(bills) - sum(emis)),
+      historyMonths: h.months,
+      emergencyTarget: target,
+      emergencyGap: FinancialHealth.emergencyGap(h.liquid, h.expense, target),
+      emergencyMonths: h.emergencyMonths,
+    );
+  }
+
+  static DateTime? _emiDay(Json loan, DateTime start, DateTime next) {
+    final day = loan.intOrNull('emiDayOfMonth') ?? 1;
+    for (final m in [DateTime(start.year, start.month), DateTime(start.year, start.month + 1)]) {
+      final last = DateTime(m.year, m.month + 1, 0).day;
+      final d = DateTime(m.year, m.month, day > last ? last : day);
+      if (!d.isBefore(start) && d.isBefore(next)) return d;
+    }
+    return null;
+  }
+
+  /// The proposed split of [salary] in the order bills, EMIs, SIPs, everyday, emergency fund, goals.
+  ({int commitments, int essentials, int emergency, int goals, int investments, int flexible, int shortfall}) suggest(int salary) {
+    final r = suggestSalaryPlan(salary: salary, commitments: committed + sum(sips), essentials: everyday, emergencyGap: emergencyGap, goals: goals.fold(0, (a, g) => a + g.minor));
+    final fixed = math.min<int>(r.commitments, committed);
+    return (commitments: fixed, essentials: r.essentials, emergency: r.emergency, goals: r.goals, investments: r.commitments - fixed, flexible: r.flexible, shortfall: r.shortfall);
+  }
 }

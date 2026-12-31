@@ -456,7 +456,7 @@ final class DayPlate {
     final slots = [
       for (final slot in slotRows)
         PlateSlot(slot, [
-          for (final i in (itemsBySlot[slot.id] ?? const <Json>[])..sort((a, b) => a.dbl('sortOrder').compareTo(b.dbl('sortOrder'))))
+          for (final i in [...?itemsBySlot[slot.id]]..sort((a, b) => a.dbl('sortOrder').compareTo(b.dbl('sortOrder'))))
             if (foods[i['foodItemId']] case final f?)
               PlateItem(i, f, f.flag('isScalable') ? DietMath.scaleServings(i.dbl('servings', 1), factor) : i.dbl('servings', 1), f.flag('isScalable') && factor != 1),
         ], blocks[slot.id]),

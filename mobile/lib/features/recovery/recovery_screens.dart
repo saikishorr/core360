@@ -141,7 +141,7 @@ class RecoveryScreen extends ConsumerWidget {
             SizedBox(
               height: 56,
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.danger, foregroundColor: Colors.white),
                 onPressed: () => context.push('/recovery/sos'),
                 icon: const Icon(Icons.sos_outlined),
                 label: const Text("I'm having an urge"),
@@ -486,7 +486,7 @@ class _UrgeSosScreenState extends ConsumerState<UrgeSosScreen> {
         ]),
         const SizedBox(height: Spacing.xl),
         FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.success, minimumSize: const Size.fromHeight(52)),
+          style: FilledButton.styleFrom(backgroundColor: context.accentOf(AppModule.finance), foregroundColor: context.onAccent, minimumSize: const Size.fromHeight(52)),
           onPressed: _saving ? null : () => _finish(slipped: false),
           icon: const Icon(Icons.emoji_events_outlined),
           label: const Text('I got through it'),

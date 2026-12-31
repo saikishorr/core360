@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/analytics/analytics_screens.dart';
 import '../../features/assistant/assistant_screens.dart';
 import '../../features/auth/auth_screens.dart';
 import '../../features/automation/automation_screens.dart';
@@ -25,6 +26,7 @@ import '../../features/shell/app_shell.dart';
 import '../../features/shiftwork/closeout_screen.dart';
 import '../../features/shiftwork/routine_screens.dart';
 import '../../features/finance/safe_to_spend_screens.dart';
+import '../../features/finance/wealth_screens.dart';
 import '../../features/planning/capacity_screens.dart';
 import '../../features/revision/revision_screens.dart';
 import '../../features/shiftwork/forecast_screens.dart';
@@ -102,10 +104,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...safeToSpendRoutes,
       ...closeOutRoutes,
       ...financeRoutes,
+      ...wealthRoutes,
       ...investRoutes,
       ...careerRoutes,
       ...devDeskRoutes,
       ...recoveryRoutes,
+      ...personalAnalyticsRoutes,
       GoRoute(path: '/search', builder: (_, _) => const SearchScreen()),
       GoRoute(path: '/insights', builder: (_, _) => const InsightsScreen()),
       GoRoute(path: '/reports', builder: (_, _) => const ReportsScreen()),

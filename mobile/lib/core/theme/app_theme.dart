@@ -11,11 +11,11 @@ abstract final class AppTheme {
   static ThemeData _build(Brightness b) {
     final dark = b == Brightness.dark;
     final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.navy,
+      seedColor: AppColors.bronze,
       brightness: b,
-      primary: dark ? const Color(0xFF93C5FD) : AppColors.navy,
-      onPrimary: dark ? AppColors.navy : Colors.white,
-      secondary: dark ? AppColors.lifeBlueDark : AppColors.lifeBlue,
+      primary: dark ? AppColors.gold : AppColors.bronze,
+      onPrimary: dark ? AppColors.ink : Colors.white,
+      secondary: dark ? AppColors.mutedDark : AppColors.mutedLight,
       error: AppColors.danger,
       surface: dark ? AppColors.surfaceDark : AppColors.surfaceLight,
       onSurface: dark ? AppColors.textDark : AppColors.textLight,
@@ -85,6 +85,13 @@ abstract final class AppTheme {
         indicatorColor: scheme.primary.withValues(alpha: 0.12),
         labelTextStyle: WidgetStatePropertyAll(text.labelSmall?.copyWith(fontWeight: FontWeight.w600)),
       ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: scheme.surface,
+        indicatorColor: scheme.primary.withValues(alpha: 0.12),
+        unselectedLabelTextStyle: text.labelMedium?.copyWith(color: muted),
+        selectedLabelTextStyle: text.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary, elevation: 2, focusElevation: 3, hoverElevation: 3),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surface,
         showDragHandle: true,

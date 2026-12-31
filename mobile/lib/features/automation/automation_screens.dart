@@ -112,7 +112,7 @@ class AutomationScreen extends ConsumerWidget {
               child: RecordTile(
                 title: r.str('title'),
                 subtitle: '${DateFmt.dateTime(AppTime.local(r.utc('ranAtUtc')!))} · ${r.str('reason')}',
-                onTap: r['undoneAtUtc'] != null ? null : () => openEditor(context, EntityType.fromName(r.str('entityType'))!, id: r.id),
+                onTap: r['undoneAtUtc'] != null ? null : () => openEditor(context, EntityType.fromName(r.str('entityType'))!, id: r.str('recordId')),
                 trailing: r['undoneAtUtc'] != null ? const Pill('Undone') : TextButton(onPressed: () => _undo(context, ref, r), child: const Text('Undo')),
               ),
             ),

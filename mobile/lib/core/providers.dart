@@ -78,7 +78,7 @@ class SessionNotifier extends Notifier<Session> {
   static const _userKey = 'session.user';
 
   /// Account the records on this device came from. Outlives an expired session, so they never reach another account.
-  static const _ownerKey = 'session.dataOwner';
+  static const _ownerKey = LocalStore.ownerKey;
 
   @override
   Session build() {

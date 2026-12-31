@@ -117,7 +117,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add task',
         backgroundColor: context.accentOf(AppModule.life),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () => openEditor(context, EntityType.taskItem),
         child: const Icon(Icons.add),
       ),
@@ -488,7 +488,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
     final blocks = <_Block>[];
     for (final sh in s?[EntityType.workShift] ?? <Json>[]) {
       if (sh['status'] == 'cancelled' || !overlaps(sh.utc('startUtc'), sh.utc('endUtc'))) continue;
-      blocks.add(_Block(sh.utc('startUtc')!, sh.utc('endUtc')!, 'Work shift${sh['status'] == 'leave' ? ' (leave)' : ''}', Icons.badge_outlined, AppColors.navyLight, () => openEditor(context, EntityType.workShift, id: sh.id)));
+      blocks.add(_Block(sh.utc('startUtc')!, sh.utc('endUtc')!, 'Work shift${sh['status'] == 'leave' ? ' (leave)' : ''}', Icons.badge_outlined, AppColors.bronze, () => openEditor(context, EntityType.workShift, id: sh.id)));
     }
     for (final e in s?[EntityType.calendarEvent] ?? <Json>[]) {
       if (!overlaps(e.utc('startUtc'), e.utc('endUtc'))) continue;
@@ -522,7 +522,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       ]),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: context.accentOf(AppModule.life),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () {
           final now = AppTime.now();
           final startLocal = DateTime(_day.year, _day.month, _day.day, AppTime.sameDay(_day, now) ? now.hour + 1 : 9);
@@ -611,7 +611,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     bool onDay(DateTime? utc) => utc != null && AppTime.sameDay(AppTime.local(utc), day);
     final key = AppTime.isoDate(day);
     for (final sh in s[EntityType.workShift].where((x) => x['shiftDate'] == key && x['status'] != 'cancelled')) {
-      items.add(('Shift ${DateFmt.time(AppTime.local(sh.utc('startUtc')!))}–${DateFmt.time(AppTime.local(sh.utc('endUtc')!))}', Icons.badge_outlined, AppColors.navyLight, () => openEditor(context, EntityType.workShift, id: sh.id)));
+      items.add(('Shift ${DateFmt.time(AppTime.local(sh.utc('startUtc')!))}–${DateFmt.time(AppTime.local(sh.utc('endUtc')!))}', Icons.badge_outlined, AppColors.bronze, () => openEditor(context, EntityType.workShift, id: sh.id)));
     }
     for (final e in s[EntityType.calendarEvent].where((x) => onDay(x.utc('startUtc')))) {
       items.add(('${DateFmt.time(AppTime.local(e.utc('startUtc')!))} ${e.str('title')}', Icons.event_outlined, context.accentOf(AppModule.life), () => openEditor(context, EntityType.calendarEvent, id: e.id)));
@@ -659,7 +659,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add event',
         backgroundColor: context.accentOf(AppModule.life),
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         onPressed: () {
           final st = AppTime.toUtc(DateTime(_selected.year, _selected.month, _selected.day, 10));
           openEditor(context, EntityType.calendarEvent, initial: {'startUtc': AppTime.isoUtc(st), 'endUtc': AppTime.isoUtc(st.add(const Duration(hours: 1))), 'eventType': 'personal', 'reminderMinutesBefore': 15});
@@ -750,7 +750,7 @@ class ShiftsScreen extends ConsumerWidget {
         ),
         floatingActionButton: FloatingActionButton.extended(
           backgroundColor: context.accentOf(AppModule.life),
-          foregroundColor: Colors.white,
+          foregroundColor: context.onAccent,
           icon: const Icon(Icons.add),
           label: const Text('Shift'),
           onPressed: () => openEditor(context, EntityType.workShift),
@@ -774,7 +774,7 @@ class ShiftsScreen extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: RecordTile(
-                  accent: x['shiftType'] == 'night' ? AppColors.navyLight : context.accentOf(AppModule.life),
+                  accent: x['shiftType'] == 'night' ? AppColors.bronze : context.accentOf(AppModule.life),
                   leading: Icon(x['shiftType'] == 'night' ? Icons.nightlight_round : Icons.wb_sunny_outlined),
                   title: DateFmt.day(x.date('shiftDate')!),
                   subtitle: '${DateFmt.time(AppTime.local(x.utc('startUtc')!))} – ${DateFmt.time(AppTime.local(x.utc('endUtc')!))}'
@@ -908,7 +908,7 @@ class HabitsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Habits')),
-      floatingActionButton: FloatingActionButton(tooltip: 'Add habit', backgroundColor: c, foregroundColor: Colors.white, onPressed: () => openEditor(context, EntityType.habit), child: const Icon(Icons.add)),
+      floatingActionButton: FloatingActionButton(tooltip: 'Add habit', backgroundColor: c, foregroundColor: context.onAccent, onPressed: () => openEditor(context, EntityType.habit), child: const Icon(Icons.add)),
       body: habits.isEmpty
           ? EmptyState(icon: Icons.repeat_rounded, title: 'No habits yet', message: 'Small daily actions compound. Start with one.', actionLabel: 'Add habit', onAction: () => openEditor(context, EntityType.habit))
           : ListView(padding: Spacing.page, children: [
