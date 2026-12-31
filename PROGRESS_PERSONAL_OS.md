@@ -1,6 +1,6 @@
 # Personal OS upgrade (0.16.0)
 
-Next step: none, all stages are finished. The branch is local; pushing, merging and releasing are up to the owner.
+Next step: none, all stages are finished. Released as v0.16.0 on GitHub.
 
 ## Summary (2026-12-31)
 
