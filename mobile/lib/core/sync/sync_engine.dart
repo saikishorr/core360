@@ -59,7 +59,7 @@ class SyncEngine {
 
   /// Id fields the server does not enforce as foreign keys. They must not affect the push order: a payment names its
   /// transaction by foreign key while that transaction names the payment as its source.
-  static const looseLinks = {'calendarEventId', 'healthRecordId', 'linkedEntityId', 'routineItemId', 'routineShiftId', 'sourceId', 'workShiftId'};
+  static const looseLinks = {'calendarEventId', 'fromId', 'healthRecordId', 'linkedEntityId', 'routineItemId', 'routineShiftId', 'sourceId', 'toId', 'workShiftId'};
 
   SyncStatus _status = const SyncStatus();
   Future<void>? _running;

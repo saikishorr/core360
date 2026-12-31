@@ -99,6 +99,15 @@ public static class EntityRegistry
         // Notes and the knowledge base (after projects: knowledge notes can document a project)
         new("notes", typeof(Note), "life", ["Title", "Content", "Tags", "Category"]),
 
+        // Personal records (after goals, projects and skills)
+        new("decisions", typeof(DecisionEntry), "life", ["Title", "Context", "Choice", "Reasoning", "ActualOutcome", "Tags"]),
+        new("life-events", typeof(LifeEvent), "life", ["Title", "Description", "Tags"]),
+        new("period-reviews", typeof(PeriodReview), "life", ["WentWell", "DidNotWork", "Improved", "Unfinished", "NextChanges"]),
+        new("library-items", typeof(LibraryItem), "life", ["Title", "Author", "Notes", "Tags"]),
+        new("record-links", typeof(RecordLink), "life", ["Label"]),
+        new("learning-topics", typeof(LearningTopic), "career", ["Title", "Concept", "HowItWorks", "Architecture", "Examples", "OwnExplanation", "Notes"]),
+        new("learning-entries", typeof(LearningEntry), "career", ["Topic", "Details", "WhyItMatters", "PracticalUse", "Examples", "RelatedConcepts"]),
+
         // DevDesk (after tasks: an issue can link the planner task that works on it)
         new("dev-issues", typeof(DevIssue), "dev", ["Title", "Description", "ErrorLog", "RootCause", "Resolution", "Tags", "AffectedVersion", "FixedVersion"]),
         new("deployments", typeof(Deployment), "dev", ["VersionName", "Branch", "CommitRef", "ReleaseNotes", "Notes"]),
@@ -112,6 +121,9 @@ public static class EntityRegistry
         new("saved-queries", typeof(SavedQuery), "dev", ["Title", "Sql", "Description", "Tags"]),
         new("db-change-records", typeof(DbChangeRecord), "dev", ["Name", "Location", "Notes"]),
         new("infra-assets", typeof(InfraAsset), "dev", ["Name", "Provider", "Plan", "Region", "IpAddress", "Endpoint", "Notes"]),
+        new("architecture-diagrams", typeof(ArchitectureDiagram), "dev", ["Title", "DiagramText", "Notes"]),
+        new("service-incidents", typeof(ServiceIncident), "dev", ["Title", "Impact", "RootCause", "Resolution", "Prevention"]),
+        new("client-interactions", typeof(ClientInteraction), "dev", ["Summary", "Agreed"]),
         new("dns-records", typeof(DnsRecord), "dev", ["Name", "Value", "Notes"]),
         new("backup-schedules", typeof(BackupSchedule), "dev", ["Name", "Location", "Notes"]),
         new("monitors", typeof(MonitoredEndpoint), "dev", ["Name", "TargetUrl", "Notes"]),
@@ -138,6 +150,10 @@ public static class EntityRegistry
         new("loan-payments", typeof(LoanPayment), "finance", ["Notes"]),
         new("subscriptions", typeof(Subscription), "finance", ["Name", "Notes"]),
         new("transaction-drafts", typeof(TransactionDraft), "finance", ["Merchant"]),
+
+        // Assets and salary plans (after loans and transactions)
+        new("asset-items", typeof(AssetItem), "finance", ["Name", "Notes"]),
+        new("salary-allocations", typeof(SalaryAllocation), "finance", ["Notes"]),
 
         // Invest360 (after accounts and savings goals: investment accounts, SIPs and transactions reference them)
         new("investment-profiles", typeof(InvestmentProfile), "finance", ["PreferredSectors", "Notes"]),

@@ -142,7 +142,22 @@ public sealed class FinanceController(FinanceService finance) : ApiControllerBas
     /// <summary>Safe-to-spend today, days until payday and the commitments still due this pay cycle (needs a payday in the planning profile).</summary>
     [HttpGet("safe-to-spend")]
     public async Task<ActionResult<ApiResponse<SafeToSpendDto>>> SafeToSpend(CancellationToken ct) => Ok(await finance.GetSafeToSpendAsync(ct));
+
+    /// <summary>Emergency-fund months, savings rate and EMI share from the last three complete months.</summary>
+    [HttpGet("health")]
+    public async Task<ActionResult<ApiResponse<FinancialHealthDto>>> Health(CancellationToken ct) => Ok(await finance.GetHealthAsync(ct));
+
+    /// <summary>Expenses of the last 30 days far above the usual amount of their category.</summary>
+    [HttpGet("anomalies")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<SpendingAnomalyDto>>>> Anomalies(CancellationToken ct) => Ok(await finance.GetAnomaliesAsync(ct));
+
+    /// <summary>Estimated income tax on a salary under both regimes (tax year 2026-27, resident below 60, no surcharge). Nothing is stored.</summary>
+    [HttpPost("tax-estimate")]
+    public ActionResult<ApiResponse<TaxComparisonDto>> TaxEstimate([FromBody] TaxEstimateRequest r) =>
+        Ok(FinanceService.EstimateTax(r.GrossSalaryMinor, new TaxDeductions(r.Section80CMinor, r.Section80DMinor, r.HomeLoanInterestMinor, r.HraExemptMinor, r.OtherMinor)));
 }
+
+public sealed record TaxEstimateRequest(long GrossSalaryMinor, long Section80CMinor = 0, long Section80DMinor = 0, long HomeLoanInterestMinor = 0, long HraExemptMinor = 0, long OtherMinor = 0);
 
 [Route("api/v1/search")]
 [Authorize]

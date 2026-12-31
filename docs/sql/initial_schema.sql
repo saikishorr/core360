@@ -6105,5 +6105,607 @@ BEGIN
     VALUES ('20261213193604_ShiftSyncCab', '9.0.10');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE architecture_diagrams (
+        "Id" uuid NOT NULL,
+        "Title" character varying(500) NOT NULL,
+        "Kind" character varying(40) NOT NULL,
+        "DiagramText" character varying(50000) NOT NULL,
+        "Notes" character varying(20000),
+        "ProjectId" uuid,
+        "InfraAssetId" uuid,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_architecture_diagrams" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_architecture_diagrams_infra_assets_InfraAssetId" FOREIGN KEY ("InfraAssetId") REFERENCES infra_assets ("Id"),
+        CONSTRAINT "FK_architecture_diagrams_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_architecture_diagrams_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE asset_items (
+        "Id" uuid NOT NULL,
+        "Name" character varying(500) NOT NULL,
+        "Kind" character varying(40) NOT NULL,
+        "ValueMinor" bigint NOT NULL,
+        "Currency" character varying(3) NOT NULL,
+        "ValuedOn" date NOT NULL,
+        "PurchaseCostMinor" bigint,
+        "PurchasedOn" date,
+        "LoanId" uuid,
+        "IncludeInNetWorth" boolean NOT NULL,
+        "IsClosed" boolean NOT NULL,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_asset_items" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_asset_items_loans_LoanId" FOREIGN KEY ("LoanId") REFERENCES loans ("Id"),
+        CONSTRAINT "FK_asset_items_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE client_interactions (
+        "Id" uuid NOT NULL,
+        "ClientId" uuid NOT NULL,
+        "ProjectId" uuid,
+        "Channel" character varying(40) NOT NULL,
+        "OccurredAtUtc" timestamp with time zone NOT NULL,
+        "Summary" character varying(20000) NOT NULL,
+        "Agreed" character varying(20000),
+        "FollowUpOn" date,
+        "FollowUpDone" boolean NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_client_interactions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_client_interactions_clients_ClientId" FOREIGN KEY ("ClientId") REFERENCES clients ("Id"),
+        CONSTRAINT "FK_client_interactions_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_client_interactions_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE decision_entries (
+        "Id" uuid NOT NULL,
+        "Title" character varying(500) NOT NULL,
+        "DecidedOn" date NOT NULL,
+        "Context" character varying(20000),
+        "Options" character varying(20000),
+        "Choice" character varying(4000) NOT NULL,
+        "Reasoning" character varying(20000),
+        "ExpectedOutcome" character varying(20000),
+        "Confidence" integer,
+        "ReviewOn" date,
+        "ReviewedOn" date,
+        "ActualOutcome" character varying(20000),
+        "OutcomeRating" integer,
+        "GoalId" uuid,
+        "ProjectId" uuid,
+        "Tags" character varying(1000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_decision_entries" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_decision_entries_goals_GoalId" FOREIGN KEY ("GoalId") REFERENCES goals ("Id"),
+        CONSTRAINT "FK_decision_entries_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_decision_entries_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE learning_topics (
+        "Id" uuid NOT NULL,
+        "Title" character varying(500) NOT NULL,
+        "Area" character varying(40) NOT NULL,
+        "Concept" character varying(50000),
+        "HowItWorks" character varying(50000),
+        "Architecture" character varying(50000),
+        "Examples" character varying(50000),
+        "Exercises" character varying(20000),
+        "OwnExplanation" character varying(50000),
+        "Notes" character varying(20000),
+        "UnderstoodOn" date,
+        "VisualizedOn" date,
+        "ImplementedOn" date,
+        "ExplainedOn" date,
+        "RevisedOn" date,
+        "NextRevisionDate" date,
+        "AssessmentScore" integer,
+        "AssessedOn" date,
+        "SkillId" uuid,
+        "RoadmapId" uuid,
+        "ProjectId" uuid,
+        "SortOrder" integer NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_learning_topics" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_learning_topics_learning_roadmaps_RoadmapId" FOREIGN KEY ("RoadmapId") REFERENCES learning_roadmaps ("Id"),
+        CONSTRAINT "FK_learning_topics_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_learning_topics_skills_SkillId" FOREIGN KEY ("SkillId") REFERENCES skills ("Id"),
+        CONSTRAINT "FK_learning_topics_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE library_items (
+        "Id" uuid NOT NULL,
+        "Title" character varying(500) NOT NULL,
+        "Author" character varying(500),
+        "Kind" character varying(40) NOT NULL,
+        "Status" character varying(40) NOT NULL,
+        "Url" character varying(2000),
+        "TotalUnits" integer,
+        "CurrentUnit" integer,
+        "StartedOn" date,
+        "FinishedOn" date,
+        "Rating" integer,
+        "Notes" character varying(20000),
+        "Tags" character varying(1000),
+        "SkillId" uuid,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_library_items" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_library_items_skills_SkillId" FOREIGN KEY ("SkillId") REFERENCES skills ("Id"),
+        CONSTRAINT "FK_library_items_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE life_events (
+        "Id" uuid NOT NULL,
+        "Title" character varying(500) NOT NULL,
+        "Kind" character varying(40) NOT NULL,
+        "EventDate" date NOT NULL,
+        "RepeatsYearly" boolean NOT NULL,
+        "Description" character varying(20000),
+        "GoalId" uuid,
+        "Tags" character varying(1000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_life_events" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_life_events_goals_GoalId" FOREIGN KEY ("GoalId") REFERENCES goals ("Id"),
+        CONSTRAINT "FK_life_events_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE period_reviews (
+        "Id" uuid NOT NULL,
+        "Kind" character varying(40) NOT NULL,
+        "StartDate" date NOT NULL,
+        "EndDate" date NOT NULL,
+        "WentWell" character varying(20000),
+        "DidNotWork" character varying(20000),
+        "Improved" character varying(20000),
+        "Unfinished" character varying(20000),
+        "TimeWasted" character varying(20000),
+        "NextChanges" character varying(20000),
+        "Rating" integer,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_period_reviews" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_period_reviews_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE record_links (
+        "Id" uuid NOT NULL,
+        "FromType" character varying(500) NOT NULL,
+        "FromId" uuid NOT NULL,
+        "ToType" character varying(500) NOT NULL,
+        "ToId" uuid NOT NULL,
+        "Label" character varying(500),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_record_links" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_record_links_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE salary_allocations (
+        "Id" uuid NOT NULL,
+        "Month" date NOT NULL,
+        "SalaryMinor" bigint NOT NULL,
+        "CommitmentsMinor" bigint NOT NULL,
+        "EssentialsMinor" bigint NOT NULL,
+        "EmergencyMinor" bigint NOT NULL,
+        "GoalsMinor" bigint NOT NULL,
+        "InvestmentsMinor" bigint NOT NULL,
+        "FlexibleMinor" bigint NOT NULL,
+        "TransactionId" uuid,
+        "ConfirmedAtUtc" timestamp with time zone NOT NULL,
+        "Notes" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_salary_allocations" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_salary_allocations_transactions_TransactionId" FOREIGN KEY ("TransactionId") REFERENCES transactions ("Id"),
+        CONSTRAINT "FK_salary_allocations_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE service_incidents (
+        "Id" uuid NOT NULL,
+        "Title" character varying(500) NOT NULL,
+        "ProjectId" uuid,
+        "InfraAssetId" uuid,
+        "DeploymentId" uuid,
+        "Severity" character varying(40) NOT NULL,
+        "Status" character varying(40) NOT NULL,
+        "StartedAtUtc" timestamp with time zone NOT NULL,
+        "ResolvedAtUtc" timestamp with time zone,
+        "Impact" character varying(4000),
+        "Timeline" character varying(20000),
+        "RootCause" character varying(20000),
+        "Resolution" character varying(20000),
+        "Prevention" character varying(20000),
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_service_incidents" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_service_incidents_deployments_DeploymentId" FOREIGN KEY ("DeploymentId") REFERENCES deployments ("Id"),
+        CONSTRAINT "FK_service_incidents_infra_assets_InfraAssetId" FOREIGN KEY ("InfraAssetId") REFERENCES infra_assets ("Id"),
+        CONSTRAINT "FK_service_incidents_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_service_incidents_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE TABLE learning_entries (
+        "Id" uuid NOT NULL,
+        "Topic" character varying(500) NOT NULL,
+        "LearnedOn" date NOT NULL,
+        "Details" character varying(20000),
+        "WhyItMatters" character varying(20000),
+        "PracticalUse" character varying(20000),
+        "Examples" character varying(50000),
+        "RelatedConcepts" character varying(4000),
+        "SelfAssessment" integer,
+        "NextRevisionDate" date,
+        "RevisedOn" date,
+        "LearningTopicId" uuid,
+        "SkillId" uuid,
+        "ProjectId" uuid,
+        "UserId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "Version" bigint NOT NULL,
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_learning_entries" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_learning_entries_learning_topics_LearningTopicId" FOREIGN KEY ("LearningTopicId") REFERENCES learning_topics ("Id"),
+        CONSTRAINT "FK_learning_entries_projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES projects ("Id"),
+        CONSTRAINT "FK_learning_entries_skills_SkillId" FOREIGN KEY ("SkillId") REFERENCES skills ("Id"),
+        CONSTRAINT "FK_learning_entries_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_architecture_diagrams_InfraAssetId" ON architecture_diagrams ("InfraAssetId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_architecture_diagrams_ProjectId" ON architecture_diagrams ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_architecture_diagrams_UserId_UpdatedAtUtc" ON architecture_diagrams ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_asset_items_LoanId" ON asset_items ("LoanId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_asset_items_UserId_UpdatedAtUtc" ON asset_items ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_client_interactions_ClientId" ON client_interactions ("ClientId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_client_interactions_ProjectId" ON client_interactions ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_client_interactions_UserId_UpdatedAtUtc" ON client_interactions ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_decision_entries_GoalId" ON decision_entries ("GoalId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_decision_entries_ProjectId" ON decision_entries ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_decision_entries_UserId_UpdatedAtUtc" ON decision_entries ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_learning_entries_LearningTopicId" ON learning_entries ("LearningTopicId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_learning_entries_ProjectId" ON learning_entries ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_learning_entries_SkillId" ON learning_entries ("SkillId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_learning_entries_UserId_UpdatedAtUtc" ON learning_entries ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_learning_topics_ProjectId" ON learning_topics ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_learning_topics_RoadmapId" ON learning_topics ("RoadmapId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_learning_topics_SkillId" ON learning_topics ("SkillId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_learning_topics_UserId_UpdatedAtUtc" ON learning_topics ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_library_items_SkillId" ON library_items ("SkillId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_library_items_UserId_UpdatedAtUtc" ON library_items ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_life_events_GoalId" ON life_events ("GoalId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_life_events_UserId_EventDate" ON life_events ("UserId", "EventDate");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_life_events_UserId_UpdatedAtUtc" ON life_events ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_period_reviews_UserId_UpdatedAtUtc" ON period_reviews ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_record_links_UserId_FromId" ON record_links ("UserId", "FromId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_record_links_UserId_ToId" ON record_links ("UserId", "ToId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_record_links_UserId_UpdatedAtUtc" ON record_links ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_salary_allocations_TransactionId" ON salary_allocations ("TransactionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_salary_allocations_UserId_UpdatedAtUtc" ON salary_allocations ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_service_incidents_DeploymentId" ON service_incidents ("DeploymentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_service_incidents_InfraAssetId" ON service_incidents ("InfraAssetId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_service_incidents_ProjectId" ON service_incidents ("ProjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    CREATE INDEX "IX_service_incidents_UserId_UpdatedAtUtc" ON service_incidents ("UserId", "UpdatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "MigrationId" = '20261230234145_PersonalOs') THEN
+    INSERT INTO __ef_migrations_history ("MigrationId", "ProductVersion")
+    VALUES ('20261230234145_PersonalOs', '9.0.10');
+    END IF;
+END $EF$;
 COMMIT;
 

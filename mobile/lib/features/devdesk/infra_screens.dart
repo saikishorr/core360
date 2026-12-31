@@ -25,6 +25,7 @@ IconData infraIcon(String? kind) => switch (kind) {
       'server' => Icons.dns_outlined,
       'databaseServer' => Icons.storage_rounded,
       'sslCertificate' => Icons.lock_outline_rounded,
+      'cloudAccount' => Icons.cloud_circle_outlined,
       _ => Icons.widgets_outlined,
     };
 

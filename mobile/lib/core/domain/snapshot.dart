@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../db/app_database.dart';
 import '../db/local_store.dart';
 import '../entities/entity_types.dart';
 import '../providers.dart';
@@ -24,6 +25,18 @@ final class DataSnapshot {
   Map<EntityType, List<Json>> get raw => _data;
 }
 
+/// Reads every record that is not deleted.
+Future<DataSnapshot> loadSnapshot(AppDatabase db) async {
+  final rows = await (db.select(db.records)..where((r) => r.isDeleted.equals(false))).get();
+  final map = <EntityType, List<Json>>{};
+  for (final row in rows) {
+    final type = EntityType.fromName(row.entityType);
+    if (type == null) continue;
+    (map[type] ??= []).add((jsonDecode(row.data) as Map).cast<String, dynamic>());
+  }
+  return DataSnapshot(map);
+}
+
 /// Emits a fresh snapshot whenever any record changes (debounced).
 final snapshotProvider = StreamProvider<DataSnapshot>((ref) {
   final db = ref.watch(databaseProvider);
@@ -31,14 +44,8 @@ final snapshotProvider = StreamProvider<DataSnapshot>((ref) {
   Timer? debounce;
 
   Future<void> load() async {
-    final rows = await (db.select(db.records)..where((r) => r.isDeleted.equals(false))).get();
-    final map = <EntityType, List<Json>>{};
-    for (final row in rows) {
-      final type = EntityType.fromName(row.entityType);
-      if (type == null) continue;
-      (map[type] ??= []).add((jsonDecode(row.data) as Map).cast<String, dynamic>());
-    }
-    if (!controller.isClosed) controller.add(DataSnapshot(map));
+    final snapshot = await loadSnapshot(db);
+    if (!controller.isClosed) controller.add(snapshot);
   }
 
   final sub = db.tableUpdates(TableUpdateQuery.onTable(db.records)).listen((_) {

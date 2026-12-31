@@ -294,7 +294,7 @@ public sealed class DbChangeRecord : UserOwnedEntity
     public string? Notes { get; set; }
 }
 
-public enum InfraAssetKind { Domain, Subdomain, Hosting, Server, DatabaseServer, SslCertificate, Service }
+public enum InfraAssetKind { Domain, Subdomain, Hosting, Server, DatabaseServer, SslCertificate, Service, CloudAccount }
 
 public enum InfraStatus { Active, Expired, Cancelled }
 

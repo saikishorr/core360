@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/assistant/assistant_screens.dart';
 import '../../features/auth/auth_screens.dart';
+import '../../features/automation/automation_screens.dart';
 import '../../features/career/career_screens.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/devdesk/devdesk_hub.dart';
@@ -108,6 +110,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/insights', builder: (_, _) => const InsightsScreen()),
       GoRoute(path: '/reports', builder: (_, _) => const ReportsScreen()),
       ...settingsRoutes,
+      ...automationRoutes,
+      ...assistantRoutes,
       ...signalsRoutes,
       ...draftRoutes,
     ],

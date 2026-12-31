@@ -74,6 +74,20 @@ enum EntityType {
 
   note('Note', AppModule.life, 'Note', ['title', 'content', 'tags', 'category'], 'entryDate'),
 
+  /// Personal records (after goals, projects and skills).
+  decisionEntry('DecisionEntry', AppModule.life, 'Decision', ['title', 'context', 'choice', 'reasoning', 'actualOutcome', 'tags'], 'decidedOn'),
+  lifeEvent('LifeEvent', AppModule.life, 'Life event', ['title', 'description', 'tags'], 'eventDate'),
+  periodReview('PeriodReview', AppModule.life, 'Review', ['wentWell', 'didNotWork', 'improved', 'unfinished', 'nextChanges'], 'startDate'),
+  libraryItem('LibraryItem', AppModule.life, 'Library item', ['title', 'author', 'notes', 'tags'], 'updatedAtUtc'),
+  recordLink('RecordLink', AppModule.life, 'Link', ['label'], 'updatedAtUtc'),
+  learningTopic('LearningTopic', AppModule.career, 'Learning topic', ['title', 'concept', 'howItWorks', 'architecture', 'examples', 'ownExplanation', 'notes'], 'nextRevisionDate'),
+  learningEntry('LearningEntry', AppModule.career, 'What I learned', ['topic', 'details', 'whyItMatters', 'practicalUse', 'examples', 'relatedConcepts'], 'learnedOn'),
+
+  /// Device-only (never synced): what the automation did, and assistant conversations.
+  automationRun('AutomationRun', AppModule.platform, 'Automation run', [], 'ranAtUtc'),
+  assistantChat('AssistantChat', AppModule.platform, 'Assistant chat', ['title'], 'updatedAtUtc'),
+  assistantMessage('AssistantMessage', AppModule.platform, 'Assistant message', [], 'sentAtUtc'),
+
   devIssue('DevIssue', AppModule.dev, 'Bug', ['title', 'description', 'errorLog', 'rootCause', 'resolution', 'tags', 'affectedVersion', 'fixedVersion'], 'reportedAtUtc'),
   deployment('Deployment', AppModule.dev, 'Deployment', ['versionName', 'branch', 'commitRef', 'releaseNotes', 'notes'], 'scheduledAtUtc'),
   devTimeEntry('DevTimeEntry', AppModule.dev, 'Time entry', ['description'], 'startedAtUtc'),
@@ -89,6 +103,9 @@ enum EntityType {
   savedQuery('SavedQuery', AppModule.dev, 'Saved query', ['title', 'sql', 'description', 'tags'], 'title'),
   dbChangeRecord('DbChangeRecord', AppModule.dev, 'Database change', ['name', 'location', 'notes'], 'occurredAtUtc'),
   infraAsset('InfraAsset', AppModule.dev, 'Infrastructure', ['name', 'provider', 'plan', 'region', 'ipAddress', 'endpoint', 'notes'], 'renewalDate'),
+  architectureDiagram('ArchitectureDiagram', AppModule.dev, 'Diagram', ['title', 'diagramText', 'notes'], 'title'),
+  serviceIncident('ServiceIncident', AppModule.dev, 'Service incident', ['title', 'impact', 'rootCause', 'resolution', 'prevention'], 'startedAtUtc'),
+  clientInteraction('ClientInteraction', AppModule.dev, 'Client conversation', ['summary', 'agreed'], 'occurredAtUtc'),
   dnsRecord('DnsRecord', AppModule.dev, 'DNS record', ['name', 'value', 'notes'], 'name'),
   backupSchedule('BackupSchedule', AppModule.dev, 'Backup schedule', ['name', 'location', 'notes'], 'name'),
   monitoredEndpoint('MonitoredEndpoint', AppModule.dev, 'Monitor', ['name', 'targetUrl', 'notes'], 'name'),
@@ -116,6 +133,9 @@ enum EntityType {
   loanPayment('LoanPayment', AppModule.finance, 'Loan payment', ['notes'], 'dueDate'),
   subscription('Subscription', AppModule.finance, 'Subscription', ['name', 'notes'], 'nextRenewalDate'),
   transactionDraft('TransactionDraft', AppModule.finance, 'Payment draft', ['merchant'], 'occurredAtUtc'),
+
+  assetItem('AssetItem', AppModule.finance, 'Asset or liability', ['name', 'notes'], 'valuedOn'),
+  salaryAllocation('SalaryAllocation', AppModule.finance, 'Salary plan', ['notes'], 'month'),
 
   /// Invest360 (after accounts and savings goals).
   investmentProfile('InvestmentProfile', AppModule.finance, 'Investment profile', ['preferredSectors', 'notes'], 'updatedAtUtc'),

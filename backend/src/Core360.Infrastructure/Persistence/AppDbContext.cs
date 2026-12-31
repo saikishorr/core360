@@ -85,6 +85,32 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         ["ValuationAssumptions"] = 20_000,
         ["ReconsiderIf"] = 20_000,
         ["ReviewNotes"] = 20_000,
+        ["Context"] = 20_000,
+        ["Options"] = 20_000,
+        ["Choice"] = 4_000,
+        ["Reasoning"] = 20_000,
+        ["ExpectedOutcome"] = 20_000,
+        ["ActualOutcome"] = 20_000,
+        ["WentWell"] = 20_000,
+        ["DidNotWork"] = 20_000,
+        ["Improved"] = 20_000,
+        ["Unfinished"] = 20_000,
+        ["TimeWasted"] = 20_000,
+        ["NextChanges"] = 20_000,
+        ["Concept"] = 50_000,
+        ["HowItWorks"] = 50_000,
+        ["Architecture"] = 50_000,
+        ["Examples"] = 50_000,
+        ["Exercises"] = 20_000,
+        ["OwnExplanation"] = 50_000,
+        ["WhyItMatters"] = 20_000,
+        ["PracticalUse"] = 20_000,
+        ["RelatedConcepts"] = 4_000,
+        ["DiagramText"] = 50_000,
+        ["Timeline"] = 20_000,
+        ["Prevention"] = 20_000,
+        ["Summary"] = 20_000,
+        ["Agreed"] = 20_000,
     };
 
     /// <summary>Evaluated per query, so every query is automatically scoped to the signed-in user.</summary>
@@ -405,6 +431,29 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         // Query-shaped indexes.
         b.Entity<Transaction>().HasIndex(t => new { t.UserId, t.OccurredAtUtc });
         b.Entity<Transaction>().HasIndex(t => new { t.UserId, t.SourceType, t.SourceId }).IsUnique().HasFilter("\"SourceId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
+        Fk<DecisionEntry, Goal>(b, x => x.GoalId);
+        Fk<DecisionEntry, Project>(b, x => x.ProjectId);
+        Fk<LifeEvent, Goal>(b, x => x.GoalId);
+        Fk<LibraryItem, Skill>(b, x => x.SkillId);
+        Fk<LearningTopic, Skill>(b, x => x.SkillId);
+        Fk<LearningTopic, LearningRoadmap>(b, x => x.RoadmapId);
+        Fk<LearningTopic, Project>(b, x => x.ProjectId);
+        Fk<LearningEntry, LearningTopic>(b, x => x.LearningTopicId);
+        Fk<LearningEntry, Skill>(b, x => x.SkillId);
+        Fk<LearningEntry, Project>(b, x => x.ProjectId);
+        Fk<AssetItem, Loan>(b, x => x.LoanId);
+        Fk<SalaryAllocation, Transaction>(b, x => x.TransactionId);
+        Fk<ArchitectureDiagram, Project>(b, x => x.ProjectId);
+        Fk<ArchitectureDiagram, InfraAsset>(b, x => x.InfraAssetId);
+        Fk<ServiceIncident, Project>(b, x => x.ProjectId);
+        Fk<ServiceIncident, InfraAsset>(b, x => x.InfraAssetId);
+        Fk<ServiceIncident, Deployment>(b, x => x.DeploymentId);
+        Fk<ClientInteraction, Client>(b, x => x.ClientId);
+        Fk<ClientInteraction, Project>(b, x => x.ProjectId);
+        b.Entity<RecordLink>().HasIndex(x => new { x.UserId, x.FromId });
+        b.Entity<RecordLink>().HasIndex(x => new { x.UserId, x.ToId });
+        b.Entity<LifeEvent>().HasIndex(x => new { x.UserId, x.EventDate });
+
         b.Entity<TaskItem>().HasIndex(t => new { t.UserId, t.Status, t.DueAtUtc });
         b.Entity<CalendarEvent>().HasIndex(e => new { e.UserId, e.StartUtc });
         b.Entity<CalendarEvent>().HasIndex(e => new { e.UserId, e.RoutineShiftId });

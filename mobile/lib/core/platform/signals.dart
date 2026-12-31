@@ -166,7 +166,7 @@ class SignalsNotifier extends Notifier<SignalsState> {
 
   Future<void> _applySyncChoice(SignalSettings s) async {
     final store = ref.read(localStoreProvider);
-    for (final t in LocalStore.defaultDeviceOnly) {
+    for (final t in LocalStore.defaultDeviceOnly.difference(LocalStore.neverSynced)) {
       await store.setDeviceOnly(t, !s.syncToServer);
     }
   }

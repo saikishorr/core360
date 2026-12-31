@@ -3,6 +3,7 @@ import '../features/media/music_handler.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'assistant/ai_provider.dart';
 import 'auth/token_storage.dart';
 import 'config/app_config.dart';
 import 'db/app_database.dart';
@@ -153,6 +154,7 @@ class SessionNotifier extends Notifier<Session> {
     await ref.read(musicHandlerProvider)?.stop();
     await ref.read(tokenStorageProvider).clear();
     await ref.read(pinStoreProvider).clear();
+    await AiKeys.clear(ref.read(secureStoreProvider));
     await ref.read(databaseProvider).wipe();
     await deleteLocalDocumentFiles();
     state = const Session(mode: SessionMode.signedOut);

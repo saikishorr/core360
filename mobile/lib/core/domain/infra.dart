@@ -6,7 +6,7 @@ import 'safe_to_spend.dart' show addMonthsClamped;
 
 /// Infrastructure renewal and backup maths. Mirrors backend `Core360.Domain/Common/InfraServices.cs` – same vectors.
 
-const infraKinds = ['domain', 'subdomain', 'hosting', 'server', 'databaseServer', 'sslCertificate', 'service'];
+const infraKinds = ['domain', 'subdomain', 'hosting', 'server', 'databaseServer', 'sslCertificate', 'service', 'cloudAccount'];
 const infraKindLabels = {
   'domain': 'Domain',
   'subdomain': 'Subdomain',
@@ -14,6 +14,7 @@ const infraKindLabels = {
   'server': 'Server (VPS / dedicated)',
   'databaseServer': 'Database server',
   'sslCertificate': 'SSL certificate',
+  'cloudAccount': 'Cloud account',
   'service': 'Service / SaaS',
 };
 const renewalCycles = ['monthly', 'quarterly', 'yearly', 'twoYears', 'threeYears', 'oneTime'];

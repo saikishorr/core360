@@ -25,7 +25,21 @@ public sealed record MonthSummaryDto(
 
 /// <param name="InvestmentsMinor">Manually valued investments (FDs, gold, PPF… in the Investments list).</param>
 /// <param name="PortfolioMinor">Invest360 holdings at their latest recorded price (unpriced holdings at cost – see <c>GET /invest/portfolio</c>).</param>
-public sealed record NetWorthDto(long AccountsMinor, long InvestmentsMinor, long LiabilitiesMinor, long ReceivablesMinor, long NetWorthMinor, long PortfolioMinor = 0);
+public sealed record NetWorthDto(long AccountsMinor, long InvestmentsMinor, long LiabilitiesMinor, long ReceivablesMinor, long NetWorthMinor, long PortfolioMinor = 0, long AssetsMinor = 0);
+
+/// <summary>Plain indicators, each with its own definition. There is deliberately no combined score.</summary>
+/// <param name="MonthsCounted">Complete months with transactions (at most three) behind the averages.</param>
+/// <param name="LiquidMinor">Positive balances of cash, bank and wallet accounts.</param>
+/// <param name="EmergencyMonths">Months the liquid money covers at the average monthly expense.</param>
+/// <param name="SavingsRateBps">(Income − expenses) ÷ income in basis points.</param>
+/// <param name="EmiShareBps">Monthly EMIs of active borrowed loans ÷ average income in basis points.</param>
+public sealed record FinancialHealthDto(int MonthsCounted, long LiquidMinor, long AverageIncomeMinor, long AverageExpenseMinor, long MonthlyEmiMinor,
+    double? EmergencyMonths, int? SavingsRateBps, int? EmiShareBps);
+
+/// <param name="UsualMinor">Median of the earlier expenses in the category.</param>
+public sealed record SpendingAnomalyDto(Guid TransactionId, Guid CategoryId, long AmountMinor, long UsualMinor, long ThresholdMinor, DateTime OccurredAtUtc);
+
+public sealed record TaxComparisonDto(string TaxYear, TaxResult NewRegime, TaxResult OldRegime);
 
 public sealed record CashFlowPointDto(int Year, int Month, long IncomeMinor, long ExpenseMinor, long NetMinor);
 
@@ -132,7 +146,47 @@ public sealed class FinanceService(IAppDbContext db, ICurrentUser currentUser)
         var liabilities = outstanding.GetValueOrDefault(LoanDirection.Borrowed);
         var receivables = outstanding.GetValueOrDefault(LoanDirection.Lent);
         var portfolio = await PortfolioValueAsync(ct);
-        return new NetWorthDto(accounts, investments, liabilities, receivables, accounts + investments + portfolio + receivables - liabilities, portfolio);
+        var items = await db.Set<AssetItem>().AsNoTracking().Where(a => !a.IsDeleted && !a.IsClosed && a.IncludeInNetWorth).Select(a => new { a.Kind, a.ValueMinor }).ToListAsync(ct);
+        var assets = items.Where(a => a.Kind != AssetKind.OtherLiability).Sum(a => a.ValueMinor);
+        liabilities += items.Where(a => a.Kind == AssetKind.OtherLiability).Sum(a => a.ValueMinor);
+        return new NetWorthDto(accounts, investments, liabilities, receivables, accounts + investments + portfolio + assets + receivables - liabilities, portfolio, assets);
+    }
+
+    public async Task<FinancialHealthDto> GetHealthAsync(CancellationToken ct)
+    {
+        var months = (await GetCashFlowAsync(4, ct)).SkipLast(1).Where(m => m.IncomeMinor != 0 || m.ExpenseMinor != 0).ToList();
+        var income = months.Count == 0 ? 0 : months.Sum(m => m.IncomeMinor) / months.Count;
+        var expense = months.Count == 0 ? 0 : months.Sum(m => m.ExpenseMinor) / months.Count;
+        var liquid = (await GetBalancesAsync(ct)).Where(b => b.AccountType is AccountType.Cash or AccountType.Bank or AccountType.DigitalWallet).Sum(b => Math.Max(0, b.BalanceMinor));
+        var emi = await db.Set<Loan>().AsNoTracking().Where(l => !l.IsDeleted && l.Status == LoanStatus.Active && l.Direction == LoanDirection.Borrowed).SumAsync(l => l.EmiAmountMinor ?? 0, ct);
+        return new FinancialHealthDto(months.Count, liquid, income, expense, emi,
+            FinancialHealth.EmergencyMonths(liquid, expense), FinancialHealth.ShareBps(income - expense, income), FinancialHealth.ShareBps(emi, income));
+    }
+
+    /// <summary>Expenses of the last 30 days far above the usual amount of their category in the 180 days before.</summary>
+    public async Task<IReadOnlyList<SpendingAnomalyDto>> GetAnomaliesAsync(CancellationToken ct)
+    {
+        var split = DateTime.UtcNow.AddDays(-30);
+        var from = split.AddDays(-180);
+        var rows = await db.Set<Transaction>().AsNoTracking()
+            .Where(t => !t.IsDeleted && t.TransactionType == TransactionType.Expense && t.Status != TransactionStatus.Expected && t.CategoryId != null && t.OccurredAtUtc >= from)
+            .Select(t => new { t.Id, CategoryId = t.CategoryId!.Value, t.AmountMinor, t.OccurredAtUtc }).ToListAsync(ct);
+        var result = new List<SpendingAnomalyDto>();
+        foreach (var group in rows.GroupBy(r => r.CategoryId))
+        {
+            var history = group.Where(r => r.OccurredAtUtc < split).Select(r => r.AmountMinor).ToList();
+            if (SpendingAnomalies.Threshold(history) is not { } threshold) continue;
+            result.AddRange(group.Where(r => r.OccurredAtUtc >= split && r.AmountMinor > threshold)
+                .Select(r => new SpendingAnomalyDto(r.Id, r.CategoryId, r.AmountMinor, SpendingAnomalies.Median(history), threshold, r.OccurredAtUtc)));
+        }
+
+        return result.OrderByDescending(r => r.OccurredAtUtc).ToList();
+    }
+
+    public static TaxComparisonDto EstimateTax(long grossSalaryMinor, TaxDeductions deductions)
+    {
+        if (grossSalaryMinor is < 0 or > 100_000_000_000_00) throw ValidationAppException.Single("grossSalaryMinor", "Enter a yearly salary of zero or more.");
+        return new TaxComparisonDto(IndiaTax.TaxYear, IndiaTax.NewRegime(grossSalaryMinor), IndiaTax.OldRegime(grossSalaryMinor, deductions));
     }
 
     /// <summary>Current value of Invest360 holdings (same rules as the portfolio endpoint).</summary>

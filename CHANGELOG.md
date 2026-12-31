@@ -2,6 +2,11 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.16.0] - 2026-12-31 - Personal operating system
+
+- Work in progress on `feature/personal-os`; see PROGRESS_PERSONAL_OS.md.
+
+
 ## [0.15.0] - 2026-12-29 - Timed workouts and Android 7 import
 
 - Add timed workouts that need no rep counting, like "Burn 100 Calories": Chest Day, Back Day, Leg Day, Arm Day, Push Day and Pull Day, with 19 new exercises. Existing setups get them automatically.

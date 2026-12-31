@@ -72,6 +72,11 @@ const Map<EntityType, String> _parentField = {
   EntityType.monitorIncident: 'endpointId',
   EntityType.snippetFile: 'snippetId',
   EntityType.snippetRevision: 'snippetFileId',
+  EntityType.learningEntry: 'learningTopicId',
+  EntityType.clientInteraction: 'clientId',
+  EntityType.serviceIncident: 'projectId',
+  EntityType.architectureDiagram: 'projectId',
+  EntityType.assistantMessage: 'chatId',
 };
 
 final class SearchResult {
@@ -95,7 +100,10 @@ class LocalStore {
 
   /// Types kept on this device only: written locally but never queued for sync. Passive-signal aggregates are
   /// device-only until the user turns on "Sync signal data" (see [setDeviceOnly]).
-  static const defaultDeviceOnly = {EntityType.signalDay, EntityType.transactionDraft, EntityType.apiRequestRun};
+  static const defaultDeviceOnly = {EntityType.signalDay, EntityType.transactionDraft, ...neverSynced};
+
+  /// Unknown to the server, so they cannot be switched to sync.
+  static const neverSynced = {EntityType.apiRequestRun, EntityType.automationRun, EntityType.assistantChat, EntityType.assistantMessage};
   Set<EntityType> deviceOnly = {...defaultDeviceOnly};
 
   /// Switches [type] between device-only and synced. Turning sync on queues the records not yet on the server.

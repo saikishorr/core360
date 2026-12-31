@@ -16,6 +16,7 @@ import 'core/router/app_router.dart';
 import 'core/security/app_lock.dart';
 import 'core/sync/background_sync.dart';
 import 'core/theme/app_theme.dart';
+import 'features/automation/automation_screens.dart';
 import 'features/home_widgets/home_widget_sync.dart';
 import 'features/signals/signal_features.dart';
 
@@ -97,6 +98,7 @@ class _Core360AppState extends ConsumerState<Core360App>
         await refreshUpcomingFitness(ref.read(localStoreProvider));
         await autoRescheduleWorkouts(ref.read(localStoreProvider));
         await autoShiftPlan(ref.read(localStoreProvider), EntityType.workShift);
+        await runAutomation(ref.read(localStoreProvider));
         // Opt-in passive signals: read once when the app opens (no-op while every signal is off).
         await ref.read(signalsProvider.notifier).refreshAndImport();
       }().catchError((Object _) {}),

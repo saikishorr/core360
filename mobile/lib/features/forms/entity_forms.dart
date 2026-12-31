@@ -18,6 +18,7 @@ import '../../core/forms/form_engine.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../fitness/fitness_forms.dart';
+import 'personal_forms.dart';
 
 // Enum values match the server's camelCase JSON enum names.
 const priorities = ['none', 'low', 'medium', 'high', 'urgent'];
@@ -30,7 +31,7 @@ bool _hasProject(Json d) => d['projectId'] != null;
 String _invoiceLabel(Json r) => r.str('number');
 
 /// Same check as the server's DbChecks: no "user:pass@" or "password=" in documentation fields.
-bool _hasCredentials(String? v) => v != null && (RegExp(r'[^\s/@:]+:[^\s/@]+@').hasMatch(v) || RegExp(r'\b(password|pwd|passwd)\s*=', caseSensitive: false).hasMatch(v));
+bool hasCredentials(String? v) => v != null && (RegExp(r'[^\s/@:]+:[^\s/@]+@').hasMatch(v) || RegExp(r'\b(password|pwd|passwd)\s*=', caseSensitive: false).hasMatch(v));
 
 /// Auth values must be `{{variable}}` references (same rule as the server); secret values stay in secure storage.
 Map<String, String> _authRefError(Json d) {
@@ -1355,7 +1356,7 @@ final Map<EntityType, FormDefinition> entityForms = {
   EntityType.databaseInstance: FormDefinition(
     title: 'database',
     defaults: () => {'engine': 'postgreSql', 'environmentKind': 'development'},
-    validate: (d) => _hasCredentials(d['host'] as String?) ? {'host': 'Remove the user name / password – only the host is documented'} : const {},
+    validate: (d) => hasCredentials(d['host'] as String?) ? {'host': 'Remove the user name / password – only the host is documented'} : const {},
     fields: const [
       TextSpec('name', 'Name', required: true),
       RefSpec('projectId', 'Project', EntityType.project),
@@ -1412,7 +1413,7 @@ final Map<EntityType, FormDefinition> entityForms = {
   EntityType.dbChangeRecord: FormDefinition(
     title: 'database change',
     defaults: () => {'kind': 'backup', 'status': 'succeeded', 'occurredAtUtc': AppTime.isoUtc(AppTime.nowUtc())},
-    validate: (d) => _hasCredentials(d['location'] as String?) ? {'location': 'Remove credentials from the location'} : const {},
+    validate: (d) => hasCredentials(d['location'] as String?) ? {'location': 'Remove credentials from the location'} : const {},
     fields: const [
       RefSpec('databaseId', 'Database', EntityType.databaseInstance, required: true),
       EnumSpec('kind', 'Kind', dbChangeKinds),
@@ -1428,7 +1429,7 @@ final Map<EntityType, FormDefinition> entityForms = {
     title: 'infrastructure item',
     defaults: () => {'kind': 'domain', 'status': 'active', 'reminderDaysBefore': 30, 'autoRenew': false, 'currency': 'INR', 'cycle': 'yearly'},
     validate: (d) => {
-      if (_hasCredentials(d['notes'] as String?) || _hasCredentials(d['endpoint'] as String?) || (d['notes'] as String? ?? '').contains('PRIVATE KEY-----'))
+      if (hasCredentials(d['notes'] as String?) || hasCredentials(d['endpoint'] as String?) || (d['notes'] as String? ?? '').contains('PRIVATE KEY-----'))
         'notes': 'Remove passwords and keys – keep them in a password manager',
     },
     fields: [
@@ -1468,7 +1469,7 @@ final Map<EntityType, FormDefinition> entityForms = {
   EntityType.backupSchedule: FormDefinition(
     title: 'backup schedule',
     defaults: () => {'frequency': 'daily', 'isActive': true, 'retentionDays': 14},
-    validate: (d) => _hasCredentials(d['location'] as String?) ? {'location': 'Remove credentials from the location'} : const {},
+    validate: (d) => hasCredentials(d['location'] as String?) ? {'location': 'Remove credentials from the location'} : const {},
     fields: [
       const TextSpec('name', 'Name', required: true, hint: 'Nightly database backup'),
       RefSpec('assetId', 'Server / service', EntityType.infraAsset, filter: (r, _) => r['kind'] != 'domain' && r['kind'] != 'subdomain' && r['kind'] != 'sslCertificate'),
@@ -1678,6 +1679,7 @@ final Map<EntityType, FormDefinition> entityForms = {
     ],
   ),
   ...fitnessForms,
+  ...personalForms,
 };
 
 String _employmentLabel(Json r) => '${r.str('role')} · ${r.str('companyName')}';
