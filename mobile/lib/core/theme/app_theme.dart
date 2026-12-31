@@ -11,11 +11,11 @@ abstract final class AppTheme {
   static ThemeData _build(Brightness b) {
     final dark = b == Brightness.dark;
     final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.bronze,
+      seedColor: AppColors.navy,
       brightness: b,
-      primary: dark ? AppColors.gold : AppColors.bronze,
-      onPrimary: dark ? AppColors.ink : Colors.white,
-      secondary: dark ? AppColors.mutedDark : AppColors.mutedLight,
+      primary: dark ? AppColors.navyDark : AppColors.navy,
+      onPrimary: dark ? AppColors.navy : Colors.white,
+      secondary: dark ? AppColors.lifeBlueDark : AppColors.lifeBlue,
       error: AppColors.danger,
       surface: dark ? AppColors.surfaceDark : AppColors.surfaceLight,
       onSurface: dark ? AppColors.textDark : AppColors.textLight,
@@ -91,7 +91,6 @@ abstract final class AppTheme {
         unselectedLabelTextStyle: text.labelMedium?.copyWith(color: muted),
         selectedLabelTextStyle: text.labelMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary, elevation: 2, focusElevation: 3, hoverElevation: 3),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surface,
         showDragHandle: true,

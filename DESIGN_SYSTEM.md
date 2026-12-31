@@ -1,24 +1,24 @@
 # Core360 – Design System
 
-Source: `mobile/lib/core/theme/` (tokens + Material 3 theme) and `mobile/lib/core/widgets/` (components). Black and gold since 0.16.0: gold marks identity and selection, module colours mark the area, everything else stays neutral. Material is imported from `package:material_ui` (Flutter ≥ 3.47).
+Source: `mobile/lib/core/theme/` (tokens + Material 3 theme) and `mobile/lib/core/widgets/` (components). The brand is blue: navy (light blue in dark mode) marks identity and selection, module colours mark the area, everything else stays neutral. 0.16.0 was black and gold; the owner asked for the original blue back, so do not change the brand colour without being asked. Material is imported from `package:material_ui` (Flutter ≥ 3.47).
 
 ## Colour
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| Primary (`AppColors.bronze` / `AppColors.gold`) | `#7A5C12` bronze | `#E0BE6A` gold | App identity, primary buttons, selection, the *platform* module. Gold is too light for text on white, so light mode uses bronze |
-| `AppColors.ink` | `#16130C` | same | Warm black for text on gold and for the brand surface |
+| Primary (`AppColors.navy` / `AppColors.navyDark`) | `#0B1B3F` | `#93C5FD` | App identity, primary buttons, selection |
+| Core360 accent (`AppColors.navyLight` / `AppColors.navyDark`) | `#1E3A8A` | `#93C5FD` | The *platform* module: Home, knowledge, net worth, work shifts |
 | LifeOS accent | `#2563EB` electric blue | `#60A5FA` | Life tab, tasks, planner, habits |
 | FinTrack accent | `#047857` emerald 700 (was `#059669`; darkened for WCAG AA with white text) | `#34D399` | Finance tab, money UI |
 | CareerOS accent | `#7C3AED` royal purple | `#A78BFA` | Career tab, applications, learning |
 | DevDesk accent | `#115E59` teal-800 | `#2DD4BF` | Dev tab, projects, bugs, snippets, infrastructure (light value chosen for WCAG AA small text on 12 % tints; use `context.onAccent` for text on filled accent surfaces) |
 | success / warning / danger / info | `#16A34A` / `#D97706` / `#DC2626` / `#0284C7` | same | Status only – never decoration |
-| background | `#FBFAF7` | `#0B0B0D` | Scaffold |
-| surface | `#FFFFFF` | `#151517` | Cards, sheets, inputs |
-| border | `#E6E1D6` | `#2B2B30` | 1 px borders (cards are flat, bordered – no shadows) |
-| text / muted | `#1A1814` / `#615B50` | `#EDEAE3` / `#A8A39A` | Body / secondary |
+| background | `#F6F7FB` | `#0A0F1C` | Scaffold |
+| surface | `#FFFFFF` | `#121A2B` | Cards, sheets, inputs |
+| border | `#E3E7EF` | `#243049` | 1 px borders (cards are flat, bordered – no shadows) |
+| text / muted | `#0F172A` / `#5B6476` | `#E7ECF5` / `#9AA6BD` | Body / secondary |
 
-Rules: module colour comes from `context.accentOf(AppModule.x)`; status colours carry meaning (green income, red expense/over budget, amber warning). Dark-mode accents are lighter tints chosen for ≥ 4.5:1 contrast on dark surfaces. Contrast of the primary colour: bronze on white 6.2:1, gold on the dark surface 10.2:1, ink on gold 10.4:1. Status colours are for icons and bars; as text they go through `context.readable(color)`, which adjusts them until they reach 4.8:1. Income and expenses are emerald and amber in charts, because red and green look alike to some people.
+Rules: module colour comes from `context.accentOf(AppModule.x)`; status colours carry meaning (green income, red expense/over budget, amber warning). Dark-mode accents are lighter tints chosen for ≥ 4.5:1 contrast on dark surfaces. Contrast of the primary colour: navy on white 16.9:1, light blue on the dark surface 9.6:1, navy on light blue 9.4:1. Use `accentOf(AppModule.platform)` instead of `navyLight` itself, which cannot be seen on dark cards. Status colours are for icons and bars; as text they go through `context.readable(color)`, which adjusts them until they reach 4.8:1. Income and expenses are emerald and amber in charts, because red and green look alike to some people.
 
 ## Typography
 Material 3 type scale with tightened headings (`headlineSmall`/`titleLarge` w700, letter-spacing −0.2…−0.3), `titleMedium` w600, labels w600. Monetary values use tabular figures (`AmountText`). System font (Roboto on Android) – no bundled fonts.

@@ -117,7 +117,7 @@ class InvestHubScreen extends ConsumerWidget {
                   color: c,
                   caption: t.unpricedHoldings > 0 ? '${t.unpricedHoldings} at cost (no price)' : '${t.openHoldings} holding(s)',
                 ),
-                StatTile(label: 'Invested (cost)', value: MoneyFmt.format(t.costMinor, compact: true), icon: Icons.input_rounded, color: AppColors.bronze, caption: 'Charges ${MoneyFmt.format(t.chargesMinor, compact: true)}'),
+                StatTile(label: 'Invested (cost)', value: MoneyFmt.format(t.costMinor, compact: true), icon: Icons.input_rounded, color: context.accentOf(AppModule.platform), caption: 'Charges ${MoneyFmt.format(t.chargesMinor, compact: true)}'),
                 StatTile(
                   label: 'Unrealised',
                   value: MoneyFmt.format(t.unrealizedMinor, compact: true, signed: true),
@@ -766,7 +766,7 @@ class _SipCalculatorScreenState extends State<SipCalculatorScreen> {
                     Text('Estimated value ${MoneyFmt.format(p.valueMinor)} (≈ ${MoneyFmt.format(p.realValueMinor)} in today’s money)', style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
                     if (p.investedMinor + p.gainMinor > 0) ...[
                       const SizedBox(height: Spacing.sm),
-                      ProgressLine(value: p.valueMinor == 0 ? 0 : p.investedMinor / p.valueMinor, color: AppColors.bronze, label: 'Principal share'),
+                      ProgressLine(value: p.valueMinor == 0 ? 0 : p.investedMinor / p.valueMinor, color: context.accentOf(AppModule.platform), label: 'Principal share'),
                     ],
                     if (need != null) Text('To reach ${MoneyFmt.format(target!)}: about ${MoneyFmt.format(need)} a month', style: text.bodySmall),
                   ]),

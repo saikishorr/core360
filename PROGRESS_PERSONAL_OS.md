@@ -41,7 +41,7 @@ Branch: `feature/personal-os`. One task = one version (0.16.0+26), several check
 ## Stages
 - [x] 1 Backend: entities, registry, relations, validators, migration, finance maths, endpoints, tests, SQL script
 - [x] 2 Mobile mirror: entity types, parents, forms, routes, finance maths with the same vectors
-- [x] 3 Theme (black/gold), navigation rail, keyboard shortcuts (`features/shell/app_shortcuts.dart`), grouped quick add
+- [x] 3 Theme (black/gold; blue again since 0.16.1), navigation rail, keyboard shortcuts (`features/shell/app_shortcuts.dart`), grouped quick add
 - [x] 4 Automation engine and screen
 - [x] 5 Assistant: local answers, providers, consent, history, usage, confirmed actions
 - [x] 6 Knowledge (`features/knowledge/`): hub with one search, graph, what I learned, library, revision; Markdown editor

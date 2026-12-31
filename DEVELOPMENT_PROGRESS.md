@@ -3,6 +3,15 @@
 Last updated: 2026-12-31. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
 
 
+## Version 0.16.1+27: blue colours again (2026-12-31)
+
+- The owner asked for the original colours back: `tokens.dart`, `app_theme.dart` and the sign-in logo have the values from before 0.16.0 again (navy, light blue in dark mode). Side rail, layout and `context.readable` of 0.16.0 stay.
+- Work shifts, night shifts and two Invest360 values use the Core360 accent instead of `navyLight`, which could not be seen on dark cards.
+- `life_ui_test` uses a higher screen, because the add button covered the empty end of a heading and the contrast check measured the button.
+- App icon, home-screen widgets, server and database: unchanged. Verification: **638 Flutter tests**, clean analysis, eight screens drawn and looked at in light and dark mode. Backend and Kotlin tests not repeated, because nothing there changed.
+- 🟡 Not tried on a phone. APKs not built for this version yet.
+
+
 ## Version 0.16.0+26: personal operating system (2026-12-31)
 
 Stages, decisions and the list of older bugs fixed on the way: [PROGRESS_PERSONAL_OS.md](PROGRESS_PERSONAL_OS.md). Design: "Personal operating system layer" in [ARCHITECTURE.md](ARCHITECTURE.md).

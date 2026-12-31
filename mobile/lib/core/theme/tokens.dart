@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 /// Core360 design tokens. See DESIGN_SYSTEM.md for usage rules.
 abstract final class AppColors {
   // Brand
-  static const ink = Color(0xFF16130C); // brand surface – warm black
-  static const gold = Color(0xFFE0BE6A); // primary on dark surfaces
-  static const bronze = Color(0xFF7A5C12); // primary on light surfaces (gold is too light for text there)
+  static const navy = Color(0xFF0B1B3F); // primary – deep navy
+  static const navyLight = Color(0xFF1E3A8A); // Core360 (platform) accent
+  static const navyDark = Color(0xFF93C5FD); // primary and platform accent on dark surfaces
   static const lifeBlue = Color(0xFF2563EB); // LifeOS – electric blue
   static const financeGreen = Color(0xFF047857); // FinTrack – emerald (700: WCAG AA for white text on filled buttons)
   static const careerPurple = Color(0xFF7C3AED); // CareerOS – royal purple
@@ -24,18 +24,18 @@ abstract final class AppColors {
   static const info = Color(0xFF0284C7);
 
   // Neutrals (light)
-  static const bgLight = Color(0xFFFBFAF7);
+  static const bgLight = Color(0xFFF6F7FB);
   static const surfaceLight = Color(0xFFFFFFFF);
-  static const borderLight = Color(0xFFE6E1D6);
-  static const textLight = Color(0xFF1A1814);
-  static const mutedLight = Color(0xFF615B50);
+  static const borderLight = Color(0xFFE3E7EF);
+  static const textLight = Color(0xFF0F172A);
+  static const mutedLight = Color(0xFF5B6476);
 
   // Neutrals (dark)
-  static const bgDark = Color(0xFF0B0B0D);
-  static const surfaceDark = Color(0xFF151517);
-  static const borderDark = Color(0xFF2B2B30);
-  static const textDark = Color(0xFFEDEAE3);
-  static const mutedDark = Color(0xFFA8A39A);
+  static const bgDark = Color(0xFF0A0F1C);
+  static const surfaceDark = Color(0xFF121A2B);
+  static const borderDark = Color(0xFF243049);
+  static const textDark = Color(0xFFE7ECF5);
+  static const mutedDark = Color(0xFF9AA6BD);
 }
 
 abstract final class Spacing {
@@ -82,7 +82,7 @@ enum AppModule {
         AppModule.finance => b == Brightness.dark ? AppColors.financeGreenDark : AppColors.financeGreen,
         AppModule.career => b == Brightness.dark ? AppColors.careerPurpleDark : AppColors.careerPurple,
         AppModule.dev => b == Brightness.dark ? AppColors.devTealDark : AppColors.devTeal,
-        AppModule.platform => b == Brightness.dark ? AppColors.gold : AppColors.bronze,
+        AppModule.platform => b == Brightness.dark ? AppColors.navyDark : AppColors.navyLight,
       };
 
   static AppModule fromName(String? module) => switch (module) {
@@ -101,7 +101,7 @@ extension ModuleColors on BuildContext {
   Color get dangerText => Theme.of(this).brightness == Brightness.dark ? const Color(0xFFF87171) : AppColors.danger;
 
   /// Text/icon colour on a filled module-accent surface (dark-mode accents are light, so they need dark text).
-  Color get onAccent => Theme.of(this).brightness == Brightness.dark ? AppColors.ink : Colors.white;
+  Color get onAccent => Theme.of(this).brightness == Brightness.dark ? const Color(0xFF0B1220) : Colors.white;
 
   /// [color] made just dark (or, in dark mode, light) enough to be read as text on [on], by default the card surface.
   /// Status colours such as amber are fine for icons and bars, but too weak for small text.

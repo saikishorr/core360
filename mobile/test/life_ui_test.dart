@@ -34,7 +34,8 @@ void main() {
   for (final dark in [false, true]) {
     testWidgets('decisions and timeline are accessible with data (${dark ? 'dark' : 'light'})', (tester) async {
       final ids = (await tester.runAsync(() => seedPersonal(store)))!;
-      await checkScreens(tester, db, store, screens(ids['decision']!), dark: dark, size: const Size(360, 760));
+      // High enough that no year heading reaches under the add button: the contrast check would measure the button.
+      await checkScreens(tester, db, store, screens(ids['decision']!), dark: dark, size: const Size(360, 820));
     });
   }
 

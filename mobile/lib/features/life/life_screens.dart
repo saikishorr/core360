@@ -501,7 +501,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
     final blocks = <_Block>[];
     for (final sh in s?[EntityType.workShift] ?? <Json>[]) {
       if (sh['status'] == 'cancelled' || !overlaps(sh.utc('startUtc'), sh.utc('endUtc'))) continue;
-      blocks.add(_Block(sh.utc('startUtc')!, sh.utc('endUtc')!, 'Work shift${sh['status'] == 'leave' ? ' (leave)' : ''}', Icons.badge_outlined, AppColors.bronze, () => openEditor(context, EntityType.workShift, id: sh.id)));
+      blocks.add(_Block(sh.utc('startUtc')!, sh.utc('endUtc')!, 'Work shift${sh['status'] == 'leave' ? ' (leave)' : ''}', Icons.badge_outlined, context.accentOf(AppModule.platform), () => openEditor(context, EntityType.workShift, id: sh.id)));
     }
     for (final e in s?[EntityType.calendarEvent] ?? <Json>[]) {
       if (!overlaps(e.utc('startUtc'), e.utc('endUtc'))) continue;
@@ -624,7 +624,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     bool onDay(DateTime? utc) => utc != null && AppTime.sameDay(AppTime.local(utc), day);
     final key = AppTime.isoDate(day);
     for (final sh in s[EntityType.workShift].where((x) => x['shiftDate'] == key && x['status'] != 'cancelled')) {
-      items.add(('Shift ${DateFmt.time(AppTime.local(sh.utc('startUtc')!))}–${DateFmt.time(AppTime.local(sh.utc('endUtc')!))}', Icons.badge_outlined, AppColors.bronze, () => openEditor(context, EntityType.workShift, id: sh.id)));
+      items.add(('Shift ${DateFmt.time(AppTime.local(sh.utc('startUtc')!))}–${DateFmt.time(AppTime.local(sh.utc('endUtc')!))}', Icons.badge_outlined, context.accentOf(AppModule.platform), () => openEditor(context, EntityType.workShift, id: sh.id)));
     }
     for (final e in s[EntityType.calendarEvent].where((x) => onDay(x.utc('startUtc')))) {
       items.add(('${DateFmt.time(AppTime.local(e.utc('startUtc')!))} ${e.str('title')}', Icons.event_outlined, context.accentOf(AppModule.life), () => openEditor(context, EntityType.calendarEvent, id: e.id)));
@@ -788,7 +788,7 @@ class ShiftsScreen extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: RecordTile(
-                  accent: x['shiftType'] == 'night' ? AppColors.bronze : context.accentOf(AppModule.life),
+                  accent: x['shiftType'] == 'night' ? context.accentOf(AppModule.platform) : context.accentOf(AppModule.life),
                   leading: Icon(x['shiftType'] == 'night' ? Icons.nightlight_round : Icons.wb_sunny_outlined),
                   title: DateFmt.day(x.date('shiftDate')!),
                   subtitle: '${DateFmt.time(AppTime.local(x.utc('startUtc')!))} – ${DateFmt.time(AppTime.local(x.utc('endUtc')!))}'

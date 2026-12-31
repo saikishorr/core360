@@ -2,6 +2,11 @@
 
 All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.16.1] - 2026-12-31 - Blue again
+
+- The app has its original blue colours again, in light and dark mode. The black and gold look of 0.16.0 is gone; its new pages, side bar and dashboard stay as they are.
+- Work shifts in the planner and calendar, night shifts, and "Invested" and "Principal share" in Invest360 are light blue in dark mode, so they can be seen. Before 0.16.0 they were dark blue on a dark card.
+
 ## [0.16.0] - 2026-12-31 - Personal operating system
 
 All earlier records, pages and settings are kept. The new features work offline and without an account. Anything that needs a server or an outside service says so and is off until you turn it on.

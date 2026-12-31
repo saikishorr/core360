@@ -85,7 +85,7 @@ class _Logo extends StatelessWidget {
           height: 84,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(Radii.xl),
-            gradient: const LinearGradient(colors: [AppColors.ink, AppColors.bronze], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            gradient: const LinearGradient(colors: [AppColors.navy, AppColors.navyLight], begin: Alignment.topLeft, end: Alignment.bottomRight),
           ),
           child: const Icon(Icons.hub_rounded, color: Colors.white, size: 44),
         ),
