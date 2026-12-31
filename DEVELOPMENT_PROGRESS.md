@@ -9,7 +9,7 @@ Last updated: 2026-12-31. Status legend: ✅ implemented & verified by build/tes
 - Work shifts, night shifts and two Invest360 values use the Core360 accent instead of `navyLight`, which could not be seen on dark cards.
 - `life_ui_test` uses a higher screen, because the add button covered the empty end of a heading and the contrast check measured the button.
 - App icon, home-screen widgets, server and database: unchanged. Verification: **638 Flutter tests**, clean analysis, eight screens drawn and looked at in light and dark mode. Backend and Kotlin tests not repeated, because nothing there changed.
-- 🟡 Not tried on a phone. APKs not built for this version yet.
+- Released as v0.16.1 on GitHub. 🟡 Not tried on a phone.
 
 
 ## Version 0.16.0+26: personal operating system (2026-12-31)
