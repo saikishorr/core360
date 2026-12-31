@@ -19,6 +19,11 @@ const _uuid = Uuid();
 
 String newId() => _uuid.v4();
 
+final _recordId = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
+
+/// Whether [id] looks like the ids made here. The server refuses every change that is sent together with another kind of id.
+bool isRecordId(Object? id) => id is String && _recordId.hasMatch(id);
+
 /// Field that links a child record to its parent, indexed as `parentId` for fast lookups.
 const Map<EntityType, String> _parentField = {
   EntityType.taskItem: 'parentTaskId',
@@ -192,7 +197,21 @@ class LocalStore {
   Future<String> scopedId(String key) async {
     var scope = await db.getValue(ownerKey) ?? await db.getValue(_scopeKey);
     if (scope == null) await db.setValue(_scopeKey, scope = newId());
-    return _uuid.v5(Namespace.url.value, 'core360:$scope:$key');
+    return _scoped(scope, key);
+  }
+
+  static String _scoped(String scope, String key) => _uuid.v5(Namespace.url.value, 'core360:$scope:$key');
+
+  /// [scopedId] for something that may be on this device already: from a version before 0.16.0 under [earlierId], an id made
+  /// of the key alone, or from the time before signing in. Such a record keeps its id.
+  Future<String> recordId(EntityType type, String key, {required String earlierId}) async {
+    final installation = await db.getValue(_scopeKey);
+    for (final id in [earlierId, if (installation != null) _scoped(installation, key)]) {
+      final row = await (db.select(db.records)..where((r) => r.entityType.equals(type.typeName) & r.id.equals(id))).getSingleOrNull();
+      // A deleted record that no server accepted may have been refused because of this id, so it is not used again.
+      if (row != null && !(row.isDeleted && row.version == 0)) return id;
+    }
+    return scopedId(key);
   }
 
   // ---------------------------------------------------------------- writes

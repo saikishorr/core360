@@ -22,14 +22,8 @@ class AppCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: accent == null
-            ? content
-            : IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Container(width: 4, color: accent),
-                  Expanded(child: content),
-                ]),
-              ),
+        // A border takes the height of the content. Measuring it first went wrong where a checkbox title wraps.
+        child: accent == null ? content : Container(decoration: BoxDecoration(border: BorderDirectional(start: BorderSide(color: accent!, width: 4))), child: content),
       ),
     );
   }
@@ -290,7 +284,7 @@ class Pill extends StatelessWidget {
       decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(Radii.sm)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 12, color: c), const SizedBox(width: 4)],
-        Text(text, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c, fontWeight: FontWeight.w600)),
+        Flexible(child: Text(text, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c, fontWeight: FontWeight.w600))),
       ]),
     );
   }

@@ -1,6 +1,21 @@
 # Core360 – Development Progress
 
-Last updated: 2026-12-29. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+Last updated: 2026-12-31. Status legend: ✅ implemented & verified by build/tests · 🟡 implemented, not yet verified on a device/real infrastructure · 🟠 partial · ⬜ not started.
+
+
+## Version 0.16.0+26: personal operating system (2026-12-31)
+
+Stages, decisions and the list of older bugs fixed on the way: [PROGRESS_PERSONAL_OS.md](PROGRESS_PERSONAL_OS.md). Design: "Personal operating system layer" in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+- **Data:** 12 new synced types (124 in all) and two columns on `infra_assets`; migrations `PersonalOs` and `InfraDetails` only add. Update the server before the apps.
+- **Core:** assistant (`core/assistant`), automation (`core/domain/automation.dart`), analytics and review (`core/domain/review.dart`), knowledge graph, encrypted backup (`core/backup`), GitHub and calendar file (`core/integrations`).
+- **Screens:** knowledge, learning workspace, skill matrix, decisions, timeline, net worth & health, salary plan, tax estimate, assets, architecture lab, incidents, client conversations, integrations; new look, side rail, two dashboard columns.
+- **Sync:** ids that are derived from a key now contain the account (`LocalStore.scopedId`, `recordId`). After an update that adds record types, the app pulls everything once (`sync.types`), because older versions skipped them.
+- **Speed:** outbox index (device schema 5), decoded records are kept, record decoding off the UI thread; `test/large_data_test.dart` guards it with 40,000 records.
+- Verification: **638 Flutter tests**, clean analysis, **88 Kotlin tests**, **262 backend unit tests**, integration tests **127 on SQLite, 132 on PostgreSQL 18**; migration up, down and up again with data in all 117 older tables; checks against a real API process; every screen opened at 320, 360 and 1280 px with text sizes up to 200 %.
+- 🟡 Not verified: a phone or emulator, GitHub with a real token, a real model service, importing the `.ics` file into a calendar app, a server upgrade with real data.
+- 🟠 Not built: Google Calendar sync, AWS, live share prices, brokers, desktop and web versions. The app shows the first four as not available.
+- Known: Flutter 3.50.1 can log one "null check" error in its accessibility code when the whole page stack is replaced at 360 px and 200 % text. The app opens pages on top of each other, where it does not happen.
 
 
 ## Version 0.15.0+25: timed workouts, Android 7 import (2026-12-29)

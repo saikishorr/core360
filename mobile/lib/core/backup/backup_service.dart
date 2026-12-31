@@ -21,7 +21,7 @@ final class RestoreReport {
 
 /// What a restore would do, before anything is written.
 final class RestorePreview {
-  const RestorePreview({required this.missing, required this.deleted, required this.same, required this.different, required this.unknownTypes});
+  const RestorePreview({required this.missing, required this.deleted, required this.same, required this.different, required this.unknownTypes, this.invalid = 0});
 
   /// Records that are not on this device, by type.
   final Map<EntityType, int> missing;
@@ -33,6 +33,9 @@ final class RestorePreview {
   /// Records that were changed since; this device keeps its version.
   final int different;
   final Set<String> unknownTypes;
+
+  /// Records with an id that Core360 never makes, e.g. in a file changed by hand. They are left out, because the server would refuse them.
+  final int invalid;
 
   int get missingCount => missing.values.fold(0, (a, b) => a + b);
 }
@@ -97,7 +100,7 @@ abstract final class BackupService {
 
   static Future<RestorePreview> preview(LocalStore store, Map<String, List<Json>> data) async {
     final missing = <EntityType, int>{};
-    var deleted = 0, same = 0, different = 0;
+    var deleted = 0, same = 0, different = 0, invalid = 0;
     for (final type in EntityType.values) {
       final rows = data[type.typeName];
       if (rows == null || rows.isEmpty) continue;
@@ -109,12 +112,14 @@ abstract final class BackupService {
           _sameContent(mine, r) ? same++ : different++;
         } else if (gone.contains(r['id'])) {
           deleted++;
-        } else if (r['id'] is String) {
+        } else if (isRecordId(r['id'])) {
           missing[type] = (missing[type] ?? 0) + 1;
+        } else {
+          invalid++;
         }
       }
     }
-    return RestorePreview(missing: missing, deleted: deleted, same: same, different: different, unknownTypes: _unknown(data));
+    return RestorePreview(missing: missing, deleted: deleted, same: same, different: different, unknownTypes: _unknown(data), invalid: invalid);
   }
 
   /// Restores records that do not exist yet (ids are preserved, existing records are never overwritten).
@@ -134,7 +139,7 @@ abstract final class BackupService {
         final fresh = <Json>[], again = <Json>[];
         for (final record in rows) {
           final id = record['id'];
-          if (id is! String || !seen.add(id)) {
+          if (id is! String || !isRecordId(id) || !seen.add(id)) {
             skipped++;
           } else {
             // A deployment takes its environment kind from another record, which only save() looks up.

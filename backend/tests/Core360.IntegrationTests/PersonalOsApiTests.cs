@@ -44,6 +44,8 @@ public sealed class PersonalOsApiTests(ApiFactory factory)
         var (c, _) = await factory.RegisterAsync();
         Assert.Equal(HttpStatusCode.Created, (await c.PostJsonAsync("/api/v1/architecture-diagrams", new { title = "Shop", kind = "system", diagramText = "web -> api: HTTPS" })).StatusCode);
         await Rejects(c, "architecture-diagrams", new { title = "Leaky", kind = "system", diagramText = "api -> db: Password=hunter2" });
+        await Rejects(c, "architecture-diagrams", new { title = "Leaky", kind = "system", diagramText = "web -> api", notes = "-----BEGIN PRIVATE KEY-----" });
+        await Rejects(c, "service-incidents", new { title = "Down", severity = "high", status = "investigating", startedAtUtc = "2026-03-01T10:00:00Z", timeline = "10:05 key was -----BEGIN RSA PRIVATE KEY-----" });
         await Rejects(c, "service-incidents", new { title = "Down", severity = "high", status = "resolved", startedAtUtc = "2026-03-01T10:00:00Z" });
         await Rejects(c, "service-incidents", new { title = "Down", severity = "high", status = "resolved", startedAtUtc = "2026-03-01T10:00:00Z", resolvedAtUtc = "2026-03-01T09:00:00Z" });
         Assert.Equal(HttpStatusCode.Created, (await c.PostJsonAsync("/api/v1/infra-assets", new { name = "AWS production", kind = "cloudAccount", status = "active" })).StatusCode);

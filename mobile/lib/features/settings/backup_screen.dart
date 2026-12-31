@@ -238,6 +238,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         if (v.different > 0) Text('${_count(v.different, 'record')} changed since: this phone keeps its version'),
         if (plan.files.isNotEmpty) Text(_count(plan.files.length, 'document file')),
         if (v.unknownTypes.isNotEmpty) Text('Not known to this version and left out: ${v.unknownTypes.join(', ')}'),
+        if (v.invalid > 0) Text('${_count(v.invalid, 'record')} with an invalid id, left out'),
         if (v.deleted > 0)
           SwitchListTile(contentPadding: EdgeInsets.zero, title: Text('Bring back ${_count(v.deleted, 'record')} deleted on this phone'), value: _withDeleted, onChanged: _busy != null ? null : (x) => setState(() => _withDeleted = x)),
         const SizedBox(height: Spacing.sm),

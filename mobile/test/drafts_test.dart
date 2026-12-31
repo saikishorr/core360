@@ -27,7 +27,7 @@ void main() {
     final d = Drafts.fromNative(native('DEBIT:45000:1:swiggy', 45000, merchant: 'swiggy@icici', kind: 'FOOD_DELIVERY'));
     expect(d['kind'], 'foodDelivery');
     expect(d['status'], 'pending');
-    expect(d['id'], Drafts.draftId('DEBIT:45000:1:swiggy'));
+    expect(d['id'], isNull, reason: 'the id depends on the account');
 
     final upi = Drafts.fromNative(native('k2', 45000, merchant: 'Swiggy', at: t0.add(const Duration(seconds: 40))));
     final noMerchant = Drafts.fromNative(native('k3', 45000, at: t0.add(const Duration(minutes: 2))));

@@ -165,14 +165,12 @@ class DocumentFiles {
     return out;
   }
 
-  static final _uuid = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$', caseSensitive: false);
-
   /// Puts files of a backup back whose document exists and has no file here. The target name comes from the checked record id
   /// and a known file type, never from a name inside the backup. Returns the number of files.
   Future<int> restoreFiles(String backup, String password, Map<String, String> files) async {
     final targets = <String, String>{};
     for (final MapEntry(key: id, value: name) in files.entries) {
-      if (!_uuid.hasMatch(id) || mimeFor(name) == null || await localPath(id) != null || await store.get(EntityType.document, id) == null) continue;
+      if (!isRecordId(id) || mimeFor(name) == null || await localPath(id) != null || await store.get(EntityType.document, id) == null) continue;
       targets[id] = p.join((await _dir()).path, '$id${p.extension(name).toLowerCase()}');
     }
     if (targets.isEmpty) return 0;

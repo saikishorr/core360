@@ -1,7 +1,7 @@
 # Core360 – Database Schema
 
-* **Server:** PostgreSQL (tested with 17/18). Migrations: `backend/src/Core360.Infrastructure/Persistence/Migrations`. Generated idempotent SQL: [`docs/sql/initial_schema.sql`](docs/sql/initial_schema.sql) – **117 tables (+ `__ef_migrations_history`)**. Migrations: `InitialSchema`, `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts`, `PlanningAndForecast`, `Commitments`, `RevisionEngine`, `SafeToSpend`, `DevDeskFoundation`, `ReleaseManagement`, `Deployments`, `DevTimeTracking`, `ApiWorkspace`, `DatabaseDocs`, `Infrastructure`, `Monitoring`, `Freelance`, `ProjectFinance`, `Portfolio`, `Invest360Foundation`, `InvestWatchlistsAndAlerts`, `InvestResearchJournal`, `InvestPaperPortfolio`, `HomeFitnessAndDiet`.
-* **Device:** SQLite (Drift) encrypted with SQLite3MultipleCiphers – generic `records` table + `outbox` + `key_values` (see below).
+* **Server:** PostgreSQL (tested with 17/18). Migrations: `backend/src/Core360.Infrastructure/Persistence/Migrations`. Generated idempotent SQL: [`docs/sql/initial_schema.sql`](docs/sql/initial_schema.sql) – **129 tables (+ `__ef_migrations_history`)**. Migrations: `InitialSchema`, `ShiftRoutines`, `EnergyAndWeight`, `CloseOut`, `PassiveSignals`, `PaymentDrafts`, `PlanningAndForecast`, `Commitments`, `RevisionEngine`, `SafeToSpend`, `DevDeskFoundation`, `ReleaseManagement`, `Deployments`, `DevTimeTracking`, `ApiWorkspace`, `DatabaseDocs`, `Infrastructure`, `Monitoring`, `Freelance`, `ProjectFinance`, `Portfolio`, `Invest360Foundation`, `InvestWatchlistsAndAlerts`, `InvestResearchJournal`, `InvestPaperPortfolio`, `HomeFitnessAndDiet`, `GoalAwareFitness`, `WorkoutHabitAutomation`, `ShiftSyncCab`, `PersonalOs`, `InfraDetails`.
+* **Device:** SQLite (Drift) encrypted with SQLite3MultipleCiphers – generic `records` table + `outbox` + `key_values` + `media_days` (see below).
 
 ## Conventions (all user-owned tables)
 
@@ -90,6 +90,18 @@ erDiagram
   review_decks ||--o{ review_cards : cards
   syllabus_topics ||--o{ review_cards : "topic"
   review_cards ||--o{ card_reviews : reviews
+  goals ||--o{ decision_entries : "optional"
+  goals ||--o{ life_events : "optional"
+  skills ||--o{ learning_topics : "optional"
+  skills ||--o{ library_items : "optional"
+  learning_roadmaps ||--o{ learning_topics : "optional"
+  learning_topics ||--o{ learning_entries : "what was learned"
+  projects ||--o{ architecture_diagrams : "optional"
+  infra_assets ||--o{ service_incidents : "optional"
+  deployments ||--o{ service_incidents : "optional"
+  clients ||--o{ client_interactions : conversations
+  loans ||--o{ asset_items : "financed by"
+  transactions ||--o{ salary_allocations : "salary, optional"
 ```
 
 ## Tables by module
@@ -201,7 +213,7 @@ Generated planner blocks are ordinary `events` rows: `RoutineKind` Workout/Meal,
 | `dev_time_entries` | `ProjectId`, `TaskItemId` → task_items, `Description`, `State` (Running/Paused/Stopped), `StartedAtUtc`, `LastResumedAtUtc`, `StoppedAtUtc`, `AccumulatedSeconds` (bigint), `IsManual`, `IsBillable`. Indexes `(UserId, StartedAtUtc)`, `(UserId, State)`. |
 | `api_collections`, `api_environments`, `api_requests` | Collections (auth type + variable reference), environments (plain `Variables`, `SecretNames` only), requests (`Method`, `Endpoint`, `Headers`, `QueryParams`, `Body` 200 000, `BodyType`, auth override, `Folder`). Secret values and run history never reach the server; on the device history is the device-only `ApiRequestRun` type. |
 | `database_instances`, `db_tables`, `db_columns`, `saved_queries`, `db_change_records` | Database documentation: inventory (`Engine`, `EngineVersion`, `EnvironmentKind`, `Host`), tables (`SchemaName`, `Name`), columns (`DataType`, `IsNullable`, `IsPrimaryKey`, `IsUnique`, `DefaultValue`, `ReferencesTableId` → db_tables, `ReferencesColumn`), saved SQL (`Kind`, `Sql` 200 000), migrations/backups/restores (`Kind`, `Status`, `OccurredAtUtc`, `Location`, `SizeBytes`). |
-| `infra_assets`, `dns_records`, `backup_schedules` | Infrastructure items (`Kind`, `ParentAssetId` → infra_assets, provider/plan/region/IP/endpoint, `Status`, `RenewalDate`, `AutoRenew`, `ReminderDaysBefore`, `CostMinor`, `Cycle`, `SubscriptionId` → subscriptions), DNS records, backup schedules (`Frequency`, `RetentionDays`, `Location`, `LastSucceededOn`, `AssetId`, `DatabaseId`). Index `(UserId, RenewalDate)`. |
+| `infra_assets`, `dns_records`, `backup_schedules` | Infrastructure items (`Kind`, `ParentAssetId` → infra_assets, provider/plan/region/IP/endpoint, `Status`, `RenewalDate`, `AutoRenew`, `ReminderDaysBefore`, `CostMinor`, `Cycle`, `SubscriptionId` → subscriptions, `OperatingSystem?`, `WebServer?`), DNS records, backup schedules (`Frequency`, `RetentionDays`, `Location`, `LastSucceededOn`, `AssetId`, `DatabaseId`). Index `(UserId, RenewalDate)`. |
 | `monitored_endpoints`, `monitor_results`, `monitor_incidents` | Monitor configuration (user-written) and server-generated results (`CheckedAtUtc`, `IsUp`, `StatusCode`, `DurationMs`, `Error`, `SslExpiresAtUtc`, `ConsecutiveFailures`, `IsManual`; index `(EndpointId, CheckedAtUtc)`) and incidents (`StartedAtUtc`, `ResolvedAtUtc`, `Reason`, `FailedChecks`; index `(EndpointId, ResolvedAtUtc)`). Results older than 7 days are deleted with a delete change. |
 | `clients`, `quotations`, `invoices`, `billing_lines`, `payment_milestones`, `invoice_payments` | Freelance: clients (contact, `TaxId`, `PaymentTermsDays`, `MaintenanceTerms`), quotations and invoices (`Number` – index `(UserId, Number)`, dates, `Status`), lines (`QuantityMilli`, `UnitPriceMinor`, `TaxRateBps`; quotation XOR invoice), milestones (`AmountMinor`, `Status`, `InvoiceId`), payments (`AmountMinor`, `ReceivedOn`, `AccountId` → financial_accounts). `projects.ClientId`, `projects.BudgetMinor`, `projects.ShowInPortfolio`, `transactions.ProjectId` → projects, `infra_assets.ClientId`. A payment's income is a `transactions` row with `SourceType = 'InvoicePayment'` and a deterministic id (unique source index). |
 | `project_environments` | `ProjectId`, `Name`, `Kind` (Development/Testing/Staging/Production), `Url`, `Branch`, `Notes`, `SortOrder`. No credentials. |
@@ -212,15 +224,39 @@ Generated planner blocks are ordinary `events` rows: `RoutineKind` Workout/Meal,
 | `task_items` (additions) | `DevStage` (nullable), `AcceptanceCriteria`, `ActualMinutes`, `ReleaseId` → project_releases. Index `(UserId, ProjectId, DevStage)`. Kinds add Epic/UserStory/Improvement/TechDebt. |
 | `notes` (additions) | Kind adds `Knowledge`; `KnowledgeType`, `ProjectId` → projects, `SourceUrl`. |
 
+### Personal operating system (0.16.0, migrations `PersonalOs` and `InfraDetails`)
+
+Twelve tables with the usual columns and foreign keys to records of the same user. All links to goals, projects, skills and similar are optional, except `client_interactions.ClientId`.
+
+| Table | Key columns and rules |
+|---|---|
+| `decision_entries` | `Title`, `DecidedOn`, `Context`, `Options` (one per line), `Choice`, `Reasoning`, `ExpectedOutcome`, `Confidence` 1–5, `ReviewOn` (not before the decision), `ReviewedOn`, `ActualOutcome`, `OutcomeRating` 1–5, `GoalId`, `ProjectId`, `Tags`. |
+| `life_events` | `Title`, `Kind`, `EventDate`, `RepeatsYearly`, `Description`, `GoalId`, `Tags`. Index `(UserId, EventDate)`. |
+| `period_reviews` | `Kind` (Week/Month/Quarter/Year), `StartDate`, `EndDate`, the answers (`WentWell`, `DidNotWork`, `Improved`, `Unfinished`, `TimeWasted`, `NextChanges`) and `Rating` 1–5. One per kind and start date (validated). The figures of a review are calculated, never stored. |
+| `library_items` | `Title`, `Author`, `Kind` (Book/Article/Video/Course/Paper/Documentation/Other), `Status` (Later/InProgress/Finished/Dropped), `Url`, `TotalUnits`, `CurrentUnit` (≤ total), `StartedOn`, `FinishedOn`, `Rating`, `Notes`, `Tags`, `SkillId`. |
+| `record_links` | A link between any two records: `FromType`, `FromId`, `ToType`, `ToId`, `Label`. No foreign keys, because the target can be of any type; one link per pair, in either direction. Indexes `(UserId, FromId)`, `(UserId, ToId)`. |
+| `learning_topics` | `Title`, `Area`, long texts (`Concept`, `HowItWorks`, `Architecture`, `Examples`, `OwnExplanation`, 50 000), `Exercises`, `Notes`, the date of each step (`UnderstoodOn`, `VisualizedOn`, `ImplementedOn`, `ExplainedOn`, `RevisedOn`), `NextRevisionDate`, `AssessmentScore` 0–100 with `AssessedOn`, `SkillId`, `RoadmapId`, `ProjectId`, `SortOrder`. |
+| `learning_entries` | `Topic`, `LearnedOn`, `Details`, `WhyItMatters`, `PracticalUse`, `Examples`, `RelatedConcepts`, `SelfAssessment` 1–5, `NextRevisionDate`, `RevisedOn`, `LearningTopicId`, `SkillId`, `ProjectId`. |
+| `architecture_diagrams` | `Title`, `Kind`, `DiagramText` (50 000, one connection per line, drawn on the device; text with credentials is refused), `Notes`, `ProjectId`, `InfraAssetId`. |
+| `service_incidents` | `Title`, `Severity`, `Status` (Investigating/Identified/Monitoring/Resolved), `StartedAtUtc`, `ResolvedAtUtc` (required when resolved), `Impact`, `Timeline`, `RootCause`, `Resolution`, `Prevention`, `ProjectId`, `InfraAssetId`, `DeploymentId`. Written by the user; `monitor_incidents` are the automatic ones. |
+| `client_interactions` | `ClientId`, `ProjectId`, `Channel`, `OccurredAtUtc`, `Summary`, `Agreed`, `FollowUpOn`, `FollowUpDone`. |
+| `asset_items` | Things owned or owed that are no account, investment or loan: `Name`, `Kind` (Property/Vehicle/Gold/Electronics/Deposit/Receivable/OtherAsset/OtherLiability), `ValueMinor`, `Currency`, `ValuedOn`, `PurchaseCostMinor`, `PurchasedOn`, `LoanId`, `IncludeInNetWorth`, `IsClosed`, `Notes`. |
+| `salary_allocations` | One plan per `Month` (first day): `SalaryMinor` and its split into `CommitmentsMinor`, `EssentialsMinor`, `EmergencyMinor`, `GoalsMinor`, `InvestmentsMinor`, `FlexibleMinor` (the parts must add up to the salary), `TransactionId`, `ConfirmedAtUtc`, `Notes`. A plan only: it never creates or changes a transaction. |
+
+`infra_assets` gains `OperatingSystem` and `WebServer` (nullable) and the kind `CloudAccount`.
+
 ## Device schema (Drift, `mobile/lib/core/db/app_database.dart`)
 
 | Table | Columns |
 |---|---|
 | `records` | PK `(entityType, id)`, `data` (JSON in server format), `version` (last server-acknowledged, 0 = never synced), `isDeleted`, `dirty`, `sortKey`, `searchText`, `parentId`, `updatedAtMs`. Indexes `(entityType, isDeleted, sortKey)`, `(dirty)`, `(entityType, parentId)` (schema v2). |
-| `outbox` | `seq`, `mutationId`, `entityType`, `entityId`, `operation`, `baseVersion`, `payload`, `status` (pending/rejected/conflict), `lastError`, `serverPayload`, `serverVersion`, `attempts`. |
-| `key_values` | Sync cursor, session, settings, dashboard layout, search history, dismissed insights, signal settings (`signals.settings`), payday checklist. |
+| `outbox` | `seq`, `mutationId`, `entityType`, `entityId`, `operation`, `baseVersion`, `payload`, `status` (pending/rejected/conflict), `lastError`, `serverPayload`, `serverVersion`, `attempts`. Index `(entityType, entityId)` (schema v5). |
+| `key_values` | Sync cursor and the record types known at the last pull (`sync.cursor`, `sync.types`), session, settings, dashboard layout, search history, dismissed insights, signal settings (`signals.settings`), payday checklist, automation rules, assistant consent, time of the last backup. Keys and tokens for outside services are in the Android keystore, not here. |
+| `media_days` | Playing time per day, kind and media id (schema v4). Never synced. |
 
-The new entities need no new Drift tables (they live in `records`). **Schema version 2** (home fitness) adds the index `idx_records_type_parent (entityType, parentId)` for routine-step and meal-plan child lookups; the upgrade only creates the index and keeps every row (tested v1 → v2). Built-in rows keep a local tombstone when deleted so re-seeding never brings them back; the player's running state is `workout.player` and cue settings `workout.cues` in `key_values`. `SignalDay` and `TransactionDraft` are **device-only** by default: `LocalStore.deviceOnly` writes them without outbox entries until the user enables "Sync signal data", which queues the existing rows.
+The new entities need no new Drift tables (they live in `records`). **Schema version 2** (home fitness) adds the index `idx_records_type_parent (entityType, parentId)` for routine-step and meal-plan child lookups; the upgrade only creates the index and keeps every row (tested v1 → v2). Built-in rows keep a local tombstone when deleted so re-seeding never brings them back; the player's running state is `workout.player` and cue settings `workout.cues` in `key_values`. `SignalDay` and `TransactionDraft` are **device-only** by default: `LocalStore.deviceOnly` writes them without outbox entries until the user enables "Sync signal data", which queues the existing rows. `apiRequestRun`, `automationRun`, `assistantChat` and `assistantMessage` exist on the device only and are **never** synced (`LocalStore.neverSynced`). Schema versions 4 (`media_days`) and 5 (outbox index) only add. An app skips record types it does not know; after an update that adds types, the sync engine pulls everything once more.
+
+**Ids of generated records** are UUIDv5 values of the account and the origin of the record (`LocalStore.scopedId`), so two devices of one account create the same record and two accounts never share one. `LocalStore.recordId` keeps an id that an earlier version gave the record.
 
 **Android-side store (Kotlin, `SharedPreferences` `core360_signals`, app-private, excluded from backups):** signal settings, the plan pushed by the app (sleep/study/shift windows), the streaming carry state (screen on/off, current foreground app, step-counter baseline), daily aggregates (pruned after 60 days), per-hour notification counts (`notif:{date}`), parsed payment drafts (kept 2 days for de-duplication) and the workplace geofence centre. Raw usage events and notification text are never stored.
 
@@ -237,6 +273,16 @@ CORE360_DESIGN_CONNECTION="Host=localhost;Database=core360;Username=core360;Pass
 dotnet ef migrations script -i -p src/Core360.Infrastructure -o ../docs/sql/initial_schema.sql
 ```
 The API can also apply migrations at start-up with `Database__MigrateOnStartup=true` (default in Development and in docker-compose).
+
+### Rolling back 0.16.0
+
+`PersonalOs` and `InfraDetails` only add twelve tables and two nullable columns. To go back to 0.15.0, remove them before starting the older API. This drops the new tables with their records, so export the data first:
+
+```bash
+dotnet ef database update ShiftSyncCab -p src/Core360.Infrastructure
+```
+
+Upgrade, rollback and a second upgrade were checked on PostgreSQL 18 with a row in each of the 117 older tables; the older data stayed unchanged.
 
 ### Goal-aware fitness profile (0.6.0)
 

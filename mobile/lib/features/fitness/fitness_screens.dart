@@ -576,7 +576,7 @@ class _FitnessSetupScreenState extends ConsumerState<FitnessSetupScreen> {
                       children: [
                         const Icon(Icons.health_and_safety_outlined, color: AppColors.warning),
                         const SizedBox(width: Spacing.sm),
-                        Text('Before you start', style: t.titleMedium),
+                        Expanded(child: Text('Before you start', style: t.titleMedium)),
                       ],
                     ),
                     const SizedBox(height: Spacing.sm),

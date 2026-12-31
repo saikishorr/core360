@@ -1,6 +1,6 @@
-# Core360 – Personal ERP
+# Core360 – Personal operating system
 
-**Life, Wealth and Career in Sync.** An offline-first personal ERP for Android, with an optional self-hosted sync server, for people who want to run their tasks, shifts, money and career from one app.
+**Life, Wealth and Career in Sync.** An offline-first personal operating system for Android, with an optional self-hosted sync server, for people who want to run their tasks, shifts, money, learning and projects from one app.
 
 ![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-3.14-0175C2?logo=dart&logoColor=white)
@@ -10,7 +10,7 @@
 
 ## Overview
 
-Core360 joins four connected modules: **LifeOS** (time and wellbeing), **FinTrack** (money, including the **Invest360** portfolio tracker), **CareerOS** (work and learning) and **DevDesk** (developer workspace). It also has a customisable dashboard and a rule-based "Personal Intelligence Engine". The Flutter app stores everything in an encrypted on-device database and works fully offline, with no account needed. If you deploy the ASP.NET Core backend, you can sign in and sync across devices: every record is versioned, conflicts are detected, and you resolve them yourself instead of having changes overwritten silently.
+Core360 joins four connected modules: **LifeOS** (time and wellbeing), **FinTrack** (money, including the **Invest360** portfolio tracker), **CareerOS** (work and learning) and **DevDesk** (developer workspace). A customisable dashboard, a knowledge base, analytics, automation rules, explained recommendations and an assistant connect them. The Flutter app stores everything in an encrypted on-device database and works fully offline, with no account needed. If you deploy the ASP.NET Core backend, you can sign in and sync across devices: every record is versioned, conflicts are detected, and you resolve them yourself instead of having changes overwritten silently.
 
 Version **0.16.0** (build 26). Media: local music folders plus opt-in live radio. Enable Settings → Media → Live radio, then open Music → Radio. Audius remains removed. See [CHANGELOG.md](CHANGELOG.md) and the [APK downloads](https://github.com/saikishorr/core360/releases/latest).
 
@@ -25,6 +25,14 @@ Version **0.16.0** (build 26). Media: local music folders plus opt-in live radio
 - A month calendar and agenda covering tasks, shifts, events, interviews, renewals, leave and holidays
 - Habits (streaks, consistency), health tracking (sleep, water, weight, workouts, meals, steps, mood), goals and milestones, notes and a journal – plus home fitness and a weight-gain diet (below)
 - Recovery: a clean-day streak, daily check-in, SOS screen and a journal of urges and slips
+- A decision journal (options, reasoning, expected and actual outcome) with review dates, and a timeline of milestones and important dates
+
+### Assistant, automation, knowledge and analytics
+
+- **Assistant:** answers questions such as "Plan my day", "How much can I spend today?" or "What should I learn next?" from your own records, on the phone and without a network. A language model (Claude, any OpenAI-compatible service or your own server) is optional and off by default. Each area of your data must be allowed separately, the exact text can be checked before it is sent, and suggested records are saved only after you confirm them.
+- **Automation:** eight rules, all off by default, add tasks and reminders when something happens (shift conflicts, salary received, project deadlines, expiring domains and certificates, decisions and clients to follow up, and others). They never change or delete records, and every step is logged and can be undone.
+- **Knowledge:** one search over notes, learning entries, library, snippets and decisions; links between any two records, shown as a graph; revision dates; a library for books, articles, videos and courses; a Markdown editor with preview and checklists.
+- **Analytics & review:** 17 measures compared by day, week, month, quarter or year, each with its definition and a table of values, and a guided review of a period.
 
 ### For late, overnight and rotating shifts
 
@@ -56,6 +64,8 @@ Version **0.16.0** (build 26). Media: local music folders plus opt-in live radio
 - Income, expenses, transfers and adjustments with validation, plus recurring transactions that post automatically
 - Budgets with alert thresholds, savings goals with a savings-pace calculator, investments, loans and EMI (principal/interest split), subscriptions
 - Financial dashboard: savings rate, category breakdown, 6-month cash flow, net worth
+- Net worth & health: emergency fund, savings rate and EMI share with their calculation, unusually high expenses, assets (property, vehicles, gold, deposits) and liabilities; a salary plan; a loan payoff calculator
+- Income tax estimate for India (tax year 2026-27, new and old regime, salaried residents below 60, without surcharge and capital gains; not tax advice)
 - **Invest360** (in progress): investment accounts and folios, stocks/ETFs/funds, FIFO holdings with XIRR and allocation, SIP plans and calculator, AMFI NAV refresh, value history and drawdown, paper portfolios, research journal, watchlists and price alerts, and CSV/Excel trade import with reconciliation
 
 ### CareerOS
@@ -64,6 +74,8 @@ Version **0.16.0** (build 26). Media: local music folders plus opt-in live radio
 - Interviews: scheduling one creates a prep task and a reminder and moves the application forward
 - Skills and gap analysis, learning roadmaps and study sessions, projects (milestones, releases), work journal with achievement summaries
 - Employment and salary history (linked to FinTrack), certifications with renewal reminders
+- Learning topics for technical subjects in five steps (understand, visualise, implement, explain, revise) with a self-test and a suggestion of what to learn next; "What I learned" entries with revision dates
+- Skill matrix with evidence, a check of a job description against your skills, and a career timeline
 
 ### DevDesk (developer workspace)
 - Dashboard with projects by status, pending/overdue dev tasks, workflow pipeline, bugs by severity, deadlines, releases, recent technical notes and quick actions (customisable, filter by project).
@@ -74,12 +86,16 @@ Version **0.16.0** (build 26). Media: local music folders plus opt-in live radio
 - Releases with SemVer suggestions and a reviewed draft changelog; deployment tracking with checklists and rollback steps; development time tracking (one timer, manual entries, reports); engineering analytics.
 - API workspace (environments, keystore secrets, request runner with confirmations, masked history, Postman import/export); database documentation (CREATE TABLE import, saved SQL – never executed, backups); infrastructure (domains, SSL, servers, DNS, renewals → FinTrack); server-side website/API monitoring with SSRF protection.
 - Freelance clients, quotations, invoices (GST per line, PDF), milestones and payments recorded in FinTrack exactly once; project budgets and profitability; career portfolio and achievement suggestions; DevDesk insight rules with approval-only actions.
+- Architecture lab: diagrams drawn from a short text, a template or a documented database. Incidents with timeline, root cause and prevention. Client conversations with follow-up dates. Read-only GitHub data on projects (off by default).
 
 ### Platform
 
 - Encrypted local database (SQLite3MultipleCiphers), PIN or biometric app lock with auto-lock
 - Offline sync: an outbox, push/pull with idempotent mutations, a conflict-resolution UI, and background sync through WorkManager
-- Global offline search; weekly, monthly and yearly reviews; exports to CSV, Excel, PDF and JSON; device backup and restore
+- Global offline search; weekly, monthly and yearly reviews; exports to CSV, Excel, PDF and JSON
+- Device backup encrypted with your password, checked by reading it back, with document files included; restoring shows first what would be added and overwrites nothing
+- Side bar, two dashboard columns and keyboard shortcuts on wide screens; dark and light mode
+- An integrations page that shows what is connected, what needs your server and what is not available; events and shifts as a calendar file (.ics)
 - Explainable insights (budget alerts, certification expiry, interview prep, overdue tasks and more). An insight changes data only after you approve it.
 - Document management with version history, plus attachments on tasks and job applications
 - Local notifications with quiet hours and snooze
@@ -88,7 +104,7 @@ Version **0.16.0** (build 26). Media: local music folders plus opt-in live radio
 
 ### Backend API
 
-- A generic, validated REST pipeline for 112 synchronisable entity types (`/api/v1/{resource}`)
+- A generic, validated REST pipeline for 124 synchronisable entity types (`/api/v1/{resource}`)
 - JWT authentication with rotating refresh tokens and reuse detection, account lockout, rate limiting and an audit log
 - Data export and account deletion, health checks (`/health`, `/health/ready`) and Swagger/OpenAPI
 
@@ -209,6 +225,11 @@ Set these with user-secrets locally, or as environment variables, where `__` sta
 - **Quick Add:** create tasks, transactions and other records from the bottom navigation bar.
 - **Pre-fill your data:** go to Settings → *Get the starter template*. Fill it in by hand, or with ChatGPT using [docs/templates/CHATGPT_STARTER_PROMPT.md](docs/templates/CHATGPT_STARTER_PROMPT.md). Then go to Settings → *Import my starter file*. Re-importing never creates duplicates.
 - **Insights:** suggestions explain their reasoning and change data only when you approve them.
+- **Assistant, analytics, automation:** open the ⋮ menu at the top right. Automation rules and the language model are off until you turn them on.
+- **Knowledge, decisions, timeline:** go to Life. **Net worth & health, salary plan, assets, tax estimate:** go to Finance. **Architecture lab, incidents:** go to Dev.
+- **Backup:** go to Settings → Backup and restore, choose a password and save the file outside the phone. The password cannot be recovered. Settings and sign-in are not part of the backup.
+- **Integrations:** go to Settings → Integrations to connect GitHub or save a calendar file.
+- **Keyboard:** Ctrl+1 to Ctrl+5 open the tabs, Ctrl+K search, Ctrl+J the assistant and Ctrl+N quick add.
 - **Focus Shield (Android):** go to Recovery → Focus Shield. It blocks adult sites in every app and can optionally block X/Twitter, Reddit and Tumblr. To keep it on, make it the *Always-on VPN* in system settings. Only one VPN can run at a time, so a VPN or proxy app switches it off, and you get a notification when that happens.
 - **Widgets (Android):** long-press the home screen → Widgets → Core360 → *Today* or *Clean streak*.
 - **Shift routines:** go to Life → Shift routines. Create a shift-day routine, and optionally an off-day routine, then add items such as "Sleep, 60 min after shift end, 7 h". Generated blocks appear in the planner.
@@ -254,8 +275,8 @@ The minimum is **Android 7.0 (API 24)**. Notes for older devices:
 │       └── Core360.IntegrationTests/  # full HTTP pipeline on SQLite in-memory
 ├── mobile/
 │   ├── lib/
-│   │   ├── core/                  # db (Drift), sync, auth, security, domain, entities, theme, widgets, router…
-│   │   └── features/              # dashboard, life, finance, career, insights, search, reports, recovery, settings…
+│   │   ├── core/                  # db (Drift), sync, auth, security, domain, assistant, backup, integrations, entities, theme, widgets, router…
+│   │   └── features/              # dashboard, life, finance, career, devdesk, knowledge, assistant, automation, analytics, insights, settings…
 │   ├── android/                   # Gradle config, Kotlin (Focus Shield VPN, home widgets), key.properties.example
 │   ├── assets/starter/            # starter-file JSON template
 │   └── test/                      # domain, local store / sync, backup & export, widget tests
@@ -348,7 +369,7 @@ cd mobile  && flutter analyze && flutter test --timeout 60s
 cd mobile/android && ./gradlew :app:testFullDebugUnitTest :app:testLiteDebugUnitTest   # Kotlin (JAVA_HOME = Android Studio JBR)
 ```
 
-Last recorded run (2026-11-26, v0.6.0): backend 288/288 passed (215 unit, 73 integration), mobile 265/265 passed with the analyzer clean, and Kotlin 27/27 passed. The app hasn't been run on a physical device or emulator yet, so passive signals, notification capture, geofencing and widgets haven't been verified on a phone. The Docker build hasn't been run locally. [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) has the verification log and the remaining work.
+Last recorded run (2026-12-31, v0.16.0): 262 backend unit tests, 127 integration tests on SQLite and 132 on PostgreSQL 18, 638 app tests with a clean analyzer, and 88 Kotlin tests, all passed (one app test that only writes pictures is skipped). The app hasn't been run on a physical device or emulator, so passive signals, notification capture, geofencing, widgets and the media player haven't been verified on a phone. The Docker build hasn't been run locally. [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) has the verification log and the remaining work.
 
 ## Contributing
 

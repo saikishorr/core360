@@ -10,7 +10,21 @@ import 'wellbeing.dart';
 
 /// Pure helpers for the Passive Signals module (testable without Android).
 abstract final class SignalModel {
-  static String dayId(String isoDate) => const Uuid().v5(Namespace.url.value, 'core360:signalday:$isoDate');
+  /// The id of versions before 0.16.0. Every account had the same one, which a server shared by several accounts accepts only once.
+  static String earlierDayId(String isoDate) => const Uuid().v5(Namespace.url.value, 'core360:signalday:$isoDate');
+
+  /// Stores the daily aggregates of the Kotlin layer. A day that is here already, also from another device, keeps its id.
+  static Future<void> importDays(LocalStore store, Iterable<Map<Object?, Object?>> days) async {
+    final stored = {for (final d in await store.all(EntityType.signalDay)) d.str('date'): d};
+    for (final m in days) {
+      final date = m['date'] as String;
+      final existing = stored[date];
+      final next = record(m, existing: existing);
+      if (!changed(existing, next)) continue;
+      final id = existing?.id ?? await store.recordId(EntityType.signalDay, 'signalday:$date', earlierId: earlierDayId(date));
+      await store.save(EntityType.signalDay, {...next, 'id': id});
+    }
+  }
 
   static String? _iso(Object? ms) => ms is int ? AppTime.isoUtc(DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true)) : null;
 
@@ -20,7 +34,6 @@ abstract final class SignalModel {
     final free = m['longestFreeMinutes'] as int?;
     return {
       ...?existing,
-      'id': dayId(date),
       'date': date,
       'isApproximate': m['approximate'] == true,
       'screenOnMinutes': m['screenOnMinutes'],
@@ -84,7 +97,10 @@ abstract final class SignalModel {
   }
 
   /// Today's signal aggregate (the wake-up day), if any.
-  static Json? day(DataSnapshot s, DateTime date) => s.byId(EntityType.signalDay, dayId(AppTime.isoDate(date)));
+  static Json? day(DataSnapshot s, DateTime date) {
+    final iso = AppTime.isoDate(date);
+    return s[EntityType.signalDay].where((d) => d['date'] == iso).firstOrNull;
+  }
 
   /// Sleep estimate to pre-fill the sleep log (user always confirms).
   static SleepPrefill? sleepPrefill(DataSnapshot s, DateTime nowUtc) {

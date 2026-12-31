@@ -25,6 +25,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.Configure<PasswordHasherOptions>(o => o.IterationCount = 220_000); // OWASP 2026 for PBKDF2-HMAC-SHA512; older hashes are replaced at the next sign-in
         services.AddScoped<IAuditLogger, AuditLogger>();
         services.AddScoped<AuthService>();
         services.AddScoped<AccountService>();

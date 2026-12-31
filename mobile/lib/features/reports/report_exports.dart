@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
+import '../../core/utils/csv.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import 'reports_screen.dart';
@@ -116,12 +117,11 @@ List<String> exportColumns(Iterable<Map<String, dynamic>> rows) {
 
 /// One CSV with every fitness and diet record (type column + all fields).
 String fitnessCsv(DataSnapshot s) {
-  String q(Object? v) => v == null ? '' : '"${'$v'.replaceAll('"', '""')}"';
   final all = [for (final t in fitnessExportTypes) for (final r in s[t]) (t, r)];
   final cols = exportColumns(all.map((e) => e.$2));
   return [
     ['type', ...cols].join(','),
-    for (final (t, r) in all) [t.typeName, for (final c in cols) q(r[c])].join(','),
+    for (final (t, r) in all) [t.typeName, for (final c in cols) csvCell(r[c])].join(','),
   ].join('\n');
 }
 

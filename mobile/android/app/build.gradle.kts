@@ -83,5 +83,9 @@ dependencies {
     implementation("androidx.work:work-runtime:2.11.2")
     // Workplace geofence (opt-in) and a single location fix to set it.
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    constraints {
+        // The media player asks for 33.3.1, which has a known flaw (GHSA-xxph-c9ww-hj94).
+        implementation("com.google.guava:guava:33.7.2-android")
+    }
     testImplementation("junit:junit:4.13.2")
 }

@@ -91,10 +91,14 @@ class FakeServer extends ApiClient {
     return {'results': results, 'cursor': changes.length};
   }
 
+  /// The position every pull started from.
+  final pulledFrom = <int>[];
+
   @override
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
     if (offline) throw ApiException('offline');
     final cursor = query!['cursor'] as int;
+    pulledFrom.add(cursor);
     final out = changes.where((c) => c.$1 > cursor).map((c) {
       final key = '${c.$2}/${c.$3}';
       return {'entityType': c.$2, 'entityId': c.$3, 'version': versions[key], 'isDeleted': deleted.contains(key), 'record': records[key]};
@@ -367,6 +371,29 @@ void main() {
       await engine.sync(force: true);
       await expectDeletedEverywhere();
     });
+  });
+
+  test('after an update, records of types the earlier version did not know arrive', () async {
+    final server = FakeServer();
+    final engine = SyncEngine(db: db, store: store, api: server, onStatus: (_) {});
+    addTearDown(engine.dispose);
+    final note = (await store.save(EntityType.note, {'title': 'x', 'entryDate': '2026-01-01'}, runHooks: false))['id'] as String;
+    await engine.sync(force: true);
+
+    // Another device adds a decision. The earlier version skips it, moves on and keeps no list of types.
+    server.records['DecisionEntry/d'] = {'id': 'd', 'title': 'Buy or rent', 'version': 1};
+    server.versions['DecisionEntry/d'] = 1;
+    server.changes.add((server.changes.length + 1, 'DecisionEntry', 'd'));
+    await db.setValue('sync.cursor', '${server.changes.length}');
+    await db.removeValue('sync.types');
+    await store.save(EntityType.note, {'id': note, 'title': 'changed offline', 'entryDate': '2026-01-01'}, runHooks: false);
+
+    server.pulledFrom.clear();
+    await engine.sync(force: true);
+    expect((await store.get(EntityType.decisionEntry, 'd'))?['title'], 'Buy or rent');
+    expect((await store.get(EntityType.note, note))?['title'], 'changed offline');
+    await engine.sync(force: true);
+    expect(server.pulledFrom, [0, server.changes.length], reason: 'only once, then from the stored position');
   });
 
   group('deleting a new record around its first upload', () {

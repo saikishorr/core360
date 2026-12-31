@@ -486,7 +486,8 @@ final class StarterImport {
 
   /// Saves one record through the editor's rules. Returns its id (also when it already existed), or null when invalid.
   Future<String?> _put(EntityType type, String key, Json fields, String label) async {
-    final id = _uuid.v5(_namespace, '${type.typeName}|${key.trim().toLowerCase()}');
+    final name = '${type.typeName}|${key.trim().toLowerCase()}';
+    final id = await store.recordId(type, 'starter:$name', earlierId: _uuid.v5(_namespace, name));
     if (await store.get(type, id) != null) {
       report.alreadyThere++;
       return id;

@@ -1,5 +1,26 @@
 # Core360 – Security
 
+## Security review of 0.16.0 (personal operating system)
+
+| Area | Control | Evidence |
+|---|---|---|
+| Language model (optional) | Off by default. Seven areas of data, each off until allowed. The exact text can be read before it is sent, and it is sent only when the user presses send. What looks like a password, key or token is masked. HTTPS only, except for a model on the phone or in a private network. API keys are in the Android keystore and never in records, sync, backups, exports or error messages. | `assistant_test` |
+| Text from records and models | Records are passed to the model as data, not as instructions. A model can only propose tasks, reminders, notes and learning topics; it cannot change, delete or create money and health records. Each proposal needs a tap. | `assistant_test`, `assistant_ui_test` |
+| Automation | Off by default. Rules only add tasks and reminders. Every step is logged on the phone and can be undone; an undone step is not repeated. | `automation_test` |
+| Backup | The whole file is encrypted with ChaCha20-Poly1305; the key comes from the password (PBKDF2-HMAC-SHA256, random salt). Changed bytes are detected. The file is read back before it is offered. The readable copy needs a confirmation and is deleted from the app after sharing. | `encrypted_backup_test`, `backup_ui_test` |
+| Restore | Shows a preview, adds only missing records, in one transaction. Records with an invalid id are left out. A crafted file cannot write outside the documents folder or replace a file. | `encrypted_backup_test`, `backup_ui_test` |
+| GitHub (optional) | Off by default. Read-only requests, only to `api.github.com`, redirects to other hosts are not followed. Only the repository name and the optional token are sent; the token is in the keystore and is removed on disconnect and sign-out. | `integrations_test` |
+| Calendar file | Titles and times only; places and descriptions need a second switch. The file goes where the user shares it. | `integrations_test` |
+| Isolation of the 12 new record types | Same writer, ownership checks and query filter as all others. Ids of generated records contain the account, so two accounts of one server never collide. | `PersonalOsApiTests`, `account_ids_test` |
+| Credentials in technical records | Infrastructure, diagrams and incidents refuse passwords, `user:pass@` addresses and private keys. Free text such as notes and client conversations is not checked. | `PersonalOsApiTests.Dev_records_reject_credentials` |
+| Passwords | PBKDF2-HMAC-SHA512 with 220,000 iterations, as OWASP recommends (100,000 before). Older hashes are replaced at the next sign-in. | `SecurityRegressionTests` |
+| Exports | Grocery and fitness CSV files neutralise spreadsheet formulas like the other exports. Signing out deletes exported files. | `domain_test`, `backup_export_test`, `backup_ui_test` |
+| Dependencies | 466 public packages (Dart, Android, .NET) were checked against the OSV database on 2026-12-31. One finding: Guava 33.3.1, brought in by the media player (GHSA-xxph-c9ww-hj94, not reachable in the app); pinned to 33.7.2. | `android/app/build.gradle.kts` |
+
+A running API process (production settings, PostgreSQL 18) was also tested: access to another account's records, monitor addresses in private networks, wrong data types, requests that are too large and repeated failed sign-ins were refused; an export contains no password hash or token; deleting an account leaves no rows behind.
+
+**Limits.** This was a review by the developer, not an independent penetration test, and it does not prove the absence of weaknesses. A connected model service receives the text you allow and handles it under its own terms. Masking recognises common forms of secrets, not every one. A forgotten backup password cannot be recovered. The GitHub connection was tested against a simulated server only. Open points are listed under *Known gaps*.
+
 ## DevDesk security review (Phase 5)
 | Area | Finding / control | Evidence |
 |---|---|---|
@@ -27,7 +48,7 @@ This is a personal project. Report vulnerabilities privately to the repository o
 
 | Area | Implementation |
 |---|---|
-| Password storage | ASP.NET Core Identity `PasswordHasher` (PBKDF2-HMAC-SHA512, 100k iterations, per-user salt); automatic rehash when parameters change. |
+| Password storage | ASP.NET Core Identity `PasswordHasher` (PBKDF2-HMAC-SHA512, 220,000 iterations, per-user salt); automatic rehash at sign-in when parameters change. |
 | Password policy | ≥ 8 characters, letters and digits, ≤ 128. |
 | Brute force | 5 failed logins → 15 min lockout; per-IP rate limit 10/min on auth endpoints; uniform "Invalid email or password" message and dummy hashing for unknown emails. |
 | Tokens | JWT access tokens (HS256, 15 min, issuer/audience/lifetime validated, 30 s skew). Opaque 384-bit refresh tokens, **stored only as SHA-256 hashes**, rotated on every use; reuse of a rotated token revokes the whole family; logout revokes the family. Every request also checks the account and its security stamp, so a password change or account deletion ends all sessions immediately; the device that changed the password receives new tokens. |
@@ -41,8 +62,8 @@ This is a personal project. Report vulnerabilities privately to the repository o
 | Account rights | Full JSON export (`GET /account/export`) and permanent deletion (`POST /account/delete`, password required). |
 | Device data | Database encrypted with SQLite3MultipleCiphers using a random 256-bit key in Android Keystore (flutter_secure_storage); tokens in secure storage; Android backups disabled (`allowBackup=false`); sign-out wipes local data and credentials. Data of an expired session is kept for the same account only; another account must erase it first. |
 | App lock | Optional 4-digit PIN (salted, 20k-iteration SHA-256, constant-time compare, escalating cool-down after 5 failures that survives restarts), optional biometrics (`local_auth`, biometric-only), auto-lock after configurable inactivity, lock on cold start. |
-| Integrations | All future integrations (GitHub, calendars, Gmail, Drive, statement import, OCR, AI) are disabled until explicitly configured; no automatic access to accounts, emails or documents. |
-| Documents | Files stored under `{Storage:Root}/{userId}/{random}`; keys never derive from user input and every read checks the key's owner; storage fields are server-managed (clients cannot point a record at another blob); 25 MB limit; MIME allow-list (no HTML/executables); downloads use `nosniff`; account deletion removes the user's files. On the device files live in app-private storage and are deleted on sign-out. Device JSON backups are **not encrypted** – store them safely. |
+| Integrations | GitHub (read-only) and the language model are off until the user turns them on. Google Calendar, AWS, live share prices and brokers are not connected and are shown as not available. No automatic access to accounts, emails or documents. |
+| Documents | Files stored under `{Storage:Root}/{userId}/{random}`; keys never derive from user input and every read checks the key's owner; storage fields are server-managed (clients cannot point a record at another blob); 25 MB limit; MIME allow-list (no HTML/executables); downloads use `nosniff`; account deletion removes the user's files. On the device files live in app-private storage and are deleted on sign-out. Device backups are encrypted with a password; the readable JSON copy is **not** – delete it after use. |
 | Containers | API runs as the non-root `app` user; Postgres is only on an internal network; API port bound to 127.0.0.1 for the reverse proxy. |
 
 ## Passive signals and notification capture (Android, opt-in)
@@ -66,7 +87,9 @@ Every signal is **off by default**, has its own switch and an explanation screen
 * Email verification and password recovery need an email provider (endpoint returns 501 until then).
 * Open risks from the last review: [security assessment 2026-12-28](docs/audits/SECURITY_ASSESSMENT_2026-12-28.md).
 * Firebase Cloud Messaging is not wired (requires your Firebase project files); reminders use on-device notifications.
-* A formal penetration test / dependency audit is part of Phase 8.
+* No independent penetration test has been done.
+* The change feed, expired refresh tokens and audit log on the server are never pruned.
+* Screenshots and the recent-apps preview can show app content.
 
 ## Operational checklist
 1. Generate a random signing key: `openssl rand -base64 48` → `JWT_SIGNING_KEY`.

@@ -11,7 +11,18 @@ import 'snapshot.dart';
 abstract final class Drafts {
   static const _uuid = Uuid();
 
-  static String draftId(String dedupeKey) => _uuid.v5(Namespace.url.value, 'core360:draft:$dedupeKey');
+  /// The id of versions before 0.16.0. Two people with one bank account got the same id for the same payment, and a server
+  /// shared by both refused the second draft and its transaction.
+  static String earlierDraftId(String dedupeKey) => _uuid.v5(Namespace.url.value, 'core360:draft:$dedupeKey');
+
+  static Future<String> draftId(LocalStore store, String dedupeKey) =>
+      store.recordId(EntityType.transactionDraft, 'draft:$dedupeKey', earlierId: earlierDraftId(dedupeKey));
+
+  /// One grocery draft per week, so that the week's shopping becomes one transaction.
+  static Future<String> groceryDraftId(LocalStore store, DateTime monday) {
+    final week = 'fitness:grocery-draft:${AppTime.isoDate(monday)}';
+    return store.recordId(EntityType.transactionDraft, week, earlierId: _uuid.v5(Namespace.url.value, 'core360:$week'));
+  }
 
   static String transactionId(String draftId) => _uuid.v5(Namespace.url.value, 'core360:draft-tx:$draftId');
 
@@ -20,9 +31,8 @@ abstract final class Drafts {
     return parts.first + parts.skip(1).map((p) => p.isEmpty ? p : p[0].toUpperCase() + p.substring(1)).join();
   }
 
-  /// Draft record from the Kotlin queue (parsed fields only).
+  /// Draft record from the Kotlin queue (parsed fields only), without an id.
   static Json fromNative(Map<Object?, Object?> m) => {
-        'id': draftId(m['key'] as String),
         'status': 'pending',
         'direction': m['direction'] as String,
         'kind': _camel(m['kind'] as String),
@@ -155,8 +165,8 @@ abstract final class Drafts {
   static Future<int> importNative(LocalStore store, List<Map<Object?, Object?>> queued, {required String? defaultAccountId, required DataSnapshot Function() snapshot, List<String>? paydayChecklist}) async {
     var added = 0;
     for (final m in queued) {
-      final incoming = fromNative(m);
-      final existing = await store.get(EntityType.transactionDraft, incoming.id);
+      final incoming = {...fromNative(m), 'id': await draftId(store, m['key'] as String)};
+      final existing = await store.get(EntityType.transactionDraft, incoming['id'] as String);
       Json draft;
       if (existing == null) {
         final all = await store.all(EntityType.transactionDraft);

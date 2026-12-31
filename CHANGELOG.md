@@ -4,7 +4,79 @@ All notable changes to Core360. Format: [Keep a Changelog](https://keepachangelo
 
 ## [0.16.0] - 2026-12-31 - Personal operating system
 
-- Work in progress on `feature/personal-os`; see PROGRESS_PERSONAL_OS.md.
+All earlier records, pages and settings are kept. The new features work offline and without an account. Anything that needs a server or an outside service says so and is off until you turn it on.
+
+**Before upgrading a server:** back up the database, and update the server before the apps, because an older server refuses the new record types. The upgrade adds 12 tables and two columns and changes no existing data.
+
+### Assistant and automation
+
+- Add an assistant (⋮ menu, or Ctrl+J) that answers from your own records on the phone, for example "Plan my day", "How much can I spend today?" or "Which projects need attention?".
+- Optional: connect a language model – Claude, any OpenAI-compatible service, or a model on your own server. You choose which areas it may read, can check the exact text before it is sent, and confirm every task, reminder, note or learning topic it suggests.
+- Add automation (⋮ menu): eight rules that add tasks and reminders, for example when a shift overlaps an event, a salary arrives or a domain is about to expire. All are off by default, never change or delete your records, and can be undone step by step.
+
+### Knowledge, learning and career
+
+- Add a Knowledge page with one search over notes, learning entries, library, snippets and decisions, a graph of linked records, "What I learned" entries with revision dates, and a library for books, articles, videos and courses.
+- Notes have a Markdown editor with preview, checklists you can tick while reading, and links to other records.
+- Add learning topics (AWS, Linux, networking, databases and more) with five steps – understand, visualise, implement, explain, revise –, a self-test and a suggestion of what to learn next.
+- Add a skill matrix, a check of a job description against your skills, and a career timeline.
+
+### Life and money
+
+- Add a decision journal that asks you later how a decision turned out, and a timeline of milestones and important dates.
+- Add Net worth & health: emergency fund, savings rate and EMI share, each with its calculation, plus expenses that are unusually high for their category.
+- Add assets (property, vehicles, gold, deposits) to the net worth, a salary plan, and a loan payoff calculator for extra payments.
+- Add an income tax estimate for India (tax year 2026-27, new and old regime) for salaried residents below 60. Surcharge and capital gains are not included.
+
+### DevDesk
+
+- Add an architecture lab that draws diagrams from a short text, a template or a documented database.
+- Add incidents with timeline, root cause and prevention, and client conversations with follow-up dates.
+- Projects can show the last push, commits, open issues and the latest release from GitHub (read-only, off by default).
+- Servers record their operating system and web server, and show their monitors and backups.
+
+### Analytics, backup and integrations
+
+- Add Analytics & review (⋮ menu): 17 measures compared by day, week, month, quarter or year, each with its definition and a table of its values, and a guided review of a period.
+- Backups can be encrypted with a password, include document files and are read back to check them. Restoring first shows what would be added; nothing on the phone is overwritten or deleted.
+- Add Settings → Integrations, which shows what is connected, what needs your server and what is not available. Events and shifts can be saved as a calendar file (.ics).
+
+### Design
+
+- New black and gold look in dark and light mode, a side bar and two dashboard columns on wide screens, keyboard shortcuts, and a grouped quick-add menu.
+- More dashboard cards: coming up, revision, net worth, websites and incidents, weekly review. Cards without content no longer leave gaps.
+
+### Fixed: data and sync
+
+- Fix: recurring payments due on the 29th to 31st skipped February and then stayed on the 3rd.
+- Fix: with several accounts on one server, the second person's close-outs, payday checklists, starter files, revision decks, grocery drafts and drafts of a shared bank account were refused. If this happened to you, delete the refused records and add or import them again.
+- Fix: records of a type that your version did not know yet were skipped by sync and stayed missing after the update. The app now fetches everything once after such an update.
+- Fix: one restored record with an invalid id stopped the whole sync. Such records are left out and shown in the preview.
+- Fix: turning on "Sync signal data" also queued the API request history, which belongs on the phone only.
+- Fix: a meal slot without foods broke the whole diet day.
+- Fix: leaving a form with unsaved changes discarded them without asking.
+- Fix: a monitor whose last check was long ago still looked up or down; old results are now marked as saved.
+
+### Fixed: speed
+
+- Saving and syncing no longer slow down with many unsent changes (restoring 20,000 records: 50 seconds before, about one now).
+- With years of data (measured with 40,000 records), saving a task no longer takes seconds, and the dashboard, task list and analytics open more than ten times faster.
+- Server search is about ten times faster for words not searched before.
+
+### Fixed: display and accessibility
+
+- Fix: empty pages, quick add, the job stage selector and thirteen dropdowns overflowed on small phones, with large text or with long names. The calendar, coloured cards and labels now also fit with Android's largest text size.
+- Fix: the notes page failed when a note had no date.
+- Status colours are readable in light mode, checkboxes have names for screen readers, links on dashboard cards are large enough to tap, and income and expenses can be told apart without red and green.
+
+### Security
+
+- Signing out also deletes exported reports and readable backups from the app's private storage.
+- Grocery and fitness CSV exports are protected against spreadsheet formulas, like the other exports.
+- Server: stronger password hashing (existing passwords are upgraded at the next sign-in), and replies no longer name the server software.
+- Diagrams and incidents that contain a password or a private key are refused, as in the other DevDesk records.
+- Android: Guava, a library used by the media player, is set to a version without a known vulnerability.
+- Details and open points: [SECURITY.md](SECURITY.md).
 
 
 ## [0.15.0] - 2026-12-29 - Timed workouts and Android 7 import

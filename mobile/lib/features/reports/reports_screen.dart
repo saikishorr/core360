@@ -15,6 +15,7 @@ import '../../core/domain/invest.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/csv.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/providers.dart';
@@ -295,13 +296,6 @@ Future<File> exportTransactionsCsv(DataSnapshot s) =>
 String transactionsCsv(DataSnapshot s) {
   final accounts = s.index(EntityType.financialAccount);
   final categories = s.index(EntityType.financialCategory);
-  String esc(Object? v) {
-    final text = '${v ?? ''}';
-    // Neutralise spreadsheet formula injection and quote special characters.
-    final safe = RegExp(r'^[=+\-@]').hasMatch(text) && v is! num ? "'$text" : text;
-    return safe.contains(RegExp(r'[",\n]')) ? '"${safe.replaceAll('"', '""')}"' : safe;
-  }
-
   final rows = [...s[EntityType.transaction]]..sort((a, b) => a.str('occurredAtUtc').compareTo(b.str('occurredAtUtc')));
   final buffer = StringBuffer('Date,Type,Amount (INR),Account,To account,Category,Merchant,Payment method,Status,Notes,Tags\n');
   for (final t in rows) {
@@ -317,7 +311,7 @@ String transactionsCsv(DataSnapshot s) {
       t['status'],
       t['notes'],
       t['tags'],
-    ].map(esc).join(','));
+    ].map(csvCell).join(','));
   }
   return buffer.toString();
 }

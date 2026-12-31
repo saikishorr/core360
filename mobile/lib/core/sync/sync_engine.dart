@@ -51,6 +51,7 @@ class SyncEngine {
   final Future<void> Function()? afterPush;
 
   static const _cursorKey = 'sync.cursor';
+  static const _typesKey = 'sync.types';
   static const _lastSyncKey = 'sync.lastAt';
   static const pushBatch = 100;
 
@@ -282,8 +283,19 @@ class SyncEngine {
     }
   }
 
+  /// An app skips record types it does not know yet and moves on. After an update that adds types, everything is pulled
+  /// once more so that those records arrive; records that are already up to date are left alone.
+  Future<int> _startCursor() => db.transaction(() async {
+    final known = (await db.getValue(_typesKey))?.split(',').toSet() ?? const <String>{};
+    if (!EntityType.values.every((t) => known.contains(t.typeName))) {
+      await db.removeValue(_cursorKey);
+      await db.setValue(_typesKey, EntityType.values.map((t) => t.typeName).join(','));
+    }
+    return int.tryParse(await db.getValue(_cursorKey) ?? '') ?? 0;
+  });
+
   Future<void> _pull() async {
-    var cursor = int.tryParse(await db.getValue(_cursorKey) ?? '') ?? 0;
+    var cursor = await _startCursor();
     while (true) {
       final response = await api!.get('/api/v1/sync/pull', query: {'cursor': cursor, 'limit': 500}) as Map;
       final changes = (response['changes'] as List).cast<Map>();

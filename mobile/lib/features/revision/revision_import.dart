@@ -150,7 +150,8 @@ final class RevisionImport {
 
   /// Same defaults, required-field checks and validation as the editor; deterministic id from [key].
   Future<String?> _put(EntityType type, String key, Json fields, String label) async {
-    final id = _uuid.v5(_namespace, '${type.typeName}|${key.trim().toLowerCase()}');
+    final name = '${type.typeName}|${key.trim().toLowerCase()}';
+    final id = await store.recordId(type, 'revision:$name', earlierId: _uuid.v5(_namespace, name));
     if (await store.get(type, id) != null) {
       report.alreadyThere++;
       return id;

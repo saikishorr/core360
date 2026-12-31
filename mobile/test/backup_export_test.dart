@@ -28,7 +28,7 @@ class _ExportApi extends ApiClient {
     'formatVersion': 1,
     'data': {
       'Note': [
-        for (var i = 0; i < notes; i++) {'id': 'n$i', 'title': 'Note $i', 'content': 'Ordinary text for a note', 'entryDate': '2026-01-01'},
+        for (var i = 0; i < notes; i++) {'id': newId(), 'title': 'Note $i', 'content': 'Ordinary text for a note', 'entryDate': '2026-01-01'},
       ],
     },
   };

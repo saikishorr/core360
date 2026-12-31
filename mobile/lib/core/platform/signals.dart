@@ -242,12 +242,7 @@ class SignalsNotifier extends Notifier<SignalsState> {
     await _call<bool>('setPlan', SignalModel.plan(snapshot, AppTime.today()));
     await _call<bool>('refresh');
     final days = await _call<List<Object?>>('getDays') ?? const [];
-    for (final m in days.cast<Map<Object?, Object?>>()) {
-      final id = SignalModel.dayId(m['date'] as String);
-      final existing = await store.get(EntityType.signalDay, id);
-      final next = SignalModel.record(m, existing: existing);
-      if (SignalModel.changed(existing, next)) await store.save(EntityType.signalDay, next);
-    }
+    await SignalModel.importDays(store, days.cast<Map<Object?, Object?>>());
     for (final hook in importHooks) {
       await hook(ref);
     }

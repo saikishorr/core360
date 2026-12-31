@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../db/local_store.dart';
 import '../entities/entity_types.dart';
+import '../utils/csv.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
 import 'calculators.dart';
@@ -533,10 +534,9 @@ List<GroceryLine> groceryList(DataSnapshot s, {double factor = 1}) {
 }
 
 String groceryCsv(List<GroceryLine> lines) {
-  String q(String v) => '"${v.replaceAll('"', '""')}"';
   return [
     'Category,Food,Servings,Quantity,Unit',
-    for (final l in lines) [q(l.category), q(l.food.str('name')), _servings(l.servings), l.quantity.toStringAsFixed(0), l.unit].join(','),
+    for (final l in lines) [l.category, l.food.str('name'), _servings(l.servings), l.quantity.toStringAsFixed(0), l.unit].map(csvCell).join(','),
   ].join('\n');
 }
 

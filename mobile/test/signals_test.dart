@@ -28,7 +28,7 @@ void main() {
       'sleepEndMs': ms(DateTime.utc(2026, 3, 11, 1, 15)),
       'notificationsByHour': List.filled(24, 1).join(','),
     });
-    expect(r['id'], SignalModel.dayId('2026-03-11'));
+    expect(r['id'], isNull, reason: 'the id depends on the account');
     expect(r['longestFreeStartUtc'], '2026-03-10T19:42:00.000Z');
     expect(r['sleepEstimateEndUtc'], '2026-03-11T01:15:00.000Z');
     expect(r['firstUnlockAfterFreeUtc'], isNull);
@@ -130,9 +130,9 @@ void main() {
 
       // Deleting a never-synced device record leaves nothing behind.
       await store.setDeviceOnly(EntityType.signalDay, true);
-      await store.save(EntityType.signalDay, SignalModel.record({'date': '2026-03-12'}));
-      await store.remove(EntityType.signalDay, SignalModel.dayId('2026-03-12'));
-      expect(await store.get(EntityType.signalDay, SignalModel.dayId('2026-03-12')), isNull);
+      final day = await store.save(EntityType.signalDay, SignalModel.record({'date': '2026-03-12'}));
+      await store.remove(EntityType.signalDay, day['id'] as String);
+      expect(await store.get(EntityType.signalDay, day['id'] as String), isNull);
     });
   });
 }

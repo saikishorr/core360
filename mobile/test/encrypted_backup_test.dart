@@ -6,6 +6,7 @@ import 'package:core360/core/backup/backup_service.dart';
 import 'package:core360/core/backup/encrypted_backup.dart';
 import 'package:core360/core/db/app_database.dart';
 import 'package:core360/core/db/local_store.dart';
+import 'package:core360/core/domain/routine.dart';
 import 'package:core360/core/entities/entity_types.dart';
 import 'package:core360/core/utils/formatters.dart';
 import 'package:core360/core/utils/json.dart';
@@ -141,11 +142,26 @@ void main() {
     expect((queued.single.operation, queued.single.baseVersion), ('upsert', 4), reason: 'the server accepts it with the version of the deletion');
   });
 
+  test('a record with an id that Core360 never makes is left out, because the server would refuse everything sent with it', () async {
+    final good = newId();
+    final data = {
+      'Note': [
+        for (final id in <Object?>[good, 'note-1', '../../escape', good.toUpperCase(), 7, null]) {'id': id, 'title': '$id'},
+      ],
+    };
+    final preview = await BackupService.preview(store, data);
+    expect((preview.missingCount, preview.invalid), (1, 5));
+    final report = await BackupService.restoreRecords(store, data);
+    expect((report.added, report.skipped), (1, 5));
+    expect([for (final o in await db.select(db.outbox).get()) o.entityId], [good]);
+    expect([newId(), DeterministicId.create('core360:x')].every(isRecordId), isTrue);
+  });
+
   test('a restore that fails half way changes nothing', () async {
     final data = {
       'Note': [
-        {'id': 'n1', 'title': 'First'},
-        {'id': 'n2', 'title': 'Second', 'bad': Object()},
+        {'id': newId(), 'title': 'First'},
+        {'id': newId(), 'title': 'Second', 'bad': Object()},
       ],
     };
     await expectLater(BackupService.restoreRecords(store, data), throwsA(anything));

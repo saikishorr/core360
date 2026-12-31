@@ -5,9 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../core/db/local_store.dart';
+import '../../core/domain/drafts.dart';
 import '../../core/domain/fitness.dart';
 import '../../core/domain/fitness_data.dart';
 import '../../core/domain/fitness_reschedule.dart';
@@ -530,8 +530,9 @@ class GroceryScreen extends ConsumerWidget {
     if (amount == null || amount <= 0) return;
     final today = AppTime.today();
     final monday = today.subtract(Duration(days: today.weekday - 1));
-    await ref.read(localStoreProvider).save(EntityType.transactionDraft, {
-      'id': const Uuid().v5(Namespace.url.value, 'core360:fitness:grocery-draft:${AppTime.isoDate(monday)}'),
+    final store = ref.read(localStoreProvider);
+    await store.save(EntityType.transactionDraft, {
+      'id': await Drafts.groceryDraftId(store, monday),
       'status': 'pending',
       'direction': 'debit',
       'kind': 'payment',

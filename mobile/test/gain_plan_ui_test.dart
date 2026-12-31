@@ -183,8 +183,14 @@ void main() {
         expect(find.textContaining('· carbs'), findsWidgets);
       }
       await capture(tester, 'plate-$name');
-      // The "Log food" button floats over the list. Text that happens to lie under it is not what this checks.
-      await tester.ensureVisible(find.text('Ate all').first);
+      // The "Log food" button floats over the list. Text that happens to lie under it is not what this checks. Later in the
+      // day more missed meals are listed first, and a list only builds what is near the screen.
+      final ateAll = find.text('Ate all');
+      for (var i = 0; i < 20 && ateAll.evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+        await tester.pump();
+      }
+      await tester.ensureVisible(ateAll.first);
       await tester.pump();
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       handle.dispose();

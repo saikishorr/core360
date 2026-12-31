@@ -4,6 +4,7 @@ import 'package:core360/core/domain/insights.dart';
 import 'package:core360/core/domain/snapshot.dart';
 import 'package:core360/core/entities/entity_types.dart';
 import 'package:core360/core/notifications/notification_planner.dart';
+import 'package:core360/core/utils/csv.dart';
 import 'package:core360/core/utils/formatters.dart';
 import 'package:core360/features/reports/reports_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -198,5 +199,12 @@ void main() {
     expect(csv, contains('1250.50'));
     expect(csv, contains('"\'=HYPERLINK(""x"")"'));
     expect(csv, contains('"a, ""b"""'));
+  });
+
+  test('a CSV cell never starts a formula, and numbers stay numbers', () {
+    expect(
+      [for (final v in ['=1+1', ' =1+1', '\t=1', '@x', '-5', -5, 2.5, null, 'a\rb', 'plain']) csvCell(v)],
+      ["'=1+1", "' =1+1", "'\t=1", "'@x", "'-5", '-5', '2.5', '', '"a\rb"', 'plain'],
+    );
   });
 }

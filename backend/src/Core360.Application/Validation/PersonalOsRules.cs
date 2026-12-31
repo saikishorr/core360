@@ -108,7 +108,8 @@ public sealed class ArchitectureDiagramValidator : IEntityValidator<Architecture
     public Task ValidateAsync(ArchitectureDiagram e, ArchitectureDiagram? previous, WriteContext ctx, CancellationToken ct)
     {
         ctx.Errors.When(string.IsNullOrWhiteSpace(e.DiagramText), nameof(e.DiagramText), "Describe at least one component.");
-        ctx.Errors.When(DbChecks.HasCredentials(e.DiagramText) || DbChecks.HasCredentials(e.Notes), nameof(e.DiagramText), "Remove passwords – keep them in a password manager.");
+        string?[] texts = [e.DiagramText, e.Notes];
+        ctx.Errors.When(texts.Any(t => DbChecks.HasCredentials(t) || DbChecks.HasPrivateKey(t)), nameof(e.DiagramText), "Remove passwords and keys – keep them in a password manager.");
         return Task.CompletedTask;
     }
 }
@@ -120,7 +121,7 @@ public sealed class ServiceIncidentValidator : IEntityValidator<ServiceIncident>
         ctx.Errors.When(e.ResolvedAtUtc < e.StartedAtUtc, nameof(e.ResolvedAtUtc), "Resolved before it started.");
         ctx.Errors.When(e.Status == IncidentStatus.Resolved && e.ResolvedAtUtc is null, nameof(e.ResolvedAtUtc), "When was it resolved?");
         string?[] texts = [e.Impact, e.Timeline, e.RootCause, e.Resolution, e.Prevention];
-        ctx.Errors.When(texts.Any(DbChecks.HasCredentials), nameof(e.Timeline), "Remove passwords – keep them in a password manager.");
+        ctx.Errors.When(texts.Any(t => DbChecks.HasCredentials(t) || DbChecks.HasPrivateKey(t)), nameof(e.Timeline), "Remove passwords and keys – keep them in a password manager.");
         return Task.CompletedTask;
     }
 }

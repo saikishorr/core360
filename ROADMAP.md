@@ -19,9 +19,12 @@ Progress per item is tracked in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.m
 3. FCM push.
 4. Receipt attachments on transactions.
 5. Email service (verification, password reset).
-6. GitHub integration (repos, issues, releases → projects).
-7. Google/Outlook calendar sync.
-8. Optional AI assistant behind `IInsightRule`, user-approved.
+6. ✅ GitHub on projects, read-only (0.16.0). Still open: sign-in through a GitHub app, creating bugs from issues.
+7. Google/Outlook calendar sync (needs an OAuth client). Since 0.16.0 events and shifts can be saved as a calendar file.
+8. ✅ Assistant with local answers and an optional language model, every change confirmed (0.16.0).
+9. AWS costs and resources through a read-only role (needs credentials and a small server part).
+10. Pruning of the change feed, refresh tokens and audit log on the server; storage quota and clean-up of deleted documents.
+11. Dependency scanner and pinned actions in CI.
 
 ## DevDesk (developer workspace) – phases
 1. ✅ Foundation: navigation, dashboard, project workspace, development tasks, bug tracking, snippets, knowledge base (v0.5.0).

@@ -208,6 +208,8 @@ internal static class DbChecks
     /// <summary>"user:pass@host", "Password=…" or "pwd=…" style values.</summary>
     public static bool HasCredentials(string? value) =>
         value is not null && (System.Text.RegularExpressions.Regex.IsMatch(value, @"[^\s/@:]+:[^\s/@]+@") || System.Text.RegularExpressions.Regex.IsMatch(value, @"(?i)\b(password|pwd|passwd)\s*="));
+
+    public static bool HasPrivateKey(string? value) => value?.Contains("PRIVATE KEY-----", StringComparison.Ordinal) == true;
 }
 
 public sealed class DbTableValidator : IEntityValidator<DbTable>
@@ -273,7 +275,7 @@ public sealed class InfraAssetValidator : IEntityValidator<InfraAsset>
         err.When(e.ReminderDaysBefore is < 0 or > 365, nameof(e.ReminderDaysBefore), "Reminder must be 0–365 days before.");
         err.When(e.CostMinor is < 0, nameof(e.CostMinor), "Cost cannot be negative.");
         err.When(DbChecks.HasCredentials(e.Endpoint) || DbChecks.HasCredentials(e.Notes), nameof(e.Notes), "Remove passwords – keep them in a password manager.");
-        err.When(e.Notes is not null && e.Notes.Contains("PRIVATE KEY-----", StringComparison.Ordinal), nameof(e.Notes), "Private keys must not be stored here.");
+        err.When(DbChecks.HasPrivateKey(e.Notes), nameof(e.Notes), "Private keys must not be stored here.");
         err.When(e.ParentAssetId == e.Id, nameof(e.ParentAssetId), "An item cannot be its own parent.");
         if (e.ParentAssetId is { } parentId && e.Kind is InfraAssetKind.Subdomain)
         {

@@ -1,30 +1,31 @@
 # Core360 – System Architecture
 
-Core360 is a personal ERP made of three connected modules – **LifeOS**, **FinTrack** and **CareerOS** – plus shared platform services (dashboard, intelligence engine, search, notifications, reports, sync, security).
+Core360 is a personal operating system made of four connected modules – **LifeOS**, **FinTrack**, **CareerOS** and **DevDesk** – plus shared platform services (dashboard, recommendations, knowledge, assistant, automation, analytics, search, notifications, reports, sync, backup, security).
 
 ```
-┌──────────────────────── Flutter app (Android first, iOS-ready) ────────────────────────┐
-│ features/  dashboard · life · finance · career · search · insights · reports · settings │
+┌──────────────────────── Flutter app (Android first, iOS-ready) ─────────────────────────┐
+│ features/  dashboard · life · finance · career · devdesk · knowledge · assistant · …    │
 │   │  Riverpod providers (state)          GoRouter (navigation, auth/lock guards)        │
-│ core/                                                                                    │
+│ core/                                                                                   │
 │   forms/      schema-driven editor used by every entity                                 │
-│   domain/     calculators (money, shifts, habits, EMI), insights engine, snapshots      │
+│   domain/     calculators, insights, automation, analytics, knowledge graph, snapshots  │
 │   db/         Drift + SQLite3MultipleCiphers (encrypted)  ─ LocalStore + Outbox         │
-│   sync/       SyncEngine: push outbox → pull changes → conflict queue                    │
-│   network/    Dio ApiClient (JWT, single-flight refresh)                                 │
-│   security/   PIN / biometric app lock, secure storage (Keystore)                        │
+│   sync/       SyncEngine: push outbox → pull changes → conflict queue                   │
+│   network/    Dio ApiClient (JWT, single-flight refresh)                                │
+│   security/   PIN / biometric app lock, secure storage (Keystore)                       │
+│   assistant/  local answers, optional language model     backup/  integrations/         │
 │   notifications/ planner (pure) + local notification scheduler                          │
-└───────────────────────────────────────────┬────────────────────────────────────────────┘
+└───────────────────────────────────────────┬─────────────────────────────────────────────┘
                                             │ HTTPS · JSON · /api/v1
-┌───────────────────────── ASP.NET Core 9 modular monolith ─────────────────────────────┐
-│ Core360.Api            controllers, JWT auth, rate limiting, exception envelope, Swagger │
+┌───────────────────────── ASP.NET Core 9 modular monolith ───────────────────────────────┐
+│ Core360.Api            controllers, JWT auth, rate limiting, exception envelope, Swagger│
 │ Core360.Application    EntityWriteService · SyncService · Auth · Finance · Dashboard ·  │
-│                        Search · IntelligenceEngine · validators & cross-module hooks     │
-│ Core360.Domain         entities (LifeOS / FinTrack / CareerOS / Platform), calculators   │
-│ Core360.Infrastructure EF Core (PostgreSQL), JWT, migrations                             │
-└───────────────────────────────────────────┬────────────────────────────────────────────┘
+│                        Search · IntelligenceEngine · validators & cross-module hooks    │
+│ Core360.Domain         entities (LifeOS / FinTrack / CareerOS / DevDesk), calculators   │
+│ Core360.Infrastructure EF Core (PostgreSQL), JWT, migrations                            │
+└───────────────────────────────────────────┬─────────────────────────────────────────────┘
                                             │
-                                  PostgreSQL (50 tables)
+                                  PostgreSQL (129 tables)
 ```
 
 ## Key decisions
@@ -32,15 +33,15 @@ Core360 is a personal ERP made of three connected modules – **LifeOS**, **FinT
 | Decision | Choice | Why |
 |---|---|---|
 | Backend shape | Modular monolith, 4 projects (Domain → Application → Infrastructure → Api) | Clear layers without microservice overhead (spec §3). |
-| Entity pipeline | **One generic write path** (`EntityWriteService`) for all 45 user-owned entities, driven by `EntityRegistry` | Validation, ownership checks, versioning, soft delete and change feed are implemented once and apply to REST and sync alike. Entity-specific rules live in `IEntityValidator<T>` / `IEntityWriteHook<T>`. |
+| Entity pipeline | **One generic write path** (`EntityWriteService`) for all 124 user-owned entities, driven by `EntityRegistry` | Validation, ownership checks, versioning, soft delete and change feed are implemented once and apply to REST and sync alike. Entity-specific rules live in `IEntityValidator<T>` / `IEntityWriteHook<T>`. |
 | Ids | Client-generated GUIDs | Records can be created offline without collisions (spec §13). |
 | Money | `long` minor units (paise) everywhere – C#, SQL `bigint`, Dart `int` | No floating point in financial maths (spec §6.10). |
 | Time | UTC in storage (`timestamptz`), `DateOnly` for calendar dates, `TimeOnly` for wall-clock shift times; presentation in the user's IANA zone (default `Asia/Kolkata`) | Correct overnight shifts and month boundaries. |
 | Enums | Stored as strings | Readable data, safe to add values. Never compare enum order in SQL. |
-| Mobile storage | Generic `records` table (JSON + indexed sort/search/parent columns) instead of 45 typed tables | Mirrors the server registry, schema stays stable as entities evolve, sync is generic. Volumes for a personal ERP are small. |
+| Mobile storage | Generic `records` table (JSON + indexed sort/search/parent columns) instead of one table per type | Mirrors the server registry, schema stays stable as entities evolve, sync is generic. Measured with 40,000 records (`test/large_data_test.dart`). |
 | Local encryption | SQLite3MultipleCiphers via `sqlite3` build hooks, random 256-bit key in Android Keystore | Encryption of sensitive local data (spec §14). |
 | Business logic on device | Dart mirrors of the C# calculators (`core/domain/calculators.dart`), covered by tests on both sides with identical expected values | Dashboards, balances, budgets and insights work fully offline. |
-| Intelligence | Deterministic rules on both server (`Application/Intelligence`) and device (`core/domain/insights.dart`). Every insight carries an explanation; suggested actions need user approval | Spec §8. AI can be added behind `IInsightRule` later. |
+| Intelligence | Deterministic rules on both server (`Application/Intelligence`) and device (`core/domain/insights.dart`). Every insight carries an explanation; suggested actions need user approval | Spec §8. The assistant is separate and cannot change data by itself (see below). |
 
 ## Write pipeline (server)
 
@@ -83,6 +84,8 @@ All queries are additionally scoped by a global EF query filter `UserId == curre
 | Expense / draft confirmed | Safe-to-spend and the widget line recompute immediately (derived, nothing stored) |
 | Recharge logged | Next due date = last recharge + validity (server `RechargeDueHook` ⇔ editor) → reminder |
 | Project deadline / learning delay / certification expiry / subscription renewal / goal deadline | Insights + local notifications |
+| Decision due for review, client follow-up, open incident, revision date, EMI, application without an answer | Insights on both sides (`PersonalInsightRules.cs` ⇔ `personal_insights.dart`) |
+| Automation rules (opt-in, device only) | One task or reminder per trigger, logged and undoable: shift conflict, salary received, project deadline, learning session, expiring domain or certificate, end of the week, decision review, client follow-up |
 
 ## Passive Signals module (Android)
 
@@ -106,22 +109,43 @@ DevDesk (module key `dev`, teal accent) is the developer workspace. It reuses Ca
 
 ```
 backend/
-  src/Core360.Domain/          Common · Identity · LifeOS · FinTrack · CareerOS · Platform
-  src/Core360.Application/     Auth · Account · Entities · Sync · Validation · Finance · Dashboard · Search · Intelligence
+  src/Core360.Domain/          Common · Identity · LifeOS · FinTrack · CareerOS · DevDesk · Platform
+  src/Core360.Application/     Auth · Account · Entities · Sync · Validation · Finance · Dashboard · Search · Intelligence · Invest
   src/Core360.Infrastructure/  Persistence (DbContext, Migrations) · Security (JWT)
   src/Core360.Api/             Controllers · Infrastructure (middleware, current user) · Program.cs
   tests/Core360.UnitTests/         domain calculators
   tests/Core360.IntegrationTests/  full HTTP pipeline on SQLite in-memory
 mobile/lib/
-  core/   config · theme · utils · entities · db · network · auth · sync · security · domain · forms · notifications · router · widgets
-  features/ auth · shell · dashboard · quick_add · life · finance · career · search · insights · reports · settings · forms · common
+  core/   config · theme · utils · entities · db · network · auth · sync · security · domain · assistant · backup · integrations · documents · forms · notifications · platform · router · widgets
+  features/ auth · shell · dashboard · quick_add · life · finance · invest · career · devdesk · knowledge · assistant · automation · analytics · fitness · shiftwork · revision · search · insights · reports · settings · forms · common
 deploy/   docker-compose.yml · .env.example · backup.sh
 docs/sql/ initial_schema.sql (generated, idempotent)
 ```
 
-## Future integrations (prepared, disabled)
+## Personal operating system layer (0.16.0)
 
-`Project.ExternalRepoRef` (GitHub), `ILinkable` on events/documents (calendar/Drive), `Document.StorageKey` (blob/cloud backup), `IInsightRule` (AI assistant), `Transaction.SourceType/SourceId` (statement import, OCR receipts). None are active until explicitly configured – no automatic access to accounts, email or documents.
+This layer connects the modules. Basic use never depends on it, and nothing leaves the phone without an explicit choice.
+
+* **Knowledge** (`features/knowledge`, `core/domain/knowledge_graph.dart`, `knowledge_search.dart`): notes stay `Note` records in Markdown; learning entries, learning topics, library items and decisions are entities of their own. `KnowledgeGraph` reads three kinds of connections: `[[links]]` in notes, `RecordLink` rows made by hand, and references such as the project of a note.
+* **Assistant** (`core/assistant`): `LocalAssistant` recognises a fixed set of questions, calculates the answer from the records and names its source; everything else becomes a search. `AiClient` is the optional language model: Claude through the Messages API, or any OpenAI-compatible endpoint. `AiContext.records` builds the text from the allowed areas only and masks what looks like a password, key or token. It runs when the user presses send, never in the background. A model can propose tasks, reminders, notes and learning topics in one fenced block; each is shown for confirmation and saved through `LocalStore.save`. Conversations are device-only records, keys are in the Android keystore.
+* **Automation** (`core/domain/automation.dart`): `Automation` turns records, settings and the time into steps; `AutomationRunner` saves them when the app opens or resumes. A step only adds a task or a reminder. Its id comes from the account, the rule and the trigger, so two devices create the same record and an undone step is not repeated. The log (`automationRun`) is device-only.
+* **Finance maths**: `Common/PersonalFinance.cs` ⇔ `core/domain/personal_finance.dart` with the same test vectors (financial health, unusual expenses against the median of their category, tax estimate). Salary plan and loan payoff are calculated on the device only.
+* **Analytics and review** (`core/domain/analytics.dart`, `review.dart`): every `Metric` has a definition that is shown with it and is null when there is nothing to measure. The review lists facts and does not grade.
+* **Diagrams** (`core/domain/architecture.dart`, `core/widgets/diagram_view.dart`): stored as text, laid out and drawn on the device.
+* **Backup** (`core/backup`): an SQLite file encrypted as a whole with ChaCha20-Poly1305 by SQLite3MultipleCiphers, the library that also encrypts the app's database. The key comes from the password (PBKDF2-HMAC-SHA256, random salt). The file is opened again and compared with the source before it is offered. Restoring shows a preview first, then adds the missing records in one transaction and never replaces one.
+* **Integrations** (`core/integrations`): GitHub data of linked repositories (read-only, only `api.github.com`, optional token in the keystore, saved with its time) and a calendar file. The status page is `features/settings/integrations_screen.dart`.
+
+### Rules for new code
+
+* **Ids of generated records** come from `LocalStore.scopedId(key)`, which includes the account, or from `recordId` when an earlier version already gave such records another id. A UUIDv5 of the origin alone is the same for two accounts of one server, and the server refuses the second one.
+* **New entity types:** an app skips types it does not know. After an update that adds types, `SyncEngine` pulls everything once more, so no further step is needed. Update the server before the apps.
+* **Many records:** dashboards and rules run over all records after every change. Build a lookup (`snapshot.index`, a map by day) before a loop instead of searching inside it, and calculate day limits once. `test/large_data_test.dart` fails when this gets slow.
+* **Spreadsheet files:** every text cell goes through `csvCell` (`core/utils/csv.dart`).
+* **Outside services:** store results with their time and show it; list what is not connected as not available.
+
+## Integrations that are not connected
+
+`ILinkable` on events and documents (Google Calendar, Drive), `Document.StorageKey` (cloud storage) and `Transaction.SourceType/SourceId` (statement import, receipts) prepare later integrations. Google Calendar needs an OAuth client, AWS needs credentials with a least-privilege role, and live share prices and brokers need a licensed source; the app lists them as not available. Nothing accesses accounts, email or documents by itself.
 
 ## Invest360 (FinTrack)
 

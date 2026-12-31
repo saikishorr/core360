@@ -50,6 +50,8 @@ Related behaviour change: changing the password used to end the current device's
 | A refresh whose reply is lost, or that overlaps the background sync, ends the session | Low (availability) | A decision on a short reuse grace period, which weakens reuse detection slightly |
 | Android (Maven) dependencies not scanned; CI actions pinned by tag, not commit | Low | A scanner in CI, pinned actions |
 
+**Update 2026-12-31 (0.16.0):** three of these are done. Backups can be encrypted with a password, password hashing uses 220,000 iterations, and the Android libraries were checked once against the OSV database (one finding, fixed). A scanner in CI and pinned actions are still missing, and the other rows are unchanged. See [SECURITY.md](../../SECURITY.md).
+
 ## Verification
 
 | Check | Before | After |

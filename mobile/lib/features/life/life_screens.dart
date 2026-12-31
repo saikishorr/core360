@@ -707,11 +707,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             borderRadius: BorderRadius.circular(Radii.md),
                             border: isToday && !selected ? Border.all(color: primary) : null,
                           ),
-                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          alignment: Alignment.center,
+                          child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
                             Text('$d', style: TextStyle(color: selected ? Theme.of(context).colorScheme.onPrimary : null, fontWeight: isToday ? FontWeight.w700 : null)),
                             if (count > 0)
                               Container(width: 5, height: 5, margin: const EdgeInsets.only(top: 2), decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? Theme.of(context).colorScheme.onPrimary : context.accentOf(AppModule.life))),
-                          ]),
+                          ])),
                         ),
                       );
                     }),
@@ -1180,7 +1181,7 @@ class NotesScreen extends StatelessWidget {
         tileBuilder: (context, n) => RecordTile(
           leading: Icon(n['kind'] == 'journal' ? Icons.auto_stories_outlined : Icons.sticky_note_2_outlined, color: context.accentOf(AppModule.life)),
           title: n.strOrNull('title') ?? n.str('content').split('\n').first,
-          subtitle: [DateFmt.date(n.date('entryDate')!), if (n['mood'] != null) 'Mood ${n['mood']}/5', if (n.strOrNull('tags') != null) n.str('tags')].join(' · '),
+          subtitle: [if (n.date('entryDate') case final d?) DateFmt.date(d), if (n['mood'] != null) 'Mood ${n['mood']}/5', if (n.strOrNull('tags') != null) n.str('tags')].join(' · '),
           trailing: n.flag('isFavorite') ? const Icon(Icons.star_rounded, color: AppColors.warning) : null,
           onTap: () => openRecord(context, EntityType.note, n),
         ),

@@ -1,14 +1,19 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Core360.Application.Auth;
 using Core360.Domain.Identity;
+using Core360.Infrastructure.Persistence;
 using Core360.Infrastructure.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Core360.IntegrationTests;
 
@@ -19,6 +24,28 @@ public sealed class SecurityRegressionTests(ApiFactory factory)
     private const string Password = "Passw0rd!123";
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
+
+    [Fact]
+    public async Task A_password_hash_of_an_earlier_version_still_signs_in_and_is_replaced_by_a_stronger_one()
+    {
+        static uint Iterations(string hash) => BinaryPrimitives.ReadUInt32BigEndian(Convert.FromBase64String(hash).AsSpan(5));
+
+        var email = $"old{Guid.NewGuid():N}@example.com";
+        await factory.RegisterAsync(email);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await db.Users.SingleAsync(u => u.Email == email);
+        Assert.Equal(220_000u, Iterations(user.PasswordHash));
+
+        user.PasswordHash = new PasswordHasher<User>(Options.Create(new PasswordHasherOptions { IterationCount = 100_000 })).HashPassword(user, Password);
+        await db.SaveChangesAsync();
+        var login = new { email, password = Password };
+        Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().PostJsonAsync("/api/v1/auth/login", login)).StatusCode);
+
+        await db.Entry(user).ReloadAsync();
+        Assert.Equal(220_000u, Iterations(user.PasswordHash));
+        Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().PostJsonAsync("/api/v1/auth/login", login)).StatusCode);
+    }
 
     [Fact]
     public async Task Password_change_invalidates_old_access_tokens_and_keeps_the_calling_device_signed_in()
