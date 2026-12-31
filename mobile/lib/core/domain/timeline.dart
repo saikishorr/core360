@@ -32,6 +32,9 @@ List<TimelineEntry> buildTimeline(DataSnapshot s) {
   for (final c in s[EntityType.certification]) {
     add(EntityType.certification, c, c.date('issuedOn'), 'Certified: ${c.str('name')}', detail: c.str('issuingOrganization'), career: true);
   }
+  for (final j in s[EntityType.workJournalEntry].where((j) => j['entryType'] == 'achievement')) {
+    add(EntityType.workJournalEntry, j, j.date('date'), j.str('title'), detail: 'Achievement at work', career: true);
+  }
   for (final b in s[EntityType.libraryItem].where((b) => b['status'] == 'finished')) {
     add(EntityType.libraryItem, b, b.date('finishedOn'), 'Finished ${b.str('title')}', detail: b.strOrNull('author'));
   }
@@ -50,11 +53,11 @@ List<({DateTime date, Json event, int? years})> upcomingLifeEvents(DataSnapshot 
       if (!first.isBefore(t) && !first.isAfter(end)) out.add((date: first, event: e, years: null));
       continue;
     }
-    for (final year in [t.year, t.year + 1]) {
+    for (var year = t.year > first.year ? t.year : first.year; year <= end.year; year++) {
       // 29 February is kept on 28 February in other years.
       final last = DateTime(year, first.month + 1, 0).day;
       final d = DateTime(year, first.month, first.day > last ? last : first.day);
-      if (year >= first.year && !d.isBefore(t) && !d.isAfter(end)) out.add((date: d, event: e, years: year - first.year));
+      if (!d.isBefore(t) && !d.isAfter(end)) out.add((date: d, event: e, years: year - first.year));
     }
   }
   return out..sort((a, b) => a.date.compareTo(b.date));

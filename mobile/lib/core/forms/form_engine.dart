@@ -7,6 +7,7 @@ import '../providers.dart';
 import '../theme/tokens.dart';
 import '../utils/formatters.dart';
 import '../utils/json.dart';
+import '../widgets/markdown_editor.dart';
 import '../widgets/widgets.dart';
 
 /// Declarative field description. Values are stored in the record map in server format.
@@ -22,11 +23,14 @@ sealed class FieldSpec {
 }
 
 class TextSpec extends FieldSpec {
-  const TextSpec(super.key, super.label, {super.required, super.hint, super.visibleWhen, super.helper, this.lines = 1, this.maxLength = 500, this.keyboard});
+  const TextSpec(super.key, super.label, {super.required, super.hint, super.visibleWhen, super.helper, this.lines = 1, this.maxLength = 500, this.keyboard, this.markdown = false});
 
   final int lines;
   final int maxLength;
   final TextInputType? keyboard;
+
+  /// Shows the Markdown editor with its formatting bar and preview.
+  final bool markdown;
 }
 
 class MoneySpec extends FieldSpec {
@@ -274,6 +278,19 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
         InputDecoration(labelText: label, hintText: f.hint, helperText: f.helper, errorText: error, suffixText: suffix, prefixText: prefix);
 
     switch (f) {
+      case TextSpec(markdown: true):
+        return MarkdownField(
+          key: ValueKey(f.key),
+          label: label,
+          initialValue: data[f.key] as String? ?? '',
+          minLines: f.lines > 8 ? 8 : f.lines,
+          compact: f.lines < 8,
+          maxLength: f.maxLength,
+          hint: f.hint,
+          helper: f.helper,
+          errorText: error,
+          onChanged: (v) => _set(f.key, v.trim().isEmpty ? null : v),
+        );
       case TextSpec():
         return TextFormField(
           key: ValueKey(f.key),

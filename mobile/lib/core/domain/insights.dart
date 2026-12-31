@@ -6,6 +6,7 @@ import '../utils/json.dart';
 import 'calculators.dart';
 import 'dev_insights.dart';
 import 'fitness_insights.dart';
+import 'personal_insights.dart';
 import 'shift_insights.dart';
 import 'snapshot.dart';
 
@@ -252,6 +253,7 @@ List<LocalInsight> computeInsights(DataSnapshot s, DateTime nowUtc) {
   out.addAll(shiftWorkInsights(s, nowUtc));
   out.addAll(devInsights(s, nowUtc));
   out.addAll(fitnessInsights(s, nowUtc));
+  out.addAll(personalInsights(s, nowUtc));
 
   const order = {InsightLevel.warning: 0, InsightLevel.suggestion: 1, InsightLevel.info: 2};
   out.sort((a, b) => order[a.level]!.compareTo(order[b.level]!));

@@ -74,6 +74,10 @@ void openRecord(BuildContext context, EntityType type, Json r) {
     EntityType.projectEnvironment =>
       r['projectId'] == null ? null : '/dev/projects/${r['projectId']}',
     EntityType.note when r['kind'] == 'knowledge' => '/dev/knowledge/$id',
+    EntityType.note => '/knowledge/notes/$id',
+    EntityType.learningEntry => '/knowledge/learned/$id',
+    EntityType.libraryItem => '/knowledge/library/$id',
+    EntityType.decisionEntry => '/life/decisions/$id',
     EntityType.financialAccount => '/finance/accounts/$id',
     _ => null,
   };

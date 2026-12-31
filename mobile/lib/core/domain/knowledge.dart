@@ -30,17 +30,23 @@ abstract final class Knowledge {
   }
 }
 
-enum MdKind { heading, bullet, numbered, quote, code, paragraph, rule }
+enum MdKind { heading, bullet, numbered, check, quote, code, paragraph, rule, table }
 
 final class MdBlock {
-  const MdBlock(this.kind, this.text, {this.level = 0, this.language = ''});
+  const MdBlock(this.kind, this.text, {this.level = 0, this.language = '', this.indent = 0});
 
   final MdKind kind;
   final String text;
 
-  /// Heading level (1-3) or list item number.
+  /// Heading level (1-3), list item number, or 1 for a checked checklist item.
   final int level;
   final String language;
+
+  /// Nesting of a list item, from 0.
+  final int indent;
+
+  /// Cells of a table, row by row. The first row is the heading.
+  List<List<String>> get cells => [for (final row in text.split('\n')) [for (final c in row.split('|')) c.trim()]];
 
   @override
   String toString() => '${kind.name}${level == 0 ? '' : level}${language.isEmpty ? '' : '[$language]'}:$text';
@@ -87,16 +93,37 @@ List<MdBlock> parseMarkdown(String source) {
       out.add(const MdBlock(MdKind.rule, ''));
       continue;
     }
+    final indent = ((line.length - trimmed.length) ~/ 2).clamp(0, 4);
+    final check = RegExp(r'^[-*+]\s+\[([ xX])\]\s+(.*)$').firstMatch(trimmed);
+    if (check != null) {
+      flush();
+      out.add(MdBlock(MdKind.check, check[2]!, level: check[1] == ' ' ? 0 : 1, indent: indent));
+      continue;
+    }
     final bullet = RegExp(r'^[-*+]\s+(.*)$').firstMatch(trimmed);
     if (bullet != null) {
       flush();
-      out.add(MdBlock(MdKind.bullet, bullet[1]!));
+      out.add(MdBlock(MdKind.bullet, bullet[1]!, indent: indent));
+      continue;
+    }
+    // A table needs its heading row and the line of dashes below it.
+    if (trimmed.startsWith('|') && i + 1 < lines.length && RegExp(r'^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$').hasMatch(lines[i + 1].trim()) && lines[i + 1].contains('-')) {
+      flush();
+      String row(String l) => l.trim().replaceFirst(RegExp(r'^\|'), '').replaceFirst(RegExp(r'\|$'), '');
+      final rows = [row(line)];
+      i += 2;
+      while (i < lines.length && lines[i].trimLeft().startsWith('|')) {
+        rows.add(row(lines[i]));
+        i++;
+      }
+      i--;
+      out.add(MdBlock(MdKind.table, rows.join('\n')));
       continue;
     }
     final numbered = RegExp(r'^(\d{1,4})[.)]\s+(.*)$').firstMatch(trimmed);
     if (numbered != null) {
       flush();
-      out.add(MdBlock(MdKind.numbered, numbered[2]!, level: int.parse(numbered[1]!)));
+      out.add(MdBlock(MdKind.numbered, numbered[2]!, level: int.parse(numbered[1]!), indent: indent));
       continue;
     }
     if (trimmed.startsWith('>')) {

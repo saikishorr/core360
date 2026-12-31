@@ -422,7 +422,7 @@ final Map<EntityType, FormDefinition> entityForms = {
       const EnumSpec('kind', 'Type', ['note', 'journal', 'knowledge'], labels: {'knowledge': 'Knowledge base'}),
       EnumSpec('knowledgeType', 'Knowledge type', knowledgeTypes, required: false, labels: knowledgeTypeLabels, visibleWhen: (d) => d['kind'] == 'knowledge'),
       const TextSpec('title', 'Title', maxLength: 200),
-      const TextSpec('content', 'Content (Markdown supported)', lines: 12, maxLength: 200000, helper: 'Code blocks with ```lang, links to other notes with [[Note title]]'),
+      const TextSpec('content', 'Content', lines: 12, maxLength: 200000, markdown: true, helper: 'Markdown. Link to other notes with [[Note title]]'),
       RefSpec('projectId', 'Project', EntityType.project, visibleWhen: (d) => d['kind'] == 'knowledge'),
       TextSpec('sourceUrl', 'Source link', keyboard: TextInputType.url, maxLength: 2000, visibleWhen: (d) => d['kind'] == 'knowledge'),
       const DateSpec('entryDate', 'Date', required: true),

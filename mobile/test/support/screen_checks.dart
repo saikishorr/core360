@@ -9,8 +9,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// Shows [screen] with the records of [store]. Links open an empty page, so tapping them is safe.
 Future<void> showScreen(WidgetTester tester, AppDatabase db, LocalStore store, Widget screen, {bool dark = false, List<RouteBase> routes = const []}) async {
+  // An empty page lies underneath, so screens that close themselves work.
   final router = GoRouter(
-    routes: [GoRoute(path: '/', builder: (_, _) => screen), ...routes],
+    initialLocation: '/screen',
+    routes: [GoRoute(path: '/', builder: (_, _) => const Scaffold(), routes: [GoRoute(path: 'screen', builder: (_, _) => screen)]), ...routes],
     errorBuilder: (_, state) => Scaffold(body: Text('opened ${state.uri}')),
   );
   await tester.pumpWidget(ProviderScope(

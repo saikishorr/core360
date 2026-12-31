@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/local_store.dart';
 import '../../core/domain/devdesk.dart';
 import '../../core/domain/knowledge.dart';
+import '../../core/domain/knowledge_graph.dart';
+import '../../core/domain/markdown_edit.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/entities/entity_types.dart';
 import '../../core/providers.dart';
@@ -13,10 +14,12 @@ import '../../core/theme/tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/widgets/code_view.dart';
-import '../../core/widgets/markdown_view.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
+import '../common/record_links.dart';
+import '../common/record_sections.dart';
 import '../documents/documents_screen.dart';
+import '../search/search_screen.dart';
 
 final knowledgeRoutes = <RouteBase>[
   GoRoute(path: '/dev/knowledge', builder: (_, _) => const KnowledgeScreen()),
@@ -129,6 +132,7 @@ class _KnowledgeScreenState extends ConsumerState<KnowledgeScreen> {
   }
 }
 
+/// Reading view of any note: knowledge entry, plain note or journal page.
 class KnowledgeDetailScreen extends ConsumerWidget {
   const KnowledgeDetailScreen({super.key, required this.id});
 
@@ -140,71 +144,63 @@ class KnowledgeDetailScreen extends ConsumerWidget {
     final s = ref.watch(snapshotProvider).value;
     final store = ref.read(localStoreProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(note.value?.str('title') ?? 'Note'), actions: [
-        if (note.value != null)
+      appBar: AppBar(title: Text(note.value == null ? 'Note' : recordTitle(EntityType.note, note.value!)), actions: [
+        if (note.value case final Json n) ...[
           IconButton(
-            tooltip: note.value!['isFavorite'] == true ? 'Remove from favourites' : 'Add to favourites',
-            icon: Icon(note.value!['isFavorite'] == true ? Icons.star_rounded : Icons.star_border_rounded),
-            onPressed: () => store.save(EntityType.note, {...note.value!, 'isFavorite': note.value!['isFavorite'] != true}),
+            tooltip: n.flag('isFavorite') ? 'Remove from favourites' : 'Add to favourites',
+            icon: Icon(n.flag('isFavorite') ? Icons.star_rounded : Icons.star_border_rounded),
+            onPressed: () => store.save(EntityType.note, {...n, 'isFavorite': !n.flag('isFavorite')}),
           ),
-        IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined), onPressed: () => openEditor(context, EntityType.note, id: id)),
+          IconButton(tooltip: 'Show in graph', icon: const Icon(Icons.hub_outlined), onPressed: () => context.push('/knowledge/graph?focus=$id')),
+          IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined), onPressed: () => openEditor(context, EntityType.note, id: id)),
+        ],
       ]),
       body: AsyncBody(
         value: note,
         builder: (n) {
           if (n == null) return const EmptyState(icon: Icons.delete_outline, title: 'This note was deleted');
           final notes = s?[EntityType.note] ?? const <Json>[];
-          final project = s?[EntityType.project].where((p) => p.id == n['projectId']).firstOrNull;
           final backlinks = Knowledge.backlinks(notes, n);
           final unresolved = Knowledge.links(n.str('content')).where((t) => Knowledge.resolve(notes, t) == null).toList();
-          void openLink(String title) {
-            final target = Knowledge.resolve(notes, title);
-            if (target != null) {
-              target['kind'] == 'knowledge' ? context.push('/dev/knowledge/${target.id}') : openEditor(context, EntityType.note, id: target.id);
-            } else {
-              openEditor(context, EntityType.note, initial: _newKnowledge(title: title, projectId: n['projectId'] as String?));
-            }
-          }
-
-          return ListView(padding: Spacing.page, children: [
+          final journal = n['kind'] == 'journal';
+          final accent = context.accentOf(n['kind'] == 'knowledge' ? AppModule.dev : AppModule.life);
+          final day = n.date('entryDate');
+          return ListView(padding: pagePadding(context), children: [
             Wrap(spacing: 6, runSpacing: 6, children: [
-              if (n['knowledgeType'] != null) Pill(knowledgeTypeLabels[n['knowledgeType']] ?? '', icon: knowledgeIcons[n['knowledgeType']], color: context.accentOf(AppModule.dev)),
-              if (project != null) ActionChip(label: Text(project.str('name')), onPressed: () => context.push('/dev/projects/${project.id}?tab=docs')),
+              if (n['knowledgeType'] != null) Pill(knowledgeTypeLabels[n['knowledgeType']] ?? '', icon: knowledgeIcons[n['knowledgeType']], color: accent),
+              if (journal) Pill(day == null ? 'Journal' : DateFmt.date(day), icon: Icons.auto_stories_outlined, color: accent),
+              if (n['mood'] != null) Pill('Mood ${n['mood']}/5'),
+              if (n.strOrNull('category') != null) Pill(n.str('category'), icon: Icons.folder_outlined),
+              if (s?.byId(EntityType.project, n.strOrNull('projectId')) case final Json project) ActionChip(label: Text(project.str('name')), onPressed: () => context.push('/dev/projects/${project.id}?tab=docs')),
               for (final t in n.str('tags').split(',').map((t) => t.trim()).where((t) => t.isNotEmpty)) Pill('#$t'),
             ]),
             const SizedBox(height: Spacing.sm),
             Text('Updated ${DateFmt.relative(n.utc('updatedAtUtc') ?? AppTime.nowUtc())}', style: Theme.of(context).textTheme.bodySmall),
-            if (n.strOrNull('sourceUrl') != null)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                leading: const Icon(Icons.link_rounded),
-                title: Text(n.str('sourceUrl'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: IconButton(
-                  tooltip: 'Copy link',
-                  icon: const Icon(Icons.copy_rounded, size: 18),
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: n.str('sourceUrl')));
-                    if (context.mounted) showSnack(context, 'Link copied');
-                  },
-                ),
-              ),
+            if (n.strOrNull('sourceUrl') != null) LinkRow(n.str('sourceUrl')),
             const SizedBox(height: Spacing.sm),
             SecretWarning(text: n.str('content')),
-            MarkdownView(text: n.str('content'), onWikiLink: openLink, resolves: (t) => Knowledge.resolve(notes, t) != null),
+            if (n.str('content').trim().isEmpty)
+              Text('This note has no text yet.', style: Theme.of(context).textTheme.bodySmall)
+            else
+              NoteText(n.str('content'), from: n, onCheck: (i) => store.save(EntityType.note, {...n, 'content': MarkdownEdit.toggleCheck(n.str('content'), i)})),
             if (unresolved.isNotEmpty) ...[
               const SectionHeader('Missing linked notes'),
-              Wrap(spacing: 6, children: [for (final t in unresolved) ActionChip(avatar: const Icon(Icons.add, size: 16), label: Text(t), onPressed: () => openLink(t))]),
+              Wrap(spacing: 6, children: [for (final t in unresolved) ActionChip(avatar: const Icon(Icons.add, size: 16), label: Text(t), onPressed: () => openNoteTitled(context, s, t, from: n))]),
             ],
             const SectionHeader('Linked from'),
-            if (backlinks.isEmpty) Text('No other notes link here yet. Reference this note with [[${n.str('title')}]].', style: Theme.of(context).textTheme.bodySmall),
+            if (backlinks.isEmpty)
+              Text(n.strOrNull('title') == null ? 'Give this note a title to link to it from others.' : 'No other notes link here yet. Reference this note with [[${n.str('title')}]].', style: Theme.of(context).textTheme.bodySmall),
             for (final b in backlinks)
-              RecordTile(
-                leading: const Icon(Icons.subdirectory_arrow_left_rounded),
-                title: b.str('title').isEmpty ? 'Untitled' : b.str('title'),
-                subtitle: knowledgeTypeLabels[b['knowledgeType']] ?? b.str('kind').capitalized,
-                onTap: () => b['kind'] == 'knowledge' ? context.push('/dev/knowledge/${b.id}') : openEditor(context, EntityType.note, id: b.id),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: RecordTile(
+                  leading: const Icon(Icons.subdirectory_arrow_left_rounded),
+                  title: recordTitle(EntityType.note, b),
+                  subtitle: knowledgeTypeLabels[b['knowledgeType']] ?? b.str('kind').capitalized,
+                  onTap: () => openRecord(context, EntityType.note, b),
+                ),
               ),
+            RecordLinksSection(type: EntityType.note, id: id),
             AttachmentsSection(entityType: 'Note', entityId: id),
             const SizedBox(height: 80),
           ]);

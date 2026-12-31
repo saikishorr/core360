@@ -1,6 +1,6 @@
 # Personal OS upgrade (0.16.0)
 
-Next step: stage 6 – knowledge hub and Markdown editor (`features/knowledge/`), then stages 7, 9 and 10.
+Next step: stage 9 – learning workspace and skill matrix (`features/career/`), then stages 10, 12 and 13.
 
 Branch: `feature/personal-os`. One task = one version (0.16.0+26), several checkpoint commits. Continue with
 "read PROGRESS_PERSONAL_OS.md and resume from Next step".
@@ -18,8 +18,10 @@ Branch: `feature/personal-os`. One task = one version (0.16.0+26), several check
 - [x] 3 Theme (black/gold), navigation rail, keyboard shortcuts (`features/shell/app_shortcuts.dart`), grouped quick add
 - [x] 4 Automation engine and screen
 - [x] 5 Assistant: local answers, providers, consent, history, usage, confirmed actions
-- [ ] 6 Knowledge: hub, graph, what I learned, library
-- [ ] 7 Life: decision journal, timeline, daily plan
+- [x] 6 Knowledge (`features/knowledge/`): hub with one search, graph, what I learned, library, revision; Markdown editor
+  (`core/widgets/markdown_editor.dart`); reading view with checklists and links for every note; tests
+- [x] 7 Life: decision journal with reviews, timeline (`features/life/decision_screens.dart`, `timeline_screen.dart`); due reviews,
+  follow-ups, incidents, revisions, EMIs and dates as recommendations (`personal_insights.dart` = `PersonalInsightRules.cs`); tests
 - [x] 8 Finance: `features/finance/wealth_screens.dart` (health, anomalies, salary plan, tax, assets), loan payoff, tests
 - [ ] 9 Career: learning workspace, skill matrix, job description analysis, timeline
 - [ ] 10 Dev: architecture lab, incidents, client log, cloud accounts

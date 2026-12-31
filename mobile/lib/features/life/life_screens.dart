@@ -20,7 +20,10 @@ import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import 'decision_screens.dart';
+import 'timeline_screen.dart';
 import '../documents/documents_screen.dart';
+import '../search/search_screen.dart';
 import '../shell/app_shell.dart';
 import '../revision/revision_screens.dart';
 import '../shiftwork/routine_screens.dart';
@@ -38,6 +41,9 @@ final lifeRoutes = <RouteBase>[
   GoRoute(path: '/life/goals/:id', builder: (_, s) => GoalDetailScreen(id: s.pathParameters['id']!)),
   GoRoute(path: '/life/notes', builder: (_, _) => const NotesScreen()),
   GoRoute(path: '/life/reminders', builder: (_, _) => const RemindersScreen()),
+  GoRoute(path: '/life/decisions', builder: (_, _) => const DecisionsScreen()),
+  GoRoute(path: '/life/decisions/:id', builder: (_, s) => DecisionScreen(id: s.pathParameters['id']!)),
+  GoRoute(path: '/life/timeline', builder: (_, _) => const TimelineScreen()),
   GoRoute(path: '/dashboard/customize', builder: (_, _) => const DashboardCustomizeScreen()),
 ];
 
@@ -67,6 +73,9 @@ class LifeHubScreen extends ConsumerWidget {
       ('Diet', Icons.restaurant_menu, '/life/diet', 'Today’s plate, grocery list'),
       ('Goals', Icons.emoji_events_outlined, '/life/goals', '${s?[EntityType.goal].where((g) => g['status'] == 'inProgress').length ?? 0} in progress'),
       ('Notes & journal', Icons.menu_book_outlined, '/life/notes', '${s?[EntityType.note].length ?? 0} entries'),
+      ('Knowledge', Icons.hub_outlined, '/knowledge', 'Search, links, revision, library'),
+      ('Decisions', Icons.alt_route_rounded, '/life/decisions', '${s?[EntityType.decisionEntry].length ?? 0} recorded'),
+      ('Life timeline', Icons.timeline_rounded, '/life/timeline', 'Milestones and important dates'),
       ('Recovery', Icons.shield_outlined, '/recovery', 'Clean streak, SOS, Focus Shield'),
       ('Reminders', Icons.alarm_outlined, '/life/reminders', '${s?[EntityType.reminder].where((r) => !r.flag('isCompleted')).length ?? 0} active'),
     ];
@@ -1166,7 +1175,7 @@ class NotesScreen extends StatelessWidget {
           title: n.strOrNull('title') ?? n.str('content').split('\n').first,
           subtitle: [DateFmt.date(n.date('entryDate')!), if (n['mood'] != null) 'Mood ${n['mood']}/5', if (n.strOrNull('tags') != null) n.str('tags')].join(' · '),
           trailing: n.flag('isFavorite') ? const Icon(Icons.star_rounded, color: AppColors.warning) : null,
-          onTap: () => openEditor(context, EntityType.note, id: n.id),
+          onTap: () => openRecord(context, EntityType.note, n),
         ),
       );
 }

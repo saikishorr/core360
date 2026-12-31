@@ -53,6 +53,41 @@ public sealed class PersonalOsApiTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Due_reviews_follow_ups_incidents_revisions_dates_and_instalments_become_recommendations()
+    {
+        var (c, _) = await factory.RegisterAsync();
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata")));
+        async Task<string> Add(string path, object body) => Id(await (await c.PostJsonAsync("/api/v1/" + path, body)).ReadDataAsync());
+
+        await Add("decisions", new { title = "Move to containers", decidedOn = today.AddDays(-90), choice = "Yes", expectedOutcome = "Faster releases", reviewOn = today });
+        await Add("decisions", new { title = "Already reviewed", decidedOn = today.AddDays(-90), choice = "Yes", reviewOn = today, reviewedOn = today, actualOutcome = "Fine" });
+        var client = await Add("clients", new { name = "Acme" });
+        await Add("client-interactions", new { clientId = client, channel = "call", occurredAtUtc = DateTime.UtcNow.AddDays(-5), summary = "Send the estimate", followUpOn = today.AddDays(-1) });
+        await Add("client-interactions", new { clientId = client, channel = "call", occurredAtUtc = DateTime.UtcNow.AddDays(-5), summary = "Done already", followUpOn = today, followUpDone = true });
+        await Add("service-incidents", new { title = "Portal down", severity = "high", status = "investigating", startedAtUtc = DateTime.UtcNow.AddHours(-2) });
+        await Add("service-incidents", new { title = "Old outage", severity = "high", status = "resolved", startedAtUtc = DateTime.UtcNow.AddHours(-5), resolvedAtUtc = DateTime.UtcNow.AddHours(-4) });
+        await Add("learning-topics", new { title = "VPC routing", area = "networking", nextRevisionDate = today });
+        await Add("life-events", new { title = "Anniversary", kind = "family", eventDate = today.AddDays(3).AddYears(-4), repeatsYearly = true });
+        await Add("life-events", new { title = "Far away", kind = "travel", eventDate = today.AddDays(20) });
+        var loan = await Add("loans", new { name = "Bike loan", principalMinor = 100_000_00, annualRateBps = 1000, tenureMonths = 24, startDate = today.AddDays(-40), emiMinor = 4_600_00 });
+        await Add("loan-payments", new { loanId = loan, dueDate = today.AddDays(-1), amountMinor = 4_600_00, status = "due" });
+        var company = await Add("companies", new { name = "Example Cloud" });
+        await Add("job-applications", new { companyId = company, jobTitle = "Platform engineer", stage = "applied", followUpAtUtc = DateTime.UtcNow.AddDays(-1) });
+        await Add("job-applications", new { companyId = company, jobTitle = "Closed role", stage = "rejected", followUpAtUtc = DateTime.UtcNow.AddDays(-1) });
+
+        var insights = await (await c.PostAsync("/api/v1/insights/refresh", null)).ReadDataAsync();
+        var titles = (insights.ValueKind == JsonValueKind.Array ? insights : insights.GetProperty("items")).EnumerateArray().Select(i => i.GetProperty("title").GetString()!).ToList();
+        Assert.Contains("Look back on: Move to containers", titles);
+        Assert.Contains("Open incident: Portal down", titles);
+        Assert.Contains("Time to revise: VPC routing", titles);
+        Assert.Contains(titles, t => t.StartsWith("Anniversary on", StringComparison.Ordinal));
+        Assert.Contains("Follow up on your application: Platform engineer", titles);
+        Assert.Contains("EMI not marked as paid: Bike loan", titles);
+        Assert.Single(titles, t => t == "Follow up with Acme");
+        Assert.DoesNotContain(titles, t => t.Contains("Already reviewed") || t.Contains("Old outage") || t.Contains("Far away") || t.Contains("Closed role"));
+    }
+
+    [Fact]
     public async Task Assets_health_anomalies_salary_plan_and_tax()
     {
         var (c, _) = await factory.RegisterAsync();

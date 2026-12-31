@@ -14,6 +14,7 @@ import '../../features/finance/finance_screens.dart';
 import '../../features/fitness/fitness_screens.dart';
 import '../../features/forms/entity_forms.dart';
 import '../../features/insights/insights_screen.dart';
+import '../../features/knowledge/knowledge_hub.dart';
 import '../../features/life/life_screens.dart';
 import '../../features/media/media_screens.dart';
 import '../../features/recovery/recovery_screens.dart';
@@ -110,6 +111,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...devDeskRoutes,
       ...recoveryRoutes,
       ...personalAnalyticsRoutes,
+      ...knowledgeHubRoutes,
       GoRoute(path: '/search', builder: (_, _) => const SearchScreen()),
       GoRoute(path: '/insights', builder: (_, _) => const InsightsScreen()),
       GoRoute(path: '/reports', builder: (_, _) => const ReportsScreen()),
