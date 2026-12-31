@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../backup/encrypted_backup.dart';
 import '../db/app_database.dart';
 import '../db/local_store.dart';
 import '../entities/entity_types.dart';
@@ -14,13 +15,16 @@ import '../network/api_client.dart';
 import '../utils/file_import.dart';
 import '../utils/json.dart';
 
-/// Removes every locally stored document file (sign-out / device reset).
+/// Removes every file with the user's data from this device (sign-out / device reset): documents, exports and backups made
+/// here, and the copies the share sheet keeps.
 Future<void> deleteLocalDocumentFiles() async {
-  try {
-    final dir = Directory(p.join((await getApplicationDocumentsDirectory()).path, 'documents'));
-    if (dir.existsSync()) dir.deleteSync(recursive: true);
-  } on Object {
-    // No file system access (tests) – nothing to delete.
+  for (final (folder, name) in [(getApplicationDocumentsDirectory, 'documents'), (getApplicationDocumentsDirectory, 'exports'), (getTemporaryDirectory, 'share_plus')]) {
+    try {
+      final dir = Directory(p.join((await folder()).path, name));
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    } on Object {
+      // No file system access (tests) – nothing to delete.
+    }
   }
 }
 
@@ -149,6 +153,35 @@ class DocumentFiles {
         if (err.isNetwork) return;
       }
     }
+  }
+
+  /// Files on this device whose document still exists, for a backup.
+  Future<List<BackupFileSource>> localFiles() async {
+    final out = <BackupFileSource>[];
+    for (final d in await store.all(EntityType.document)) {
+      final path = await localPath(d.id);
+      if (path != null) out.add((id: d.id, name: d.str('fileName'), path: path));
+    }
+    return out;
+  }
+
+  static final _uuid = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$', caseSensitive: false);
+
+  /// Puts files of a backup back whose document exists and has no file here. The target name comes from the checked record id
+  /// and a known file type, never from a name inside the backup. Returns the number of files.
+  Future<int> restoreFiles(String backup, String password, Map<String, String> files) async {
+    final targets = <String, String>{};
+    for (final MapEntry(key: id, value: name) in files.entries) {
+      if (!_uuid.hasMatch(id) || mimeFor(name) == null || await localPath(id) != null || await store.get(EntityType.document, id) == null) continue;
+      targets[id] = p.join((await _dir()).path, '$id${p.extension(name).toLowerCase()}');
+    }
+    if (targets.isEmpty) return 0;
+    final done = await EncryptedBackup.extract(backup, password, targets);
+    for (final id in done) {
+      await db.setValue('$_localPrefix$id', targets[id]!);
+      await db.setValue('$_pendingPrefix$id', '1');
+    }
+    return done.length;
   }
 
   Future<void> deleteLocal(String id) async {

@@ -1,6 +1,6 @@
 # Personal OS upgrade (0.16.0)
 
-Next step: stage 12 – encrypted backup with verification, verified restore, GitHub (read-only), integrations status screen; then stage 13.
+Next step: stage 13 – remaining record links in search, DevDesk filter, dashboard cards, links on goal/task screens, dropdowns that may overflow; then stage 14.
 
 Branch: `feature/personal-os`. One task = one version (0.16.0+26), several checkpoint commits. Continue with
 "read PROGRESS_PERSONAL_OS.md and resume from Next step".
@@ -29,7 +29,9 @@ Branch: `feature/personal-os`. One task = one version (0.16.0+26), several check
   incidents and client conversations (`incident_screens.dart`), old monitoring results marked as such, operating system / web server /
   backups / monitors on the server page (migration `InfraDetails`), diagrams and incidents in the project workspace; tests
 - [x] 11 Analytics and review engine (`features/analytics/`, `core/domain/review.dart`, `core/domain/knowledge_graph.dart`), tests
-- [ ] 12 Encrypted and verified backup, GitHub, integrations status
+- [x] 12 Encrypted backup that is read back after writing, restore with preview and verification, document files included
+  (`core/backup/`, `features/settings/backup_screen.dart`); outbox index (local schema 5); GitHub read-only and calendar file
+  (`core/integrations/`, `features/devdesk/github_section.dart`), status of all integrations (`integrations_screen.dart`); tests
 - [ ] 13 Dashboard cards, search, hubs
 - [ ] 14 Full verification, docs, version, APKs
 
@@ -43,6 +45,9 @@ Branch: `feature/personal-os`. One task = one version (0.16.0+26), several check
 - Leaving a form with the back button threw away what was entered without asking.
 - The stage selector of a job application overflowed with large text.
 - Income and expenses could not be told apart with red-green colour blindness; the cash-flow chart had no legend.
+- Saving and syncing got slower with every unsent change (no index on the outbox): restoring 20,000 records took 50 s, now 1.2 s.
+- Signing out left exported reports and readable backups in the app's private storage.
+- A monitor whose last check was long ago still looked up or down.
 
 ## Notes
 - `test/navigation_test.dart` checks that every link in the source opens a screen.

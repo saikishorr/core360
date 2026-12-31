@@ -11,7 +11,6 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../app.dart';
-import '../../core/backup/backup_service.dart';
 import '../onboarding/starter_import.dart';
 import '../reports/report_exports.dart';
 import '../media/live_radio_screen.dart';
@@ -30,11 +29,15 @@ import '../../core/utils/file_import.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
+import 'backup_screen.dart';
+import 'integrations_screen.dart';
 
 final settingsRoutes = <RouteBase>[
   ...actionWidgetRoutes,
   GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
   GoRoute(path: '/settings/sync', builder: (_, _) => const SyncScreen()),
+  GoRoute(path: '/settings/backup', builder: (_, _) => const BackupScreen()),
+  GoRoute(path: '/settings/integrations', builder: (_, _) => const IntegrationsScreen()),
   GoRoute(path: '/settings/pin', builder: (_, _) => const SetPinScreen()),
   GoRoute(path: '/settings/notifications', builder: (_, _) => const NotificationSettingsScreen()),
 ];
@@ -163,8 +166,20 @@ class SettingsScreen extends ConsumerWidget {
           subtitle: const Text('Share the template to fill in (e.g. with ChatGPT), then import it'),
           onTap: () => _shareTemplate(context),
         ),
-        ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.save_alt), title: const Text('Back up to a file'), subtitle: const Text('Every record on this device as JSON (save to Drive, email…)'), onTap: () => _backup(context, ref)),
-        ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.settings_backup_restore), title: const Text('Restore from a backup file'), subtitle: const Text('Adds missing records; never overwrites existing ones'), onTap: () => _restore(context, ref)),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.extension_outlined),
+          title: const Text('Integrations'),
+          subtitle: const Text('GitHub, calendar file, models, market data: what is connected and what is not'),
+          onTap: () => context.push('/settings/integrations'),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.settings_backup_restore),
+          title: const Text('Backup and restore'),
+          subtitle: Text(lastBackupLabel(ref.watch(lastBackupProvider).value)),
+          onTap: () => context.push('/settings/backup'),
+        ),
         if (!signedIn) ...[
           ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.cloud_upload_outlined), title: const Text('Create account & back up'), onTap: () => context.push('/welcome/register')),
           ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.login), title: const Text('Sign in to existing account'), onTap: () => context.push('/welcome/login')),
@@ -178,12 +193,14 @@ class SettingsScreen extends ConsumerWidget {
           subtitle: Text(signedIn ? 'Removes all Core360 data from this device' : 'Deletes your local-only data permanently'),
           onTap: () async {
             final pending = ref.read(syncStatusProvider).pending;
+            final backup = await ref.read(lastBackupProvider.future);
+            if (!context.mounted) return;
             final ok = await confirmDestructive(
               context,
               title: signedIn ? 'Sign out?' : 'Delete all local data?',
               message: signedIn
                   ? '${pending > 0 ? '$pending change(s) have not synced yet and will be lost. ' : ''}Local data on this device will be erased.'
-                  : 'Nothing has been backed up. This cannot be undone.',
+                  : '${backup == null ? 'Nothing has been backed up.' : 'Your last backup is from ${DateFmt.dateTime(AppTime.local(backup.atUtc))}. Everything after it will be lost, also the copies of backups and exports inside the app.'} This cannot be undone.',
               confirm: signedIn ? 'Sign out' : 'Delete',
             );
             if (ok) await ref.read(sessionProvider.notifier).signOut();
@@ -210,12 +227,6 @@ class SettingsScreen extends ConsumerWidget {
         SyncPhase.error => s.message ?? 'Error',
         _ => s.needsAttention ? '${s.conflicts} conflict(s), ${s.rejected} rejected' : s.lastSyncedAt == null ? 'Not synced yet' : 'Last synced ${DateFmt.dateTime(s.lastSyncedAt!)}',
       };
-
-  Future<void> _backup(BuildContext context, WidgetRef ref) async {
-    final json = await BackupService.exportJson(ref.read(localStoreProvider));
-    final file = await saveAndShare(Uint8List.fromList(utf8.encode(json)), 'core360-backup-${AppTime.isoDate(AppTime.today())}.json', 'application/json');
-    if (context.mounted) showSnack(context, 'Backup saved (${(file.lengthSync() / 1024).toStringAsFixed(0)} KB). Store it somewhere safe – it is not encrypted.');
-  }
 
   Future<void> _importStarter(BuildContext context, WidgetRef ref) async {
     try {
@@ -249,17 +260,6 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _shareTemplate(BuildContext context) async {
     final json = await rootBundle.loadString('assets/starter/core360-starter-template.json');
     await saveAndShare(Uint8List.fromList(utf8.encode(json)), 'core360-starter.json', 'application/json');
-  }
-
-  Future<void> _restore(BuildContext context, WidgetRef ref) async {
-    try {
-      final picked = await pickImportFile(const ['json']);
-      if (picked == null) return;
-      final report = await BackupService.restore(ref.read(localStoreProvider), utf8.decode(await picked.readAsBytes()));
-      if (context.mounted) showSnack(context, 'Restored ${report.added} record(s); ${report.skipped} already existed.');
-    } on FormatException catch (e) {
-      if (context.mounted) showSnack(context, e.message, error: true);
-    }
   }
 
   Future<void> _editProfile(BuildContext context, WidgetRef ref) async {
@@ -354,7 +354,7 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// Downloads everything the server holds into one file and offers to share it. "Restore from a backup file" accepts it.
+/// Downloads everything the server holds into one file and offers to share it. The backup screen can restore it.
 Future<File> saveServerExport(ApiClient api) async {
   final data = await api.get('/api/v1/account/export');
   final json = const JsonEncoder.withIndent('  ').convert(data);

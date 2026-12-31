@@ -44,7 +44,8 @@ class Records extends Table {
 
 enum OutboxStatus { pending, rejected, conflict }
 
-/// Pending offline mutations, pushed in order of [seq].
+/// Pending offline mutations, pushed in order of [seq]. Every save looks for a pending change of the same record.
+@TableIndex(name: 'idx_outbox_entity', columns: {#entityType, #entityId})
 class Outbox extends Table {
   IntColumn get seq => integer().autoIncrement()();
 
@@ -119,23 +120,33 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
       // v2 (home fitness): child lookups by parent (routine steps, meal-plan days/slots/items). Additive – no data is touched.
-      if (from < 2) await m.createIndex(idxRecordsTypeParent);
+      if (from < 2) await _addIndex(idxRecordsTypeParent);
       // v3: fitnessGoal is optional in profile JSON. Missing means the user must choose.
       // No backfill guesses a goal or bypasses LocalStore/outbox versioning.
       if (from < 3) await setValue('fitness.goalSchema', '3');
       if (from < 4) await m.createTable(mediaDays);
+      // v5: saving got slower with every unsent change. Additive – no data is touched.
+      if (from < 5) await _addIndex(idxOutboxEntity);
     },
     beforeOpen: (details) async {
       // Fails fast if the key is wrong (encrypted file cannot be read).
       await customSelect('SELECT count(*) FROM sqlite_master').get();
     },
+  );
+
+  /// Can run again, in case the app was stopped in the middle of an update.
+  Future<void> _addIndex(Index index) => customStatement(
+    index.createStatementsByDialect[SqlDialect.sqlite]!.replaceFirst(
+      'CREATE INDEX',
+      'CREATE INDEX IF NOT EXISTS',
+    ),
   );
 
   Future<String?> getValue(String key) async => (await (select(

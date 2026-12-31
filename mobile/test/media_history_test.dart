@@ -31,7 +31,7 @@ void main() {
               .data
               .values
               .single,
-          4,
+          5,
         );
       } finally {
         await upgraded.close();

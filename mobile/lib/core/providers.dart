@@ -10,6 +10,7 @@ import 'db/app_database.dart';
 import 'db/local_store.dart';
 import 'documents/document_files.dart';
 import 'entities/entity_types.dart';
+import 'integrations/github.dart';
 import 'network/api_client.dart';
 import 'sync/sync_engine.dart';
 import 'utils/formatters.dart';
@@ -19,6 +20,8 @@ import 'utils/json.dart';
 final databaseProvider = Provider<AppDatabase>((ref) => throw UnimplementedError('databaseProvider must be overridden'));
 
 final secureStoreProvider = Provider<SecureStore>((ref) => SecureStore());
+
+final gitHubProvider = Provider<GitHubService>((ref) => GitHubService(ref.watch(databaseProvider), ref.watch(secureStoreProvider)));
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage(ref.watch(secureStoreProvider)));
 
@@ -155,6 +158,7 @@ class SessionNotifier extends Notifier<Session> {
     await ref.read(tokenStorageProvider).clear();
     await ref.read(pinStoreProvider).clear();
     await AiKeys.clear(ref.read(secureStoreProvider));
+    await ref.read(gitHubProvider).clear();
     await ref.read(databaseProvider).wipe();
     await deleteLocalDocumentFiles();
     state = const Session(mode: SessionMode.signedOut);

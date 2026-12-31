@@ -11,6 +11,7 @@ import '../../core/domain/project_finance.dart';
 import '../../core/domain/snapshot.dart';
 import '../../core/domain/time_tracking.dart';
 import '../../core/entities/entity_types.dart';
+import '../../core/integrations/github.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/utils/formatters.dart';
@@ -27,6 +28,7 @@ import 'bug_screens.dart';
 import 'incident_screens.dart';
 import 'career_links_screens.dart';
 import 'deployment_screens.dart';
+import 'github_section.dart';
 import 'time_screens.dart';
 import 'release_screens.dart';
 import 'devdesk_hub.dart';
@@ -285,6 +287,7 @@ class _Overview extends ConsumerWidget {
         if (p.strOrNull('repositoryUrl') != null) link('Repository', 'repositoryUrl'),
         if (p.strOrNull('deploymentUrl') != null) link('Live application', 'deploymentUrl'),
       ],
+      if (gitHubRepoOf(p.strOrNull('repositoryUrl')) case final repo?) GitHubSection(repo: repo),
       SectionHeader('Environments', action: 'Add', onAction: () => openEditor(context, EntityType.projectEnvironment, initial: {'projectId': p.id})),
       if (envs.isEmpty) Text('Development, staging and production URLs and branches. No passwords or keys here.', style: text.bodySmall),
       for (final e in envs)

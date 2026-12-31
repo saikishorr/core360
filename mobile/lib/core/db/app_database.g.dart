@@ -985,6 +985,8 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
   final int? baseVersion;
   final String? payload;
   final int createdAtMs;
+
+  /// Times this change was sent. Above 0 the server may have it, even if no answer arrived.
   final int attempts;
   final OutboxStatus status;
   final String? lastError;
@@ -1952,6 +1954,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_records_type_parent',
     'CREATE INDEX idx_records_type_parent ON records (entity_type, parent_id)',
   );
+  late final Index idxOutboxEntity = Index(
+    'idx_outbox_entity',
+    'CREATE INDEX idx_outbox_entity ON outbox (entity_type, entity_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1964,6 +1970,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxRecordsTypeSort,
     idxRecordsDirty,
     idxRecordsTypeParent,
+    idxOutboxEntity,
   ];
 }
 

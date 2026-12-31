@@ -218,11 +218,7 @@ class LocalStore {
       data['updatedAtUtc'] = AppTime.isoUtc(now);
       data['version'] = existing?.version ?? 0;
       data['isDeleted'] = false;
-      // Same derivations as the server validators (TaskItemValidator, DevIssueValidator), so offline edits match.
-      if (type == EntityType.taskItem) DevWorkflow.apply(previous, data);
-      if (type == EntityType.devIssue) IssueRules.normalize(data, now);
-      if (type == EntityType.projectRelease) ReleaseRules.normalize(data, now);
-      if (type == EntityType.deployment) DeploymentRules.normalize(data, now);
+      _derive(type, previous, data, now);
 
       if (existing != null && existing.isDeleted) {
         // Restoring a deleted record: an unsent delete is simply cancelled.
@@ -241,6 +237,33 @@ class LocalStore {
     }
     onLocalChange?.call();
     return data;
+  }
+
+  /// Same derivations as the server validators (TaskItemValidator, DevIssueValidator), so offline edits match.
+  static void _derive(EntityType type, Json? previous, Json data, DateTime now) {
+    if (type == EntityType.taskItem) DevWorkflow.apply(previous, data);
+    if (type == EntityType.devIssue) IssueRules.normalize(data, now);
+    if (type == EntityType.projectRelease) ReleaseRules.normalize(data, now);
+    if (type == EntityType.deployment) DeploymentRules.normalize(data, now);
+  }
+
+  /// Adds many records whose ids are new on this device, e.g. from a backup. Like [save] without hooks, but in one step.
+  Future<void> addAll(EntityType type, List<Json> records) async {
+    final now = AppTime.nowUtc();
+    final at = AppTime.isoUtc(now);
+    final localOnly = deviceOnly.contains(type);
+    final added = [
+      for (final r in records)
+        <String, dynamic>{...r, 'createdAtUtc': r['createdAtUtc'] ?? at, 'updatedAtUtc': at, 'version': 0, 'isDeleted': false}..remove('userId'),
+    ];
+    for (final data in added) {
+      _derive(type, null, data, now);
+    }
+    await db.batch((b) {
+      b.insertAll(db.records, [for (final d in added) _row(type, d['id'] as String, d, version: 0, isDeleted: false, dirty: !localOnly, updatedAtMs: now.millisecondsSinceEpoch)]);
+      if (!localOnly) b.insertAll(db.outbox, [for (final d in added) _mutation(type, d['id'] as String, 'upsert', d, null, now)]);
+    });
+    onLocalChange?.call();
   }
 
   /// Soft-deletes locally. A record that was never sent to the server is simply dropped from the outbox.
@@ -329,22 +352,35 @@ class LocalStore {
     await _writeRow(type, id, server, version: version, isDeleted: server['isDeleted'] == true, dirty: false, updatedAtMs: AppTime.nowUtc().millisecondsSinceEpoch);
   }
 
-  Future<void> _writeRow(EntityType type, String id, Json data, {required int version, required bool isDeleted, required bool dirty, required int updatedAtMs}) {
+  Future<void> _writeRow(EntityType type, String id, Json data, {required int version, required bool isDeleted, required bool dirty, required int updatedAtMs}) =>
+      db.into(db.records).insertOnConflictUpdate(_row(type, id, data, version: version, isDeleted: isDeleted, dirty: dirty, updatedAtMs: updatedAtMs));
+
+  static RecordsCompanion _row(EntityType type, String id, Json data, {required int version, required bool isDeleted, required bool dirty, required int updatedAtMs}) {
     final sortValue = data[type.sortField];
     final parentField = _parentField[type];
-    return db.into(db.records).insertOnConflictUpdate(RecordsCompanion.insert(
-          entityType: type.typeName,
-          id: id,
-          data: jsonEncode(data),
-          version: Value(version),
-          isDeleted: Value(isDeleted),
-          dirty: Value(dirty),
-          sortKey: Value(sortValue == null ? null : sortValue is num ? sortValue.toStringAsFixed(6).padLeft(20, '0') : '$sortValue'),
-          searchText: Value(type.searchFields.map((f) => data[f]).whereType<String>().join(' ').toLowerCase()),
-          parentId: Value(parentField == null ? null : data[parentField] as String?),
-          updatedAtMs: updatedAtMs,
-        ));
+    return RecordsCompanion.insert(
+      entityType: type.typeName,
+      id: id,
+      data: jsonEncode(data),
+      version: Value(version),
+      isDeleted: Value(isDeleted),
+      dirty: Value(dirty),
+      sortKey: Value(sortValue == null ? null : sortValue is num ? sortValue.toStringAsFixed(6).padLeft(20, '0') : '$sortValue'),
+      searchText: Value(type.searchFields.map((f) => data[f]).whereType<String>().join(' ').toLowerCase()),
+      parentId: Value(parentField == null ? null : data[parentField] as String?),
+      updatedAtMs: updatedAtMs,
+    );
   }
+
+  static OutboxCompanion _mutation(EntityType type, String id, String op, Json? payload, int? version, DateTime now) => OutboxCompanion.insert(
+        mutationId: newId(),
+        entityType: type.typeName,
+        entityId: id,
+        operation: op,
+        baseVersion: Value(version == null || version == 0 ? null : version),
+        payload: Value(payload == null ? null : jsonEncode(payload)),
+        createdAtMs: now.millisecondsSinceEpoch,
+      );
 
   /// Queues a mutation, coalescing with a not-yet-sent upsert of the same record so the base version is kept.
   Future<void> _enqueue(EntityType type, String id, String op, Json? payload, int? version) async {
@@ -360,15 +396,7 @@ class LocalStore {
       return;
     }
 
-    await db.into(db.outbox).insert(OutboxCompanion.insert(
-          mutationId: newId(),
-          entityType: type.typeName,
-          entityId: id,
-          operation: op,
-          baseVersion: Value(version == null || version == 0 ? null : version),
-          payload: Value(payload == null ? null : jsonEncode(payload)),
-          createdAtMs: AppTime.nowUtc().millisecondsSinceEpoch,
-        ));
+    await db.into(db.outbox).insert(_mutation(type, id, op, payload, version, AppTime.nowUtc()));
   }
 
   static List<Json> _decodeAll(List<Record> rows) => rows.map(_decode).toList();

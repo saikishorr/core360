@@ -170,14 +170,23 @@ Future<Uint8List> buildPdf(PersonalReview r, DataSnapshot s, String name) async 
 
 /// Saves bytes to the app documents folder and opens the share sheet (save to Files/Drive, email…).
 Future<File> saveAndShare(Uint8List bytes, String fileName, String mime) async {
+  final file = File(p.join((await exportsFolder()).path, fileName));
+  await file.writeAsBytes(bytes, flush: true);
+  await shareFile(file, mime);
+  return file;
+}
+
+/// Private folder of the app for files made to be shared.
+Future<Directory> exportsFolder() async {
   final dir = Directory(p.join((await getApplicationDocumentsDirectory()).path, 'exports'));
   if (!dir.existsSync()) dir.createSync(recursive: true);
-  final file = File(p.join(dir.path, fileName));
-  await file.writeAsBytes(bytes, flush: true);
+  return dir;
+}
+
+Future<void> shareFile(File file, String mime) async {
   try {
-    await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: mime)], title: fileName));
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: mime)], title: p.basename(file.path)));
   } on Object {
     // Sharing unavailable (e.g. tests); the file is still saved.
   }
-  return file;
 }

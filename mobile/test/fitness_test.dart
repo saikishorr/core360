@@ -539,12 +539,12 @@ void main() {
       await v1.close();
 
       final v2 = AppDatabase(NativeDatabase(file));
-      expect(v2.schemaVersion, 4);
+      expect(v2.schemaVersion, 5);
       expect((await LocalStore(v2).all(EntityType.note)).single['title'], 'kept');
       final indexes = await v2.customSelect("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_records_type_parent'").get();
       expect(indexes, hasLength(1));
       final version = await v2.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 4);
+      expect(version.data.values.first, 5);
       await v2.close();
       await dir.delete(recursive: true);
     });
