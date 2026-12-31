@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/domain/learning.dart';
 import '../../core/domain/revision.dart';
 import 'package:uuid/uuid.dart';
 
@@ -19,6 +20,8 @@ import '../documents/documents_screen.dart';
 import '../forms/entity_forms.dart';
 import '../life/life_screens.dart';
 import '../shell/app_shell.dart';
+import 'learning_screens.dart';
+import 'skill_screens.dart';
 
 final careerRoutes = <RouteBase>[
   GoRoute(path: '/career/applications', builder: (_, _) => const ApplicationsScreen()),
@@ -36,6 +39,8 @@ final careerRoutes = <RouteBase>[
   GoRoute(path: '/career/companies', builder: (_, _) => const CompaniesScreen()),
   GoRoute(path: '/career/study', builder: (_, _) => const StudySessionsScreen()),
   GoRoute(path: '/career/documents', builder: (_, _) => const DocumentsScreen()),
+  ...learningRoutes,
+  ...skillRoutes,
 ];
 
 String stageLabel(String? s) => switch (s) {
@@ -75,12 +80,16 @@ class CareerHubScreen extends ConsumerWidget {
       ('Applications', Icons.send_outlined, '/career/applications', '${apps.length} tracked'),
       ('Interviews', Icons.record_voice_over_outlined, '/career/interviews', nextInterview.isEmpty ? 'None upcoming' : 'Next ${DateFmt.relative(nextInterview.first.utc('scheduledAtUtc')!)}'),
       ('Skills', Icons.psychology_outlined, '/career/skills', '$gaps skill gap(s)'),
+      ('Skill matrix', Icons.grid_view_rounded, '/career/skill-matrix', 'What to improve next'),
+      ('Learning', Icons.school_outlined, '/learning', '${s?[EntityType.learningTopic].where(Learning.isPractical).length ?? 0} of ${s?[EntityType.learningTopic].length ?? 0} topics practised'),
+      ('Job check', Icons.fact_check_outlined, '/career/job-analysis', 'Compare an offer with your skills'),
       ('Learning roadmaps', Icons.route_outlined, '/career/roadmaps', '${s?[EntityType.learningRoadmap].length ?? 0} roadmaps'),
       ('Study sessions', Icons.timer_outlined, '/career/study', 'Log learning time'),
       ('Revision', Icons.style_outlined, '/career/revision', s == null ? 'Decks, exams, PYQs' : '${Revision.dueCount(s, AppTime.today())} due today'),
       ('Portfolio', Icons.collections_bookmark_outlined, '/career/portfolio', '${s?[EntityType.project].where((p) => p['showInPortfolio'] == true).length ?? 0} project(s)'),
       ('Projects (DevDesk)', Icons.code_rounded, '/dev/projects', '${s?[EntityType.project].where((p) => p['status'] == 'active').length ?? 0} active'),
       ('Work journal', Icons.edit_note_rounded, '/career/journal', 'Achievements & reviews'),
+      ('Career timeline', Icons.timeline_rounded, '/career/timeline', 'Roles, certificates, achievements'),
       ('Employment & salary', Icons.badge_outlined, '/career/employment', current == null ? 'Add your job' : current.str('role')),
       ('Certifications', Icons.workspace_premium_outlined, '/career/certifications', '${s?[EntityType.certification].length ?? 0} recorded'),
       ('Companies', Icons.apartment_outlined, '/career/companies', '${s?[EntityType.company].length ?? 0} companies'),
@@ -204,11 +213,13 @@ class ApplicationDetailScreen extends ConsumerWidget {
             const SizedBox(height: Spacing.md),
             DropdownButtonFormField<String>(
               initialValue: a['stage'] as String?,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Move to stage'),
               items: [for (final st in applicationStages) DropdownMenuItem(value: st, child: Text(stageLabel(st)))],
               onChanged: (v) => ref.read(localStoreProvider).save(EntityType.jobApplication, {...a, 'stage': v}),
             ),
             if (a.strOrNull('requiredSkills') != null) ...[const SectionHeader('Required skills'), Text(a.str('requiredSkills'))],
+            if (a.strOrNull('requiredSkills') != null || a.strOrNull('jobDescription') != null) ...[const SectionHeader('Match with your skills'), JobMatchCard('${a.str('requiredSkills')}\n${a.str('jobDescription')}')],
             if (a.strOrNull('recruiterName') != null || a.strOrNull('recruiterEmail') != null) ...[
               const SectionHeader('Recruiter'),
               Text([a.strOrNull('recruiterName'), a.strOrNull('recruiterEmail'), a.strOrNull('recruiterPhone')].whereType<String>().join(' · ')),
@@ -289,7 +300,7 @@ class SkillsScreen extends StatelessWidget {
           final p = k.integer('proficiency');
           final t = k.integer('targetProficiency');
           return AppCard(
-            onTap: () => openEditor(context, EntityType.skill, id: k.id),
+            onTap: () => context.push('/career/skills/${k.id}'),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text(k.str('name'), style: Theme.of(context).textTheme.titleSmall)),

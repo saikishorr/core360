@@ -23,7 +23,7 @@ sealed class FieldSpec {
 }
 
 class TextSpec extends FieldSpec {
-  const TextSpec(super.key, super.label, {super.required, super.hint, super.visibleWhen, super.helper, this.lines = 1, this.maxLength = 500, this.keyboard, this.markdown = false});
+  const TextSpec(super.key, super.label, {super.required, super.hint, super.visibleWhen, super.helper, this.lines = 1, this.maxLength = 500, this.keyboard, this.markdown = false, this.preview});
 
   final int lines;
   final int maxLength;
@@ -31,6 +31,9 @@ class TextSpec extends FieldSpec {
 
   /// Shows the Markdown editor with its formatting bar and preview.
   final bool markdown;
+
+  /// Shown below the field while it has text, e.g. the drawing of a diagram.
+  final Widget Function(String text)? preview;
 }
 
 class MoneySpec extends FieldSpec {
@@ -160,6 +163,9 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
   Map<String, String> _errors = {};
   bool _saving = false;
 
+  /// Something was entered that is not saved yet.
+  bool _changed = false;
+
   bool get _isNew => widget.id == null;
 
   @override
@@ -176,6 +182,7 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
 
   void _set(String key, Object? value) => setState(() {
     _data![key] = value;
+    _changed = true;
     _errors.remove(key);
   });
 
@@ -235,8 +242,19 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
     if (mounted) Navigator.of(context).pop(true);
   }
 
+  Future<void> _leave() async {
+    if (!await confirmDestructive(context, title: 'Discard your changes?', message: 'What you entered here is not saved.', confirm: 'Discard')) return;
+    if (mounted) Navigator.of(context).pop(false);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+        canPop: !_changed,
+        onPopInvokedWithResult: (didPop, _) => didPop ? null : _leave(),
+        child: _form(context),
+      );
+
+  Widget _form(BuildContext context) {
     final data = _data;
     return Scaffold(
       appBar: AppBar(
@@ -271,6 +289,19 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
     );
   }
 
+  Widget _textField(TextSpec f, String label, InputDecoration decoration) => TextFormField(
+        key: ValueKey(f.key),
+        initialValue: _data![f.key] as String? ?? '',
+        maxLines: f.lines,
+        minLines: 1,
+        maxLength: f.lines > 1 ? null : f.maxLength,
+        keyboardType: f.keyboard ?? (f.lines > 1 ? TextInputType.multiline : TextInputType.text),
+        textCapitalization: TextCapitalization.sentences,
+        decoration: decoration.copyWith(counterText: ''),
+        onChanged: (v) => _set(f.key, v.trim().isEmpty ? null : v),
+        validator: (v) => (v?.length ?? 0) > f.maxLength * (f.lines > 1 ? 40 : 1) ? 'Too long' : null,
+      );
+
   Widget _field(FieldSpec f, Json data) {
     final error = _errors[f.key];
     final label = f.required ? '${f.label} *' : f.label;
@@ -291,19 +322,14 @@ class _EntityFormScreenState extends ConsumerState<EntityFormScreen> {
           errorText: error,
           onChanged: (v) => _set(f.key, v.trim().isEmpty ? null : v),
         );
+      case TextSpec(preview: final preview?):
+        final text = data[f.key] as String? ?? '';
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _textField(f, label, deco()),
+          if (text.trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: Spacing.sm), child: preview(text)),
+        ]);
       case TextSpec():
-        return TextFormField(
-          key: ValueKey(f.key),
-          initialValue: data[f.key] as String? ?? '',
-          maxLines: f.lines,
-          minLines: 1,
-          maxLength: f.lines > 1 ? null : f.maxLength,
-          keyboardType: f.keyboard ?? (f.lines > 1 ? TextInputType.multiline : TextInputType.text),
-          textCapitalization: TextCapitalization.sentences,
-          decoration: deco().copyWith(counterText: ''),
-          onChanged: (v) => _set(f.key, v.trim().isEmpty ? null : v),
-          validator: (v) => (v?.length ?? 0) > f.maxLength * (f.lines > 1 ? 40 : 1) ? 'Too long' : null,
-        );
+        return _textField(f, label, deco());
       case MoneySpec():
         return TextFormField(
           key: ValueKey(f.key),

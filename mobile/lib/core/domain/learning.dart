@@ -107,7 +107,7 @@ abstract final class SkillMatrix {
         () {
           final gap = k.integer('targetProficiency') - k.integer('proficiency');
           final practical = s[EntityType.learningTopic].where((t) => t['skillId'] == k.id && Learning.isPractical(t)).length;
-          final jobs = open.where((a) => _mentions('${a.str('requiredSkills')} ${a.str('jobDescription')}', k.str('name'))).length;
+          final jobs = open.where((a) => mentionsTerm('${a.str('requiredSkills')} ${a.str('jobDescription')}', k.str('name'))).length;
           final last = k.date('lastPracticedOn');
           final idle = last == null ? null : Learning._days(last, today);
           return (
@@ -135,7 +135,8 @@ abstract final class SkillMatrix {
   }
 }
 
-bool _mentions(String text, String term) =>
+/// Whether [text] contains [term] as a word of its own ("Java" is not found in "JavaScript", "C" not in "C#").
+bool mentionsTerm(String text, String term) =>
     term.trim().isNotEmpty && RegExp('(?<![A-Za-z0-9])${RegExp.escape(term.trim())}(?![A-Za-z0-9+#])', caseSensitive: false).hasMatch(text);
 
 /// Technologies recognised in a job description, with the other spellings they appear under.
@@ -161,11 +162,11 @@ JobMatch analyseJob(String text, Iterable<Json> skills) {
   void add(String name, int level) => (level >= 3 ? strong : weak).add(name);
 
   for (final e in own.entries) {
-    if (_mentions(text, e.key)) add(e.key, e.value);
+    if (mentionsTerm(text, e.key)) add(e.key, e.value);
   }
   for (final e in _knownSkills.entries) {
     final names = [e.key, ...e.value];
-    if (!names.any((n) => _mentions(text, n))) continue;
+    if (!names.any((n) => mentionsTerm(text, n))) continue;
     final mine = own.entries.where((o) => names.any((n) => n.toLowerCase() == o.key.toLowerCase())).firstOrNull;
     mine == null ? missing.add(e.key) : add(mine.key, mine.value);
   }

@@ -8,6 +8,7 @@ import '../../core/entities/entity_types.dart';
 import '../../core/forms/form_engine.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
+import '../../core/widgets/diagram_view.dart';
 import 'entity_forms.dart';
 
 String _today() => AppTime.isoDate(AppTime.today());
@@ -112,7 +113,7 @@ final Map<EntityType, FormDefinition> personalForms = {
       const EnumSpec('area', 'Area', learningAreas, labels: learningAreaLabels),
       const TextSpec('concept', 'Concept', lines: 4, maxLength: 50000, markdown: true, hint: 'What is it and which problem does it solve?'),
       const TextSpec('howItWorks', 'How it works inside', lines: 4, maxLength: 50000, markdown: true),
-      const TextSpec('architecture', 'Architecture', lines: 4, maxLength: 50000, hint: 'web -> api: HTTPS', helper: 'Lines such as "a -> b: label" are drawn as a diagram.'),
+      const TextSpec('architecture', 'Architecture', lines: 4, maxLength: 50000, hint: 'web -> api: HTTPS', helper: 'Lines such as "a -> b: label" are drawn as a diagram.', preview: DiagramView.new),
       const TextSpec('examples', 'Practical examples', lines: 3, maxLength: 50000, markdown: true),
       const TextSpec('exercises', 'Hands-on exercises', lines: 3, maxLength: 20000, hint: 'one per line'),
       const TextSpec('ownExplanation', 'Explained in my own words', lines: 4, maxLength: 50000, markdown: true),
@@ -167,7 +168,7 @@ final Map<EntityType, FormDefinition> personalForms = {
     fields: const [
       TextSpec('title', 'Title', required: true),
       EnumSpec('kind', 'Type', diagramKinds, labels: diagramKindLabels),
-      TextSpec('diagramText', 'Diagram', required: true, lines: 12, maxLength: 50000, helper: 'One connection per line: "web -> api: HTTPS". Set a type with "db [database]: Orders DB".'),
+      TextSpec('diagramText', 'Diagram', required: true, lines: 12, maxLength: 50000, helper: 'One connection per line: "web -> api: HTTPS". Set a type with "db [database]: Orders DB".', preview: DiagramView.new),
       RefSpec('projectId', 'Project', EntityType.project),
       RefSpec('infraAssetId', 'Server or service', EntityType.infraAsset),
       TextSpec('notes', 'Notes', lines: 3, maxLength: 20000, markdown: true),

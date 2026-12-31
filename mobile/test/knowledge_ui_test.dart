@@ -67,12 +67,12 @@ void main() {
   test('a revision plans the next one from the answer', () {
     final today = DateTime(2026, 3, 10);
     final entry = {'id': 'e', 'topic': 'TLS', 'learnedOn': '2026-03-03', 'nextRevisionDate': '2026-03-10'};
-    final forgotten = revised(EntityType.learningEntry, entry, 1, today), known = revised(EntityType.learningEntry, entry, 5, today);
+    final forgotten = revised(EntityType.learningEntry, entry, 20, today), known = revised(EntityType.learningEntry, entry, 100, today);
     expect(forgotten['revisedOn'], '2026-03-10');
     expect(forgotten['selfAssessment'], 1);
     expect(forgotten['nextRevisionDate'], '2026-03-13', reason: 'three days after a weak answer');
     expect(known.date('nextRevisionDate')!.isAfter(DateTime(2026, 3, 17)), isTrue, reason: 'longer than the last interval');
-    expect(revised(EntityType.learningTopic, {'id': 't', 'title': 'TLS'}, 4, today), containsPair('assessmentScore', 80));
+    expect(revised(EntityType.learningTopic, {'id': 't', 'title': 'TLS'}, 80, today), containsPair('assessmentScore', 80));
   });
 
   Map<String, Widget> screens(Map<String, String> ids) => {

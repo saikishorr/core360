@@ -159,7 +159,7 @@ class LibraryItemScreen extends ConsumerWidget {
         ),
       ),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) => input.dispose());
+    disposeAfterDialog([input]);
     if (done == null) return;
     final today = AppTime.isoDate(AppTime.today());
     final finished = total != null && done == total;

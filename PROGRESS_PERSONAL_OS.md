@@ -1,6 +1,6 @@
 # Personal OS upgrade (0.16.0)
 
-Next step: stage 9 – learning workspace and skill matrix (`features/career/`), then stages 10, 12 and 13.
+Next step: stage 10 – architecture lab, incidents and client conversations (`features/devdesk/`), then stages 12 and 13.
 
 Branch: `feature/personal-os`. One task = one version (0.16.0+26), several checkpoint commits. Continue with
 "read PROGRESS_PERSONAL_OS.md and resume from Next step".
@@ -23,7 +23,8 @@ Branch: `feature/personal-os`. One task = one version (0.16.0+26), several check
 - [x] 7 Life: decision journal with reviews, timeline (`features/life/decision_screens.dart`, `timeline_screen.dart`); due reviews,
   follow-ups, incidents, revisions, EMIs and dates as recommendations (`personal_insights.dart` = `PersonalInsightRules.cs`); tests
 - [x] 8 Finance: `features/finance/wealth_screens.dart` (health, anomalies, salary plan, tax, assets), loan payoff, tests
-- [ ] 9 Career: learning workspace, skill matrix, job description analysis, timeline
+- [x] 9 Career: learning workspace with five steps, self-test and suggestions (`features/career/learning_screens.dart`), skill matrix,
+  skill evidence, job description check, career timeline (`skill_screens.dart`); diagram drawing (`core/widgets/diagram_view.dart`); tests
 - [ ] 10 Dev: architecture lab, incidents, client log, cloud accounts
 - [x] 11 Analytics and review engine (`features/analytics/`, `core/domain/review.dart`, `core/domain/knowledge_graph.dart`), tests
 - [ ] 12 Encrypted and verified backup, GitHub, integrations status
@@ -37,8 +38,10 @@ Branch: `feature/personal-os`. One task = one version (0.16.0+26), several check
 - Empty states overflowed on small phones; quick add overflowed on wide and low screens.
 - Turning on signal sync marked device-only records (API request history) as syncable.
 - Green, amber and blue status text was too weak in light mode.
+- Leaving a form with the back button threw away what was entered without asking.
+- The stage selector of a job application overflowed with large text.
 - Income and expenses could not be told apart with red-green colour blindness; the cash-flow chart had no legend.
 
 ## Notes
-- `test/navigation_test.dart` checks that every link in the source opens a screen; it is committed with stage 9, when `/learning` and
-  `/career/skill-matrix` exist.
+- `test/navigation_test.dart` checks that every link in the source opens a screen; it is committed with stage 10, when
+  `/dev/incidents` exists.
