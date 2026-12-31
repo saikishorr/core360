@@ -25,6 +25,7 @@ final monitorRoutes = <RouteBase>[
       MonitorState.failing => (AppColors.warning, 'Failing', Icons.warning_amber_rounded),
       MonitorState.paused => (AppColors.mutedLight, 'Paused', Icons.pause_circle_outline),
       MonitorState.noData => (AppColors.mutedLight, 'No checks yet', Icons.hourglass_empty_rounded),
+      MonitorState.stale => (AppColors.mutedLight, 'No recent check', Icons.cloud_off_rounded),
     };
 
 class MonitorTile extends StatelessWidget {
@@ -42,6 +43,7 @@ class MonitorTile extends StatelessWidget {
       title: endpoint.str('name'),
       subtitle: [
         label,
+        if (st.state == MonitorState.stale) 'last result: ${monitorLook(st.lastKnown!).$2.toLowerCase()}',
         if (st.latest != null) 'checked ${DateFmt.relative(st.latest!.utc('checkedAtUtc')!)}',
         if (st.uptime24hPermille != null) '24 h ${uptimeLabel(st.uptime24hPermille)}',
         if (st.averageMs != null) '${st.averageMs} ms',
@@ -153,6 +155,7 @@ class _MonitorScreenState extends ConsumerState<MonitorScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(label, style: text.titleLarge?.copyWith(color: color)),
                     Text(e.str('targetUrl'), style: text.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    if (st.state == MonitorState.stale) Text('Saved result, not the current state. It was ${monitorLook(st.lastKnown!).$2.toLowerCase()} at the last check.', style: text.bodySmall),
                     if (st.latest != null)
                       Text(
                         'Last check ${DateFmt.relative(st.latest!.utc('checkedAtUtc')!)} · ${st.latest!['statusCode'] ?? st.latest!.str('error')}${st.latest!['isManual'] == true ? ' · manual' : ''}',

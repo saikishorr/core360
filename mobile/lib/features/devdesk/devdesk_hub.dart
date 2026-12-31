@@ -24,6 +24,8 @@ import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
 import '../shell/app_shell.dart';
 import 'analytics_screen.dart';
+import 'architecture_screens.dart';
+import 'incident_screens.dart';
 import 'api_screens.dart';
 import 'db_screens.dart';
 import 'freelance_screens.dart';
@@ -55,6 +57,8 @@ final devDeskRoutes = <RouteBase>[
   ...careerLinkRoutes,
   ...snippetRoutes,
   ...knowledgeRoutes,
+  ...architectureRoutes,
+  ...incidentRoutes,
 ];
 
 enum DevSection {
@@ -253,6 +257,8 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
             HubTile(icon: Icons.api_rounded, label: 'API workspace', caption: '${s[EntityType.apiRequest].length} saved request(s)', color: c, onTap: () => context.push('/dev/api')),
             HubTile(icon: Icons.storage_rounded, label: 'Databases', caption: '${s[EntityType.databaseInstance].length} documented · ${s[EntityType.savedQuery].length} queries', color: c, onTap: () => context.push('/dev/databases')),
             HubTile(icon: Icons.dns_outlined, label: 'Infrastructure', caption: '${s[EntityType.infraAsset].length} item(s)', color: c, onTap: () => context.push('/dev/infra')),
+            HubTile(icon: Icons.account_tree_outlined, label: 'Architecture lab', caption: '${s[EntityType.architectureDiagram].length} diagram(s)', color: c, onTap: () => context.push('/dev/architecture')),
+            HubTile(icon: Icons.crisis_alert_rounded, label: 'Incidents', caption: '${s[EntityType.serviceIncident].where(incidentOpen).length} open', color: c, onTap: () => context.push('/dev/incidents')),
             HubTile(icon: Icons.monitor_heart_outlined, label: 'Monitoring', caption: '${s[EntityType.monitoredEndpoint].length} monitor(s)', color: c, onTap: () => context.push('/dev/monitors')),
             HubTile(icon: Icons.handshake_outlined, label: 'Freelance', caption: '${s[EntityType.client].length} client(s) · ${s[EntityType.invoice].length} invoice(s)', color: c, onTap: () => context.push('/dev/freelance')),
             HubTile(icon: Icons.insights_outlined, label: 'Analytics', caption: 'Progress, bugs, releases, time', color: c, onTap: () => context.push('/dev/analytics$q')),
@@ -390,11 +396,11 @@ class _DevDeskHubScreenState extends ConsumerState<DevDeskHubScreen> {
         return [
           SectionHeader('Website & server health', action: 'Monitors', onAction: () => context.push('/dev/monitors')),
           AppCard(
-            accent: down.isEmpty ? AppColors.success : AppColors.danger,
+            accent: down.isNotEmpty ? AppColors.danger : statuses.any((x) => x.$2.state == MonitorState.stale) ? AppColors.mutedLight : AppColors.success,
             onTap: () => context.push('/dev/monitors'),
             child: Text(
               down.isEmpty
-                  ? '${statuses.where((x) => x.$2.state == MonitorState.up).length} of ${monitors.length} up${statuses.any((x) => x.$2.state == MonitorState.noData) ? ' · ${statuses.where((x) => x.$2.state == MonitorState.noData).length} not checked yet' : ''}'
+                  ? '${statuses.where((x) => x.$2.state == MonitorState.up).length} of ${monitors.length} up${statuses.any((x) => x.$2.state == MonitorState.stale) ? ' · ${statuses.where((x) => x.$2.state == MonitorState.stale).length} without a recent check' : ''}${statuses.any((x) => x.$2.state == MonitorState.noData) ? ' · ${statuses.where((x) => x.$2.state == MonitorState.noData).length} not checked yet' : ''}'
                   : '${down.length} of ${monitors.length} failing: ${down.map((x) => x.$1.str('name')).join(', ')}',
               style: text.bodyMedium,
             ),

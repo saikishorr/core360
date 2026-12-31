@@ -2,7 +2,7 @@ using Core360.Domain.Common;
 
 namespace Core360.Domain.DevDesk;
 
-public enum DiagramKind { System, Deployment, Network, Database, DataFlow, Cloud, RequestLifecycle, Other }
+public enum DiagramKind { System, Deployment, Network, Database, DataFlow, Cloud, RequestLifecycle, AuthFlow, Other }
 
 /// <summary>An architecture diagram stored as text ("web -> api: HTTPS"), so it can be searched, diffed and drawn on any device.</summary>
 public sealed class ArchitectureDiagram : UserOwnedEntity

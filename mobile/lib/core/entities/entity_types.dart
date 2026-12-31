@@ -102,7 +102,7 @@ enum EntityType {
   dbColumn('DbColumn', AppModule.dev, 'Column', ['name', 'dataType', 'description'], 'sortOrder'),
   savedQuery('SavedQuery', AppModule.dev, 'Saved query', ['title', 'sql', 'description', 'tags'], 'title'),
   dbChangeRecord('DbChangeRecord', AppModule.dev, 'Database change', ['name', 'location', 'notes'], 'occurredAtUtc'),
-  infraAsset('InfraAsset', AppModule.dev, 'Infrastructure', ['name', 'provider', 'plan', 'region', 'ipAddress', 'endpoint', 'notes'], 'renewalDate'),
+  infraAsset('InfraAsset', AppModule.dev, 'Infrastructure', ['name', 'provider', 'plan', 'region', 'ipAddress', 'operatingSystem', 'webServer', 'endpoint', 'notes'], 'renewalDate'),
   architectureDiagram('ArchitectureDiagram', AppModule.dev, 'Diagram', ['title', 'diagramText', 'notes'], 'title'),
   serviceIncident('ServiceIncident', AppModule.dev, 'Service incident', ['title', 'impact', 'rootCause', 'resolution', 'prevention'], 'startedAtUtc'),
   clientInteraction('ClientInteraction', AppModule.dev, 'Client conversation', ['summary', 'agreed'], 'occurredAtUtc'),

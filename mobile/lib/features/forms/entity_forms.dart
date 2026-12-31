@@ -1442,6 +1442,8 @@ final Map<EntityType, FormDefinition> entityForms = {
       const TextSpec('plan', 'Plan'),
       const TextSpec('region', 'Region'),
       TextSpec('ipAddress', 'IP address', visibleWhen: (d) => const {'server', 'databaseServer', 'hosting'}.contains(d['kind'])),
+      TextSpec('operatingSystem', 'Operating system', hint: 'Ubuntu 24.04 LTS, Windows Server 2022', visibleWhen: (d) => const {'server', 'databaseServer', 'hosting'}.contains(d['kind'])),
+      TextSpec('webServer', 'Web server and runtime', hint: 'Nginx, IIS 10, .NET 9', visibleWhen: (d) => const {'server', 'hosting'}.contains(d['kind'])),
       const TextSpec('endpoint', 'Endpoint / panel URL', keyboard: TextInputType.url, maxLength: 2000),
       const EnumSpec('environmentKind', 'Environment', ['development', 'testing', 'staging', 'production'], required: false),
       const EnumSpec('status', 'Status', ['active', 'expired', 'cancelled']),

@@ -18,9 +18,13 @@ import '../../core/utils/json.dart';
 import '../../core/widgets/markdown_view.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
+import '../common/record_links.dart';
 import '../documents/documents_screen.dart';
+import '../search/search_screen.dart';
 import '../life/life_screens.dart';
+import 'architecture_screens.dart';
 import 'bug_screens.dart';
+import 'incident_screens.dart';
 import 'career_links_screens.dart';
 import 'deployment_screens.dart';
 import 'time_screens.dart';
@@ -109,6 +113,12 @@ class ProjectWorkspaceScreen extends ConsumerWidget {
                     openEditor(context, EntityType.projectMilestone, initial: {'projectId': id});
                   case 'environment':
                     openEditor(context, EntityType.projectEnvironment, initial: {'projectId': id});
+                  case 'diagram':
+                    newDiagram(context, snap.value, initial: {'projectId': id});
+                  case 'incident':
+                    openEditor(context, EntityType.serviceIncident, initial: {'projectId': id});
+                  case 'conversation':
+                    openEditor(context, EntityType.clientInteraction, initial: {'clientId': p?['clientId'], 'projectId': id});
                   case 'note':
                     openEditor(context, EntityType.note, initial: {'kind': 'knowledge', 'knowledgeType': 'concept', 'projectId': id});
                   default:
@@ -124,6 +134,9 @@ class ProjectWorkspaceScreen extends ConsumerWidget {
                 const PopupMenuItem(value: 'deployment', child: Text('Deployment')),
                 const PopupMenuItem(value: 'environment', child: Text('Environment')),
                 const PopupMenuItem(value: 'note', child: Text('Technical note')),
+                const PopupMenuItem(value: 'diagram', child: Text('Diagram')),
+                const PopupMenuItem(value: 'incident', child: Text('Incident')),
+                if (project.value?['clientId'] != null) const PopupMenuItem(value: 'conversation', child: Text('Client conversation')),
               ],
             ),
             IconButton(tooltip: 'Edit project', icon: const Icon(Icons.edit_outlined), onPressed: () => openEditor(context, EntityType.project, id: id)),
@@ -204,6 +217,7 @@ class _Overview extends ConsumerWidget {
         ActionChip(avatar: const Icon(Icons.insights_outlined, size: 18), label: const Text('Analytics'), onPressed: () => context.push('/dev/analytics?project=${p.id}')),
       ]),
       const SizedBox(height: Spacing.sm),
+      for (final i in s[EntityType.serviceIncident].where((i) => i['projectId'] == p.id && incidentOpen(i))) IncidentTile(i),
       AppCard(
         accent: color,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -374,8 +388,12 @@ class _Docs extends StatelessWidget {
   Widget build(BuildContext context) {
     final notes = s[EntityType.note].where((n) => n['projectId'] == project.id).toList()..sort((a, b) => b.str('updatedAtUtc').compareTo(a.str('updatedAtUtc')));
     final snippets = s[EntityType.codeSnippet].where((x) => x['projectId'] == project.id).toList();
+    final incidents = s[EntityType.serviceIncident].where((i) => i['projectId'] == project.id).toList()..sort((a, b) => b.str('startedAtUtc').compareTo(a.str('startedAtUtc')));
     final c = context.accentOf(AppModule.dev);
     return ListView(padding: Spacing.page, children: [
+      SectionHeader('Diagrams', action: 'Add', onAction: () => newDiagram(context, s, initial: {'projectId': project.id})),
+      if (!s[EntityType.architectureDiagram].any((d) => d['projectId'] == project.id)) Text('Draw the system, its deployment or a request from start to end.', style: Theme.of(context).textTheme.bodySmall),
+      for (final d in s[EntityType.architectureDiagram].where((d) => d['projectId'] == project.id)) DiagramTile(d, s),
       SectionHeader('Technical notes', action: 'Add', onAction: () => openEditor(context, EntityType.note, initial: {'kind': 'knowledge', 'knowledgeType': 'concept', 'projectId': project.id})),
       if (notes.isEmpty) Text('Architecture decisions, setup steps and fixes for this project.', style: Theme.of(context).textTheme.bodySmall),
       for (final n in notes)
@@ -383,11 +401,14 @@ class _Docs extends StatelessWidget {
           leading: Icon(Icons.article_outlined, color: c),
           title: n.str('title').isEmpty ? 'Untitled' : n.str('title'),
           subtitle: knowledgeTypeLabels[n['knowledgeType']] ?? n.str('kind').capitalized,
-          onTap: () => context.push('/dev/knowledge/${n.id}'),
+          onTap: () => openRecord(context, EntityType.note, n),
         ),
       SectionHeader('Snippets', action: 'Add', onAction: () => openEditor(context, EntityType.codeSnippet, initial: {'projectId': project.id})),
       if (snippets.isEmpty) Text('No snippets linked to this project.', style: Theme.of(context).textTheme.bodySmall),
       for (final x in snippets) RecordTile(leading: Icon(Icons.code_rounded, color: c), title: x.str('title'), subtitle: x.str('language'), onTap: () => context.push('/dev/snippets/${x.id}')),
+      if (incidents.isNotEmpty) const SectionHeader('Incidents'),
+      for (final i in incidents) IncidentTile(i),
+      RecordLinksSection(type: EntityType.project, id: project.id),
       AttachmentsSection(entityType: 'Project', entityId: project.id),
       const SizedBox(height: 80),
     ]);

@@ -1,3 +1,4 @@
+import 'package:core360/core/db/local_store.dart';
 import 'package:core360/core/domain/monitoring.dart';
 import 'package:core360/core/domain/snapshot.dart';
 import 'package:core360/core/entities/entity_types.dart';
@@ -56,6 +57,17 @@ void main() {
     expect(monitorStatus(ep, [{'endpointId': 'm', 'checkedAtUtc': AppTime.isoUtc(now.subtract(const Duration(days: 8))), 'isUp': true}], const [], now).longWindowLabel(now), '7 days');
     expect(monitorStatus(ep, const [], const [], now).state, MonitorState.noData);
     expect(monitorStatus({...ep, 'isEnabled': false}, results, incidents, now).state, MonitorState.paused);
+  });
+
+  test('an old result is not shown as the current state', () {
+    Json check(int minutes, bool up) => {'endpointId': 'm', 'checkedAtUtc': ago(minutes), 'isUp': up};
+    final old = monitorStatus({...ep, 'intervalMinutes': 15}, [check(61, true)], const [], now);
+    expect((old.state, old.lastKnown), (MonitorState.stale, MonitorState.up));
+    expect(monitorStatus({...ep, 'intervalMinutes': 15}, [check(59, true)], const [], now).state, MonitorState.up);
+    expect(monitorStatus({...ep, 'intervalMinutes': 60}, [check(179, false)], const [], now).state, MonitorState.failing);
+    final down = monitorStatus({...ep, 'intervalMinutes': 60}, [check(181, false)], incidents, now);
+    expect((down.state, down.lastKnown, down.openIncident != null), (MonitorState.stale, MonitorState.down, true));
+    expect(monitorStatus({...ep, 'isEnabled': false}, [check(500, true)], const [], now).state, MonitorState.paused);
   });
 
   test('down and SSL reminders after sync', () {

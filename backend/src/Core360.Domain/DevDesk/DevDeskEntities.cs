@@ -323,6 +323,12 @@ public sealed class InfraAsset : UserOwnedEntity
 
     public string? IpAddress { get; set; }
 
+    /// <summary>e.g. "Ubuntu 24.04 LTS".</summary>
+    public string? OperatingSystem { get; set; }
+
+    /// <summary>Web server and runtime, e.g. "IIS 10, .NET 9".</summary>
+    public string? WebServer { get; set; }
+
     /// <summary>Service endpoint or panel URL.</summary>
     public string? Endpoint { get; set; }
 

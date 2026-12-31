@@ -203,7 +203,7 @@ List<PlannedNotification> planNotifications(Map<EntityType, List<Json>> data, No
     final st = monitorStatus(e, data[EntityType.monitorResult] ?? const [], data[EntityType.monitorIncident] ?? const [], nowUtc);
     if (st.openIncident != null) {
       final next = DateTime.utc(nowUtc.year, nowUtc.month, nowUtc.day, nowUtc.hour + 1);
-      add('monitor-${e.id}-down-${next.toIso8601String()}', '${e.str('name')} is down', st.openIncident!.strOrNull('reason') ?? 'The last checks failed', next, NotifyCategory.monitoring, route: '/dev/monitors/${e.id}');
+      add('monitor-${e.id}-down-${next.toIso8601String()}', st.state == MonitorState.stale ? '${e.str('name')} was down at the last check' : '${e.str('name')} is down', st.openIncident!.strOrNull('reason') ?? 'The last checks failed', next, NotifyCategory.monitoring, route: '/dev/monitors/${e.id}');
     }
     if (st.sslDaysLeft != null && st.sslDaysLeft! <= 14) {
       final day = AppTime.dateOnly(AppTime.local(nowUtc)).add(const Duration(days: 1));

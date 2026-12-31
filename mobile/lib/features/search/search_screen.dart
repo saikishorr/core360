@@ -78,6 +78,8 @@ void openRecord(BuildContext context, EntityType type, Json r) {
     EntityType.learningEntry => '/knowledge/learned/$id',
     EntityType.libraryItem => '/knowledge/library/$id',
     EntityType.decisionEntry => '/life/decisions/$id',
+    EntityType.architectureDiagram => '/dev/architecture/$id',
+    EntityType.serviceIncident => '/dev/incidents/$id',
     EntityType.learningTopic => '/learning/$id',
     EntityType.skill => '/career/skills/$id',
     EntityType.financialAccount => '/finance/accounts/$id',

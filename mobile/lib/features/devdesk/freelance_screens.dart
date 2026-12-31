@@ -17,6 +17,7 @@ import '../../core/utils/json.dart';
 import '../../core/widgets/markdown_view.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
+import 'incident_screens.dart';
 import '../reports/report_exports.dart';
 
 final freelanceRoutes = <RouteBase>[
@@ -227,6 +228,7 @@ class ClientScreen extends ConsumerWidget {
               StatTile(label: 'Billed', value: MoneyFmt.format(billed), icon: Icons.receipt_long_outlined, color: context.accentOf(AppModule.dev), caption: '${views.length} invoice(s)'),
               StatTile(label: 'Received', value: MoneyFmt.format(received), icon: Icons.south_west_rounded, color: AppColors.success, caption: 'Owes ${MoneyFmt.format(views.where((v) => v.isOpen).fold(0, (a, v) => a + v.dueMinor))}'),
             ]),
+            ClientLog(clientId: id, snapshot: s, projectId: projects.firstOrNull?.id),
             SectionHeader('Invoices', action: 'New', onAction: () => openEditor(context, EntityType.invoice, initial: newInvoice(s, clientId: id, projectId: projects.firstOrNull?.id))),
             for (final v in views.reversed) InvoiceTile(view: v, snapshot: s),
             SectionHeader('Quotations', action: 'New', onAction: () => openEditor(context, EntityType.quotation, initial: newQuotation(s, clientId: id, projectId: projects.firstOrNull?.id))),

@@ -21,12 +21,16 @@ abstract final class MonitorMath {
   static int? uptimePermille(int up, int total) => total <= 0 ? null : up * 1000 ~/ total;
 }
 
-enum MonitorState { noData, up, failing, down, paused }
+/// [stale]: the last result is too old to say how the site is now (phone offline or server stopped).
+enum MonitorState { noData, up, failing, down, paused, stale }
 
 final class MonitorStatus {
-  const MonitorStatus(this.state, this.latest, this.uptime24hPermille, this.uptime7dPermille, this.averageMs, this.sslDaysLeft, this.openIncident, this.recent, [this.oldestCheckUtc]);
+  const MonitorStatus(this.state, this.latest, this.uptime24hPermille, this.uptime7dPermille, this.averageMs, this.sslDaysLeft, this.openIncident, this.recent, [this.oldestCheckUtc, this.lastKnown]);
 
   final MonitorState state;
+
+  /// What the last check said; differs from [state] only when that check is too old.
+  final MonitorState? lastKnown;
   final Json? latest;
   final int? uptime24hPermille;
   final int? uptime7dPermille;
@@ -61,7 +65,7 @@ MonitorStatus monitorStatus(Json endpoint, Iterable<Json> allResults, Iterable<J
   final day = results.where((r) => r['isUp'] == true && r.utc('checkedAtUtc')!.isAfter(nowUtc.subtract(const Duration(hours: 24)))).toList();
   final latest = results.firstOrNull;
   final ssl = results.where((r) => r.utc('sslExpiresAtUtc') != null).firstOrNull?.utc('sslExpiresAtUtc');
-  final state = endpoint['isEnabled'] == false
+  final known = endpoint['isEnabled'] == false
       ? MonitorState.paused
       : open != null
           ? MonitorState.down
@@ -70,6 +74,9 @@ MonitorStatus monitorStatus(Json endpoint, Iterable<Json> allResults, Iterable<J
               : latest['isUp'] == true
                   ? MonitorState.up
                   : MonitorState.failing;
+  final interval = endpoint.integer('intervalMinutes', 15);
+  final limit = Duration(minutes: interval * 3 < 60 ? 60 : interval * 3);
+  final state = known != MonitorState.paused && latest != null && nowUtc.difference(latest.utc('checkedAtUtc')!) > limit ? MonitorState.stale : known;
   return MonitorStatus(
     state,
     latest,
@@ -80,6 +87,7 @@ MonitorStatus monitorStatus(Json endpoint, Iterable<Json> allResults, Iterable<J
     open,
     results.take(30).toList(),
     results.lastOrNull?.utc('checkedAtUtc'),
+    known,
   );
 }
 

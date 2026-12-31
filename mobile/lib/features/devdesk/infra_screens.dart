@@ -12,6 +12,10 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../core/widgets/widgets.dart';
 import '../common/entity_list_screen.dart';
+import '../common/record_links.dart';
+import 'architecture_screens.dart';
+import 'incident_screens.dart';
+import 'monitor_screens.dart';
 
 final infraRoutes = <RouteBase>[
   GoRoute(path: '/dev/infra', builder: (_, _) => const InfraScreen()),
@@ -117,21 +121,7 @@ class _InfraScreenState extends ConsumerState<InfraScreen> {
             ],
             SectionHeader('Backups', action: 'Add', onAction: () => openEditor(context, EntityType.backupSchedule)),
             if (backups.isEmpty) Text('No backup schedules yet.', style: Theme.of(context).textTheme.bodySmall),
-            for (final b in backups)
-              Builder(builder: (context) {
-                final overdue = InfraMath.backupOverdue(b.date('lastSucceededOn'), b.str('frequency', 'daily'), today);
-                final next = InfraMath.nextBackupDue(b.date('lastSucceededOn'), b.str('frequency', 'daily'));
-                return RecordTile(
-                  leading: Icon(Icons.backup_outlined, color: overdue ? AppColors.warning : AppColors.success),
-                  title: b.str('name'),
-                  subtitle: [b.str('frequency', 'daily').capitalized, b.date('lastSucceededOn') == null ? 'never ran' : 'last ${DateFmt.date(b.date('lastSucceededOn')!)}', if (next != null) 'next ${DateFmt.shortDate(next)}', if (overdue) 'overdue'].join(' · '),
-                  trailing: TextButton(
-                    onPressed: () => ref.read(localStoreProvider).save(EntityType.backupSchedule, {...b, 'lastSucceededOn': AppTime.isoDate(today)}),
-                    child: const Text('Done today'),
-                  ),
-                  onTap: () => openEditor(context, EntityType.backupSchedule, id: b.id),
-                );
-              }),
+            for (final b in backups) BackupTile(b),
             if (overdueBackups > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('$overdueBackups backup(s) overdue.', style: const TextStyle(color: AppColors.warning))),
             const SectionHeader('All items'),
             SingleChildScrollView(
@@ -148,6 +138,30 @@ class _InfraScreenState extends ConsumerState<InfraScreen> {
           ]);
         },
       ),
+    );
+  }
+}
+
+/// Status of one backup schedule: green while the last success is recent enough for its frequency.
+class BackupTile extends ConsumerWidget {
+  const BackupTile(this.b, {super.key});
+
+  final Json b;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = AppTime.today();
+    final overdue = InfraMath.backupOverdue(b.date('lastSucceededOn'), b.str('frequency', 'daily'), today);
+    final next = InfraMath.nextBackupDue(b.date('lastSucceededOn'), b.str('frequency', 'daily'));
+    return RecordTile(
+      leading: Icon(Icons.backup_outlined, color: overdue ? AppColors.warning : AppColors.success),
+      title: b.str('name'),
+      subtitle: [b.str('frequency', 'daily').capitalized, b.date('lastSucceededOn') == null ? 'never ran' : 'last ${DateFmt.date(b.date('lastSucceededOn')!)}', if (next != null) 'next ${DateFmt.shortDate(next)}', if (overdue) 'overdue'].join(' · '),
+      trailing: TextButton(
+        onPressed: () => ref.read(localStoreProvider).save(EntityType.backupSchedule, {...b, 'lastSucceededOn': AppTime.isoDate(today)}),
+        child: const Text('Done today'),
+      ),
+      onTap: () => openEditor(context, EntityType.backupSchedule, id: b.id),
     );
   }
 }
@@ -205,6 +219,9 @@ class InfraAssetScreen extends ConsumerWidget {
           final sub = s?[EntityType.subscription].where((x) => x.id == a['subscriptionId']).firstOrNull;
           final project = s?[EntityType.project].where((p) => p.id == a['projectId']).firstOrNull;
           final isDomain = a['kind'] == 'domain' || a['kind'] == 'subdomain';
+          final hasBackups = !isDomain && a['kind'] != 'sslCertificate';
+          final backups = s?[EntityType.backupSchedule].where((b) => b['assetId'] == id && b['isActive'] != false).toList() ?? const <Json>[];
+          final monitors = s?[EntityType.monitoredEndpoint].where((m) => m['infraAssetId'] == id).toList() ?? const <Json>[];
           return ListView(padding: Spacing.page, children: [
             Wrap(spacing: 6, runSpacing: 6, children: [
               Pill(infraKindLabels[a['kind']] ?? '', icon: infraIcon(a['kind'] as String?), color: context.accentOf(AppModule.dev)),
@@ -235,7 +252,7 @@ class InfraAssetScreen extends ConsumerWidget {
                 ]),
               ),
             const SizedBox(height: Spacing.sm),
-            for (final (label, key) in const [('Provider', 'provider'), ('Plan', 'plan'), ('Region', 'region'), ('IP address', 'ipAddress'), ('Endpoint', 'endpoint')])
+            for (final (label, key) in const [('Provider', 'provider'), ('Plan', 'plan'), ('Region', 'region'), ('IP address', 'ipAddress'), ('Operating system', 'operatingSystem'), ('Web server and runtime', 'webServer'), ('Endpoint', 'endpoint')])
               if (a.strOrNull(key) != null) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(label), subtitle: SelectableText(a.str(key))),
             const SectionHeader('Cost'),
             if (a['costMinor'] == null)
@@ -258,11 +275,28 @@ class InfraAssetScreen extends ConsumerWidget {
                   onTap: () => openEditor(context, EntityType.dnsRecord, id: r.id),
                 ),
             ],
+            if (s != null && hasBackups) ...[
+              SectionHeader('Backups', action: 'Add', onAction: () => openEditor(context, EntityType.backupSchedule, initial: {'assetId': id})),
+              if (backups.isEmpty) Text('No backup recorded for this item.', style: text.bodySmall),
+              for (final b in backups) BackupTile(b),
+            ],
+            if (s != null) ...[
+              SectionHeader('Monitoring', action: 'Add', onAction: () => openEditor(context, EntityType.monitoredEndpoint, initial: {'infraAssetId': id, 'projectId': ?a['projectId'], if (isDomain) 'targetUrl': 'https://${a.str('name')}'})),
+              if (monitors.isEmpty) Text('Nothing of this item is checked by the server.', style: text.bodySmall),
+              for (final m in monitors) MonitorTile(endpoint: m, snapshot: s),
+            ],
             if (children.isNotEmpty) ...[
               const SectionHeader('Related'),
               for (final x in children) InfraTile(asset: x, today: today),
             ],
+            if (s != null) ...[
+              SectionHeader('Diagrams', action: 'Add', onAction: () => newDiagram(context, s, initial: {'infraAssetId': id, 'projectId': ?a['projectId']})),
+              for (final d in s[EntityType.architectureDiagram].where((d) => d['infraAssetId'] == id)) DiagramTile(d, s),
+              SectionHeader('Incidents', action: 'Add', onAction: () => openEditor(context, EntityType.serviceIncident, initial: {'infraAssetId': id, 'projectId': ?a['projectId']})),
+              for (final i in s[EntityType.serviceIncident].where((i) => i['infraAssetId'] == id).toList()..sort((x, y) => y.str('startedAtUtc').compareTo(x.str('startedAtUtc')))) IncidentTile(i),
+            ],
             if (a.strOrNull('notes') != null) ...[const SectionHeader('Notes'), Text(a.str('notes'))],
+            RecordLinksSection(type: EntityType.infraAsset, id: id),
             const SizedBox(height: Spacing.lg),
             Text('Keep passwords and SSH keys in a password manager – Core360 rejects them here.', style: text.bodySmall?.copyWith(color: context.mutedText)),
           ]);

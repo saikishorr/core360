@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-const diagramKinds = ['system', 'deployment', 'network', 'database', 'dataFlow', 'cloud', 'requestLifecycle', 'other'];
-const diagramKindLabels = {'dataFlow': 'Data flow', 'cloud': 'Cloud (AWS)', 'requestLifecycle': 'Request lifecycle'};
+const diagramKinds = ['system', 'deployment', 'network', 'database', 'dataFlow', 'cloud', 'requestLifecycle', 'authFlow', 'other'];
+const diagramKindLabels = {'dataFlow': 'Data flow', 'cloud': 'Cloud (AWS)', 'requestLifecycle': 'Request and response', 'authFlow': 'Authentication'};
 
 /// Component types a node can have. Anything else is drawn as a service.
 const nodeKinds = ['client', 'service', 'database', 'cache', 'queue', 'storage', 'network', 'external'];
@@ -14,6 +14,7 @@ const diagramTemplates = {
   'dataFlow': 'source [external]: Source\ningest: Ingest\nqueue [queue]: Queue\nworker: Worker\nstore [database]: Store\nsource -> ingest -> queue -> worker -> store',
   'cloud': 'user [client]: User\ndns [network]: Route 53\nalb [network]: Load balancer\nec2: EC2 instances\nrds [database]: RDS\ns3 [storage]: S3\nuser -> dns -> alb -> ec2\nec2 -> rds\nec2 -> s3',
   'requestLifecycle': 'browser [client]: Browser\ndns [network]: DNS\ntls [network]: TLS handshake\nserver: Web server\napp: Application\ndb [database]: Database\nbrowser -> dns: resolve\nbrowser -> tls: connect\ntls -> server: request\nserver -> app\napp -> db: query',
+  'authFlow': 'browser [client]: Browser\napp: Application\nidp [external]: Identity provider\nusers [database]: Users\nbrowser -> app: open page\napp -> idp: sign-in request\nidp -> app: signed token\napp -> users: load user\napp -> browser: session cookie',
   'other': 'a -> b: label',
 };
 
